@@ -134,8 +134,31 @@ def compile_plan(plan: dict) -> Compiled:
     return _generic(spec, mid, plan)
 
 
+# Spellings a planner may use for a dimension -> the dimension name in metrics.yaml.
+DIM_ALIASES = {
+    "agent_site": "site", "agent site": "site", "customer_province": "province", "province_code": "province",
+    "hour_of_day": "contact_hour_local", "hour of day": "contact_hour_local", "local_hour": "contact_hour_local",
+    "current_bucket": "bucket", "dpd_bucket": "bucket", "primary_product": "product", "product_type": "product",
+    "product_code": "product", "prior_broken_ptp_count": "prior_broken", "previously_broken_promises": "prior_broken",
+    "broken_promises": "prior_broken", "prior_broken_promises": "prior_broken", "contact_channel": "channel",
+    "ptp_channel": "channel", "queue_name": "queue", "strategy_code": "strategy", "assigned_team": "team",
+}
+
+
+def _canon(spec: dict, name: str) -> str:
+    dims = spec.get("dims", {})
+    if name in dims:
+        return name
+    key = str(name).strip().lower().replace(" ", "_")
+    if key in dims:
+        return key
+    alias = DIM_ALIASES.get(key) or DIM_ALIASES.get(str(name).strip().lower())
+    return alias if alias in dims else name
+
+
 def _resolve_dim(spec: dict, name: str) -> str:
     dims = spec.get("dims", {})
+    name = _canon(spec, name)
     if name not in dims:
         raise PlanError(f"'{name}' is not a dimension of {spec['name']}. Available: {', '.join(sorted(dims))}.")
     expr = dims[name]
@@ -157,7 +180,7 @@ def _window(spec: dict, plan: dict) -> list[str]:
 
 
 def _generic(spec: dict, mid: str, plan: dict) -> Compiled:
-    group_by = list(plan.get("group_by") or [])
+    group_by = [_canon(spec, g) for g in (plan.get("group_by") or [])]
     gb_exprs = [(g, _resolve_dim(spec, g)) for g in group_by]
 
     where_defaults = list(spec.get("default_where", []))
@@ -166,6 +189,7 @@ def _generic(spec: dict, mid: str, plan: dict) -> Compiled:
     for k, v in (plan.get("filters") or {}).items():
         if v is None or v is False:
             continue
+        k = _canon(spec, k) if k not in spec.get("filters", {}) else k
         if k in spec.get("filters", {}):
             where_filters.append(spec["filters"][k])
             notes.append(f"filter: {k}")
@@ -222,7 +246,7 @@ def _delinquency(spec: dict, mid: str, plan: dict) -> Compiled:
     params = plan.get("params") or {}
     domain = (params.get("domain") or "card").lower()
     as_of = _check_date(plan.get("as_of") or SNAPSHOT_DEFAULT, "as_of")
-    group_by = list(plan.get("group_by") or [])
+    group_by = [_canon({"dims": {"product": 1, "bucket": 1}}, g) for g in (plan.get("group_by") or [])]
     if domain == "card":
         prod, bucket_expr, frm, status = "product_code", "dpd_bucket", "card_accounts", "account_status IN ('active', 'blocked')"
     elif domain == "loan":
@@ -253,7 +277,7 @@ def _roll_rate(spec: dict, mid: str, plan: dict) -> Compiled:
     lo, hi = _BUCKET_BOUNDS[frm_b]
     start = _check_date(p.get("start_month_end") or plan.get("start") or "", "start_month_end")
     end = _check_date(p.get("end_month_end") or plan.get("end") or "", "end_month_end")
-    group_by = list(plan.get("group_by") or [])
+    group_by = [_canon({"dims": {"product": 1}}, g) for g in (plan.get("group_by") or [])]
     for g in group_by:
         if g != "product":
             raise PlanError("Roll rate can only be split by product.")
@@ -291,7 +315,6 @@ def _write_off(spec: dict, mid: str, plan: dict) -> Compiled:
 
 
 def _attempts_per_case(spec: dict, mid: str, plan: dict) -> Compiled:
-    group_by = list(plan.get("group_by") or [])
     dims = {
         "bucket": "c.current_bucket",
         "bucket_recomputed": load_metrics()["common_dims"]["case_bucket_recomputed"],
@@ -299,28 +322,31 @@ def _attempts_per_case(spec: dict, mid: str, plan: dict) -> Compiled:
         "product": "c.primary_product",
         "province": "c.province_code",
     }
+    group_by = [_canon({"dims": dims}, g) for g in (plan.get("group_by") or [])]
     for g in group_by:
         if g not in dims:
             raise PlanError(f"'{g}' is not a dimension of attempts per case. Available: {', '.join(dims)}.")
-    sel = [f"{dims[g]} AS {g if g != 'bucket' else 'current_bucket'}" for g in group_by]
+    label = lambda g: "current_bucket" if g == "bucket" else g
+    sel = [f"{dims[g]} AS {label(g)}" for g in group_by]
     win = ""
     if plan.get("start"):
-        win += f" AND h.contact_ts_local >= TIMESTAMP '{_check_date(plan['start'], 'start')} 00:00:00'"
+        win += f"\n  AND h.contact_ts_local >= TIMESTAMP '{_check_date(plan['start'], 'start')} 00:00:00'"
     if plan.get("end"):
-        win += f" AND h.contact_ts_local < DATE '{_check_date(plan['end'], 'end')}' + INTERVAL 1 DAY"
+        win += f"\n  AND h.contact_ts_local < DATE '{_check_date(plan['end'], 'end')}' + INTERVAL 1 DAY"
+    tail = ("\nGROUP BY " + ", ".join(str(i + 1) for i in range(len(group_by))) + "\nORDER BY " + ", ".join(str(i + 1) for i in range(len(group_by)))) if group_by else ""
+    # Certified formula: count(outbound attempts) / count(distinct case_id), open cases, outbound non-system contacts.
     sql = (
-        f"SELECT {', '.join(sel + ['round(sum(coalesce(t.attempts, 0))::DOUBLE / count(*), 2) AS attempts_per_case', 'count(*) AS open_cases'])}\n"
-        "FROM collections_cases c\n"
-        "LEFT JOIN (\n"
-        "  SELECT h.case_id, count(*) AS attempts FROM contact_history h\n"
-        f"  WHERE h.direction = 'outbound' AND coalesce(h.channel_v2, h.channel) <> 'system'{win}\n"
-        "  GROUP BY 1) t ON t.case_id = c.case_id\n"
-        "WHERE c.outcome IS NULL"
+        f"SELECT {', '.join(sel + ['round(count(*)::DOUBLE / count(DISTINCT h.case_id), 2) AS attempts_per_case', 'count(DISTINCT h.case_id) AS cases_with_attempts'])}\n"
+        "FROM contact_history h JOIN collections_cases c ON c.case_id = h.case_id\n"
+        "WHERE c.outcome IS NULL\n  AND h.direction = 'outbound'\n  AND coalesce(h.channel_v2, h.channel) <> 'system'" + win + tail
     )
-    if group_by:
-        sql += "\nGROUP BY " + ", ".join(str(i + 1) for i in range(len(group_by))) + "\nORDER BY " + ", ".join(str(i + 1) for i in range(len(group_by)))
-    notes = [f"metric: {spec['name']}", "open cases", "outbound non-system contacts"] + (["by " + ", ".join(group_by)] if group_by else [])
-    return Compiled(sql, mid, spec["unit"], list(spec["caveats"]), notes)
+    alt = (
+        f"SELECT {', '.join(sel + ['round(avg(c.contact_attempts_total), 2) AS avg_contact_attempts_total', 'count(*) AS open_cases'])}\n"
+        "FROM collections_cases c\nWHERE c.outcome IS NULL" + tail
+    )
+    notes = [f"metric: {spec['name']}", "open cases", "outbound non-system contacts per case with at least one attempt"] + (["by " + ", ".join(group_by)] if group_by else [])
+    return Compiled(sql, mid, spec["unit"], list(spec["caveats"]), notes, alt,
+                    "using the case table's lifetime contact_attempts_total (all open cases, including those with no attempt) instead")
 
 
 _SPECIAL = {

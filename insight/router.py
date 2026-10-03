@@ -52,6 +52,16 @@ def heuristic_route(question: str) -> Route:
     return Route("policy", "default to policy search", via="rules")
 
 
+def _metric_mentioned(question: str) -> bool:
+    """True when the question names a certified metric (or one of its synonyms) outright."""
+    q = re.sub(r"[-_]", " ", question.lower())
+    for m in metric_catalogue():
+        names = [m["name"], *m.get("synonyms", [])]
+        if any(re.sub(r"[-_]", " ", n.lower()) in q for n in names if len(n) > 5):
+            return True
+    return False
+
+
 def route(question: str, role: str) -> Route:
     if CASE_ID.search(question):
         return Route("call_summary", "the question names a case id", via="rules")
@@ -72,6 +82,8 @@ def route(question: str, role: str) -> Route:
         r = out.get("route")
         if r not in ROUTES:
             raise ValueError(f"bad route {r!r}")
+        if r == "sql" and _metric_mentioned(question):
+            r = "metric"  # certified formulas beat free-form SQL; the planner falls back to SQL if it cannot plan
         return Route(
             r,
             out.get("reason", ""),

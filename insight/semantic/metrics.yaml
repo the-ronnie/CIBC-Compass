@@ -329,7 +329,7 @@ metrics:
     definition: Outbound attempts per case.
     special: attempts_per_case
     caveats:
-      - "Outbound attempts (non-system) divided by the open cases in each group; cases with no attempt count in the denominator."
+      - "Outbound attempts (non-system) divided by the distinct open cases that had at least one attempt."
 
   delinquency_rate:
     name: Delinquency rate

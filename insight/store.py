@@ -117,11 +117,13 @@ def build(only: list[str] | None = None) -> None:
     con.close()
 
 
-def connect(read_only: bool = True) -> duckdb.DuckDBPyConnection:
-    """Connection Layer 2 runs questions on. Adds `compass` catalog when it exists."""
+def connect(read_only: bool = True, attach_compass: bool = False) -> duckdb.DuckDBPyConnection:
+    """Connection Layer 2 runs questions on. `attach_compass=True` adds the `compass` catalog read-only
+    (Layer 4 outputs); it is off by default because an attached file holds a lock that blocks other
+    processes' writers (LLM-call log, audit log) for as long as the connection lives."""
     con = duckdb.connect(str(STORE_PATH), read_only=read_only)
     con.execute("SET memory_limit='4GB'")
-    if COMPASS_PATH.exists():
+    if attach_compass and COMPASS_PATH.exists():
         try:
             con.execute(f"ATTACH '{COMPASS_PATH}' AS compass (READ_ONLY)")
         except Exception:  # file locked by a writer / being rebuilt: base tables still work

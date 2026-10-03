@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 import uuid
 
 import duckdb
@@ -34,11 +35,24 @@ CREATE TABLE IF NOT EXISTS ops.audit_log (
 """
 
 
+def _open():
+    last = None
+    for attempt in range(40):  # one writer process at a time: wait for the lock
+        try:
+            return duckdb.connect(str(COMPASS_PATH))
+        except duckdb.IOException as e:
+            if "lock" not in str(e).lower():
+                raise
+            last = e
+            time.sleep(0.25 + 0.05 * attempt)
+    raise last
+
+
 def log(user_id: str, role: str, question: str, route: str, plan, sql: str, refused: bool,
         refusal_code: str = "", reason: str = "", latency_ms: float = 0.0) -> None:
     try:
         COMPASS_PATH.parent.mkdir(parents=True, exist_ok=True)
-        con = duckdb.connect(str(COMPASS_PATH))
+        con = _open()
         try:
             con.execute(_DDL)
             con.execute(

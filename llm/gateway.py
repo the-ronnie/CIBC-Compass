@@ -147,8 +147,23 @@ def _mask_inputs(inputs: Any) -> Any:
 # ops.llm_calls logging + budget cap
 # ---------------------------------------------------------------------------
 
+def _open_db() -> duckdb.DuckDBPyConnection:
+    """DuckDB allows one writer process at a time; several of us (benchmark, app, pipelines) share this file,
+    so wait briefly for the lock instead of failing the whole LLM call."""
+    last: Exception | None = None
+    for attempt in range(40):
+        try:
+            return duckdb.connect(DUCKDB_PATH)
+        except duckdb.IOException as e:
+            if "lock" not in str(e).lower():
+                raise
+            last = e
+            time.sleep(0.25 + 0.05 * attempt)
+    raise last  # type: ignore[misc]
+
+
 def _connect() -> duckdb.DuckDBPyConnection:
-    con = duckdb.connect(DUCKDB_PATH)
+    con = _open_db()
     con.execute("CREATE SCHEMA IF NOT EXISTS ops")
     con.execute(
         """

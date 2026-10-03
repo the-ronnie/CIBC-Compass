@@ -36,6 +36,8 @@ QUIRKS = [
     "Agents with no row in agents (self-serve / vendor) have NULL site; promises_to_pay.agent_id may be NULL.",
     "account_monthly_snapshot.month_end_date has mixed formats (YYYY-MM-DD, DD/MM/YYYY, YYYYMMDD) and dpd is missing for ~8% of rows.",
     "Card and loan dpd is missing for ~8% of accounts; exclude NULL dpd from delinquency rates.",
+    "customers.province_code has dirty variants (Ont., Quebec, PQ, B.C., Alta., Man., N.S., blank): for province breakdowns of cases or contacts use collections_cases.province_code, which is clean.",
+    "Shape results as a long table: one row per period or group with a descriptive label column and exact integer counts (not one wide row), so each comparison is a row.",
     "ops_events lists incidents and outages (ops_events times are Eastern Time); data issues are not all listed.",
     "Timestamps in contact_history ending _local are customer local time; permitted calling hours are 07:00-21:00 local.",
 ]
@@ -78,7 +80,10 @@ class Answer:
 def _fmt_table(df: pd.DataFrame, max_rows: int = MAX_TABLE_ROWS) -> str:
     if df is None or df.empty:
         return "(no rows)"
-    shown = df.head(max_rows)
+    shown = df.head(max_rows).copy()
+    for col in shown.columns:  # 875.0 -> 875 (SUM() over BIGINT often comes back as float)
+        if pd.api.types.is_float_dtype(shown[col]) and shown[col].dropna().map(float.is_integer).all() and shown[col].notna().any():
+            shown[col] = shown[col].astype("Int64")
     text = shown.to_csv(index=False).strip()
     if len(df) > max_rows:
         text += f"\n... ({len(df) - max_rows} more rows not shown)"
@@ -113,11 +118,20 @@ def numbers_match_rows(summary: str, df: pd.DataFrame, extra_text: str = "") -> 
 
 
 def _template_summary(df: pd.DataFrame, understood: list[str]) -> str:
+    """Deterministic fallback when the LLM summary is unavailable or fails the number check."""
     if df is None or df.empty:
         return "The query returned no rows."
-    if len(df) == 1 and len(df.columns) <= 4:
-        return "; ".join(f"{c}: {df.iloc[0][c]}" for c in df.columns) + "."
-    return f"{len(df)} rows returned; the full table follows."
+    head = (understood[0] + ". ") if understood else ""
+    if len(df) == 1 and len(df.columns) <= 5:
+        return head + "; ".join(f"{c}: {df.iloc[0][c]}" for c in df.columns) + "."
+    num_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c]) and df[c].notna().any()]
+    lab_cols = [c for c in df.columns if c not in num_cols]
+    if num_cols and lab_cols:
+        val, lab = num_cols[0], lab_cols[0]
+        hi, lo = df.loc[df[val].idxmax()], df.loc[df[val].idxmin()]
+        return (f"{head}{len(df)} rows; highest {val} is {hi[val]:g} ({hi[lab]}), lowest is {lo[val]:g} ({lo[lab]}). "
+                "The full table follows.")
+    return f"{head}{len(df)} rows returned; the full table follows."
 
 
 # ----------------------------------------------------------------------------------- caveats
@@ -158,21 +172,31 @@ def _incident_sources(caveats: list[str]) -> list[str]:
 # ----------------------------------------------------------------------------------- answerer
 
 
-def _summarise(question: str, df: pd.DataFrame, understood: list[str], caveats: list[str]) -> str:
+def _incident_documents(sources: list[str]) -> list[dict]:
+    """Text of incident reports cited for a result, so the answerer can explain a spike or drop."""
+    docs = []
+    for sid in sources:
+        if sid.startswith("IR-"):
+            for c in policy.search(sid, 8):
+                if c.base_id == sid or c.doc_id == sid:
+                    docs.append({"cite": c.cite, "text": c.text[:900]})
+                    break
+    return docs
+
+
+def _summarise(question: str, df: pd.DataFrame, understood: list[str], caveats: list[str],
+               documents: list[dict] | None = None) -> str:
     if df is None or df.empty:
         return "The query returned no rows for this question."
     try:
-        out = llm_util.ask_json(
-            "answerer",
-            "answerer",
-            1,
-            {"question": question, "understood_as": "; ".join(understood), "result_csv": _fmt_table(df, 40),
-             "row_count": len(df), "caveats": caveats, "as_of": SNAPSHOT_DEFAULT},
-            tier="light",
-            max_tokens=1200,
-        )
+        payload = {"question": question, "understood_as": "; ".join(understood), "result_csv": _fmt_table(df, 40),
+                   "row_count": len(df), "caveats": caveats, "as_of": SNAPSHOT_DEFAULT}
+        if documents:
+            payload["documents"] = documents
+        out = llm_util.ask_json("answerer", "answerer", 1, payload, tier="light", max_tokens=1200)
         text = str(out.get("answer", "")).strip()
-        if text and numbers_match_rows(text, df, question):
+        doc_text = " ".join(d["text"] for d in (documents or []))
+        if text and numbers_match_rows(text, df, question + " " + doc_text):
             return text
     except Exception:
         pass
@@ -191,7 +215,7 @@ def _finish_data(ans: Answer, df: pd.DataFrame, res: guard.GuardResult, con, und
     ans.caveats += inc
     ans.sources = _incident_sources(inc) + ans.sources
     ans.as_of = (ans.plan or {}).get("as_of") or SNAPSHOT_DEFAULT
-    summary = _summarise(ans.question, df, understood, ans.caveats)
+    summary = _summarise(ans.question, df, understood, ans.caveats, _incident_documents(ans.sources))
     ans.answer = f"{summary}\n\n{_fmt_table(df)}"
     return ans
 
@@ -199,10 +223,11 @@ def _finish_data(ans: Answer, df: pd.DataFrame, res: guard.GuardResult, con, und
 # ----------------------------------------------------------------------------------- routes
 
 
-def _route_metric(ans: Answer, con, role: str, hint: str | None) -> Answer | None:
-    """Returns None when no certified metric fits (caller falls back to the SQL writer)."""
+def _route_metric(ans: Answer, con, role: str, hint: str | None, plan: dict | None = None) -> Answer | None:
+    """Returns None when no certified metric fits (caller falls back to the SQL writer).
+    `plan` is given when the user edited the "understood as" chips; the planner is then skipped."""
     try:
-        plan = planner.plan_metric(ans.question, hint)
+        plan = plan or planner.plan_metric(ans.question, hint)
         if not plan.get("metric"):
             return None
         comp = compile_plan(plan)
@@ -395,4 +420,24 @@ def ask(question: str, role: str = "analyst", user: dict | None = None, leave_ou
     if write_audit:
         audit.log((user or {}).get("agent_id", "anonymous"), role, question, ans.route, ans.plan, ans.sql,
                   ans.refused, ans.refusal_code, ans.reason, ans.latency_ms)
+    return ans
+
+
+def ask_with_plan(question: str, plan: dict, role: str = "analyst", user: dict | None = None) -> Answer:
+    """Re-run a metric question from a plan the user edited on the Ask page (no planner call, same compiler,
+    same guard, same audit trail). An invalid plan returns a refusal that explains what to fix."""
+    started = time.perf_counter()
+    ans = Answer(question=question, role=role, route="metric")
+    con = store.connect()
+    try:
+        done = _route_metric(ans, con, role, None, plan=plan)
+        if done is None:
+            ans.refused, ans.refusal_code = True, "BAD_PLAN"
+            ans.reason = "; ".join(c for c in ans.caveats if "Planner fell back" in c) or "That plan cannot be compiled."
+            ans.answer = f"I can't run this plan. {ans.reason}"
+    finally:
+        con.close()
+        ans.latency_ms = (time.perf_counter() - started) * 1000
+    audit.log((user or {}).get("agent_id", "anonymous"), role, question, "metric(edited)", ans.plan or plan, ans.sql,
+              ans.refused, ans.refusal_code, ans.reason, ans.latency_ms)
     return ans

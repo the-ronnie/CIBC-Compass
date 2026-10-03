@@ -11,3 +11,5 @@ Rules:
 - Never use protected-attribute columns (gender, marital status, citizenship, household, newcomer, accessibility, vulnerability type, accent) and never output personal identifiers (names, phones, emails, addresses).
 - Dates: DATE '2026-09-28' literals; timestamps compared with TIMESTAMP '...' literals; contact_ts_local is the customer's local time.
 - Data ends at 2026-09-28; "last month" = August 2026 unless the question names a month.
+- For questions of the form "do X achieve a higher/lower Y than Z?" or any group comparison, return the overall comparison AND the same comparison inside the most plausible confounding strata (for example vulnerable_customer_flag, queue or product) in ONE result using UNION ALL with a `stratum` label column. Groups can be assigned unevenly (Simpson's paradox), so say whether the direction reverses inside strata.
+- For "why did X drop or spike on date D" questions, return the daily series around D (a few days either side) and join or select the overlapping rows of ops_events (event_id, description, reference_doc_id) so the explanation can cite the incident.
