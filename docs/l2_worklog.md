@@ -33,3 +33,13 @@ Ran varied questions across all 15 metrics, long-tail SQL, policy (EN/FR), call 
 - Known gap: a "why did X spike" free-form SQL question hit a Binder error three times and was refused as `NO_ANSWER`. It is refused honestly, not guessed.
 
 Dev score (own approximation, leave-one-out) stays 0.977 after the changes.
+
+## Sun 4 Oct — LLM-outage safety net
+
+Free-tier quota can run out during the 19:00 extra-questions run, so Layer 2 degrades instead of failing:
+
+- `insight/planner_rules.py`: deterministic planner (metric synonyms, "by <dimension>", month / year / "N months to D" windows, roll-rate month-ends, champion vs challenger). Used only when the LLM planner raises.
+- Keyword router fallback checks for a named certified metric first, then policy wording.
+- Policy answers fall back to the best-matching excerpt with its citation; call summaries fall back to the customer's own turns.
+- Measured with `LLM_API_KEY="" LLM_CACHE=off` and leave-one-out: own dev score 0.78 without any LLM vs 0.98 with it. Free-form SQL questions (e.g. BQ-006, BQ-010, BQ-030) cannot be served without the LLM and are refused, never guessed.
+- The rules were written while looking at the dev questions, so the 10/10 on dev metric questions is optimistic for unseen phrasings.

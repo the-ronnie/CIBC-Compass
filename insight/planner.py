@@ -11,14 +11,22 @@ from insight.compiler import SNAPSHOT_DEFAULT, metric_catalogue
 
 
 def plan_metric(question: str, metric_hint: str | None = None) -> dict:
-    out = llm_util.ask_json(
-        "planner",
-        "planner",
-        1,
-        {"question": question, "snapshot_date": SNAPSHOT_DEFAULT, "metric_hint": metric_hint, "catalogue": metric_catalogue()},
-        tier="frontier",
-        max_tokens=2000,
-    )
+    try:
+        out = llm_util.ask_json(
+            "planner",
+            "planner",
+            1,
+            {"question": question, "snapshot_date": SNAPSHOT_DEFAULT, "metric_hint": metric_hint, "catalogue": metric_catalogue()},
+            tier="frontier",
+            max_tokens=2000,
+        )
+    except Exception:  # LLM unavailable (quota / outage): deterministic planner for the common shapes
+        from insight.planner_rules import plan_metric_rules
+
+        rules = plan_metric_rules(question)
+        if rules is None:
+            raise
+        return rules
     return {k: v for k, v in out.items() if v not in (None, [], {}, "")} | ({"metric": out.get("metric")} if "metric" in out else {})
 
 

@@ -229,7 +229,7 @@ metrics:
   collected_amount:
     name: Amount collected
     unit: cad
-    synonyms: [collections, recoveries, dollars collected, paid against promises, amount paid]
+    synonyms: [recoveries, dollars collected, paid against promises, amount paid, amount collected]
     definition: Payments received against promises to pay, by payment date.
     from: >-
       promises_to_pay p LEFT JOIN agents a ON a.agent_id = p.agent_id
@@ -302,7 +302,7 @@ metrics:
   open_cases:
     name: Open cases
     unit: count
-    synonyms: [open collections cases, cases open today, open case count, caseload]
+    synonyms: [open collections cases, cases open today, open case count, caseload, cases are open, open cases]
     definition: Number of collections cases still open (no outcome yet) at the snapshot.
     from: collections_cases c
     measure: "count(*)"
@@ -329,7 +329,7 @@ metrics:
   contact_attempts_per_case:
     name: Attempts per case
     unit: ratio
-    synonyms: [contact intensity, touches per case, attempts per case, outbound attempts]
+    synonyms: [contact intensity, touches per case, attempts per case, outbound attempts, outbound contact attempts]
     definition: Outbound attempts per case.
     special: attempts_per_case
     caveats:

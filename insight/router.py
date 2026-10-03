@@ -43,9 +43,15 @@ _DATA = re.compile(
 
 
 def heuristic_route(question: str) -> Route:
+    """Keyword router used only when the LLM router is unavailable. Order matters: a named certified metric
+    wins, then policy wording, then generic data wording (which can only be served by the LLM SQL writer)."""
+    from insight.planner_rules import _find_metric
+
     if CASE_ID.search(question):
         return Route("call_summary", "case id in question", via="rules")
-    if _POLICY.search(question) and not _DATA.search(question):
+    if _find_metric(question):
+        return Route("metric", "names a certified metric", via="rules")
+    if _POLICY.search(question):
         return Route("policy", "policy-style wording", via="rules")
     if _DATA.search(question):
         return Route("metric", "data-style wording", via="rules")
