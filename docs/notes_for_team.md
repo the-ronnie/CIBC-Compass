@@ -192,6 +192,22 @@ before the final benchmark run (19:00).**
   decided by anyone in the app. For the demo, act as a team that has a lead (e.g. MTL-LATE-2, lead AG-7630: 2,080 cases, 32
   contradictions).
 
+- [ ] (V, Sun 03:30) **L3-06 is done and needs you to run it and decide whether to adopt it: the agent-notes hardship classifier.**
+  `python -m features.text.notes` (about 2.5 minutes; reads `src.agent_notes` from curated, raw or the release file) writes
+  `features.note_signals` (`note_id, case_id, crm_customer_id, recorded_at, hardship_level, p_possible, p_clear, model_version`;
+  ids and levels only), an `ops.text_feature_eval` row with `source = 'notes'`, `docs/note_classifier_eval.md` and a gitignored
+  model in `artifacts/`. Measured by nested, text-grouped cross-validation on the 500 public labels: macro-F1 0.984 (0.971 to
+  0.993), hardship recall 0.966 (0.935 to 0.993); no LLM. The numbers are high because the notes are templated (caveats in the
+  report). `features/hardship_radar.py` already reads `features.note_signals` when it exists (`note:<id>` evidence), so after running
+  it you rebuild the radar (`python -m features.hardship_radar`), then re-score.
+  **What it would change on your real open cases** (I simulated your radar's combine rule on the imported tables): the hardship level
+  rises for **8,417 of 96,000 cases (8.8%)** and falls for none: none -> clear 4,062, none -> possible 3,121, possible -> clear 1,234;
+  68.7% of cases have a note in the 90 days before the snapshot. That moves A4 offers, specialist routing, the fairness checks, the
+  evaluation and the model cards, so it is your call whether to adopt it now; I have not touched the radar. If you do: the radar
+  joins notes on `crm_customer_id`; your golden-customer roll-up may want `gold.crm_golden_id` applied to the note side too.
+  Also, `features/catalogue.py` lists only the call-signal extractor under text features; the notes extractor's accuracy is in
+  `ops.text_feature_eval` (`source = 'notes'`) if you want it in the catalogue.
+
 ## For Deepraj (Layer 2)
 
 - [ ] (V, Sun 00:55) **FYI: `ops.decision_log` now exists** (created on the first recorded decision; table name is
