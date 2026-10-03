@@ -435,7 +435,7 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 - [x] **L3-07** · **R + A** · Sun 06:30 — Hardship radar (none / possible / clear + evidence) + **contradiction detector** → `features.hardship_radar`; R builds it first thing after waking, and L1-10 writes it into the C360 · *needs: L3-03, L3-05, L3-06* — **done early by A (Sun 00:00) so R can go straight to L1-10**: `python -m features.hardship_radar` (13 s) → `features.hardship_radar`, one row per open case: `text_level` (calls L3-05, agent-coded contacts, recorded case hardship; notes L3-06 join in automatically once `features.note_signals` exists), `income_level` (salary_credit_history payroll change/gaps/new benefit income + latest `deposit_accounts` missed payroll / EI via the salary deposit-account bridge), `hardship_level` none/possible/clear, `hardship_reason`, **`evidence_ids`** (`call:<id>#<turn>`, `case:`, `contact:`, `deposit:`, `income:`), **`signal_conflict` + `conflict_type`** (`text_hardship_income_stable` 211 · `income_drop_not_disclosed` 310 → human review). Levels: clear 34,024 · possible 6,475 · none 55,501. Scoring reads it via `features.case_context`. **R: L1-10 can copy `hardship_level`, `evidence_ids`, `signal_conflict` per customer (worst open case) into `gold.c360_customer`; V: APP-06 contradiction queue = `WHERE signal_conflict`**
 - [x] **L3-09** · Sun 12:00 — PSI drift per feature · *needs: L3-08* — done (A, Sun 00:38): `python -m features.drift` → `features.drift_psi` (feature, PSI, stable/watch/shifted, train vs live mean): 20 stable · 6 watch · 21 shifted. **Drift caught a real train/serve skew** (model trained at case open, scored on cases weeks into collections: `attempts_90d` 0.4 → 7.1) → fixed by training on decision snapshots (case at 0/7/14/30/45/60 days, `features.labels_decision`) with case age + point-in-time DPD/overdue features. Remaining shift = the open book is older (56 vs 14 days in collections) and in the 2026 hardship wave — expected, shown on the Trust page
 - [x] **L3-10** · Sun 13:00 — Feature catalogue content (feature, source, version, freshness; LLM features show prompt version + accuracy) for the Trust page · *needs: L3-05, L3-06, L3-08* — done (A, Sun 00:48): `python -m features.catalogue` → `features.feature_catalogue_trust` (46 features: group, structured/text, source tables, SQL file, logic version, freshness, owner, PSI + drift status; text features carry the extractor/prompt version and accuracy vs the 500 human labels). Note features (L3-06) join when registered. **V: APP-07 reads this table directly**
-- [ ] *Stretch* **L3-11** — Voice features for the persona's calls · *needs: L1-13*
+- [ ] *Stretch* **L3-11** — Voice features for the persona's calls · *needs: L1-13* — **CUT (A, Sun 05:25)**, first item on the plan's cut list: neither demo persona has a recording (only 2,000 of 25,000 calls are recorded, ~1,300 open cases), the brief's "text or voice" is met by two measured text sources (calls, notes), and voice measures (pitch, speaking rate) risk proxying the protected `customer_accent_region`. Listed as a next step for the deck.
 
 ## Layer 4 — Models and Decisioning (A; R helps from Sun 09:30)
 
@@ -490,17 +490,17 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 ## Final pre-submission audit (run Sun 18:30; tick everything before SUB-04)
 
 **Organiser rules**
-- [ ] Every action shown to an agent has a plain-English reason
-- [ ] Every customer-affecting action has a human approve/override step, and it is logged
-- [ ] No protected attribute or blocked proxy in any feature or model (registry check + grep)
-- [ ] Hardship is flagged and routed to a human / hardship programme
+- [x] Every action shown to an agent has a plain-English reason — **verified by A, Sun 05:25:** all 96,000 rows of `gold.nba_recommendations` have a non-empty `reason_summary` and `action_why`; every model-scored row has 3 SHAP reasons; LLM polish only after a fact-check (`tests/test_explain.py`)
+- [x] Every customer-affecting action has a human approve/override step, and it is logged — **verified by A, Sun 05:25:** `needs_human_review` is true on all 96,000 recommendations; approve / modify / override with a mandatory reason is written to `ops.decision_log` by V's `app/decisions.py` (L4-07, tested in `tests/test_decisions.py`)
+- [x] No protected attribute or blocked proxy in any feature or model (registry check + grep) — **verified by A, Sun 05:25:** `features/registry.py` loads and refuses protected / proxy / routing-only columns; the 59 model features and the promise-break and RPC-slot inputs contain none; grep of `features/sql/*.sql` for every blocked column name returns nothing (the case-age alias was renamed `case_age_days`); fairness proxy check: 0 flagged
+- [x] Hardship is flagged and routed to a human / hardship programme — **verified by A, Sun 05:25:** every possible / clear hardship case is A4 (eligible programme), routed to a hardship specialist, or a policy early exit — 0 exceptions; 0 hardship cases are asked for payment (A1/A2/A3/A5); 934 radar contradictions go to the Reviews page
 - [ ] Benchmark CSV produced by running the system; no hand edits; every `question_id` present; `refused` is `true`/`false`
 
 **Layer "must show"**
 - [ ] L1: raw → curated → golden pipeline code; matching across all 5 source systems with match confidence; DQ checks
 - [ ] L2: plain-English answers over the C360; SQL or source on every answer; out-of-scope refused
-- [ ] L3: structured **and** text features; one definition used for training and live scoring (parity test green)
-- [ ] L4: working model; plain-English explanation per decision; human review/override point
+- [x] L3: structured **and** text features; one definition used for training and live scoring (parity test green) — **verified by A, Sun 05:25:** 7 structured + 2 text groups (calls, agent notes), 59 features; the same SQL builds offline and online tables; parity 0 mismatches on 2,000 rows, and two full online builds are identical on every feature
+- [x] L4: working model; plain-English explanation per decision; human review/override point — **verified by A, Sun 05:25:** cure model hold-out AUC 0.881 (0.871 vs incumbent 0.712 on the same cases), promise-break 0.954 vs 0.695; explanation per decision; human review per the line above
 
 **Repo contents**
 - [ ] `README.md` has: how to run · what changed from design and why · AI tools used and for what · video link
