@@ -5,9 +5,9 @@ open case · hardship **stated on a call** (with the exact turn) · income drop 
 Compass recommends a hardship programme. **Rohan:** pick the one with ≥ 3 source IDs including a probabilistic
 link in `gold.identity_links`, then write its `golden_id` into `docs/demo_script.md`.
 
-Re-check after any re-score: `python -m decisioning.score` (the case ids are stable; the numbers may move slightly).
+Golden IDs from `gold.identity_links` v1 (L1-08), checked Sun 02:25 after the rebuild on curated data. Re-check after any re-score: `python -m decisioning.score` (the case ids are stable; the numbers may move slightly).
 
-## 1. CS-2026-658252 · CRM JOK-4392 · card — **recommended for the demo**
+## 1. CS-2026-658252 · CRM JOK-4392 · golden_id G1EDE77D6145 (4 linked source records) · card — **recommended for the demo**
 
 - **What the customer said** — call `6010517`, 25 Sep 2026, turn 13 at 52.9 s: *"I can't pay the whole thing. I've
   been off work sick since Jun."* → hardship **clear**, reason illness.
@@ -20,7 +20,7 @@ Re-check after any re-score: `python -m decisioning.score` (the case ids are sta
 - **Demo moments:** hardship radar with the exact call turn · contradiction-free (text and income agree) ·
   guardrail blocks the call the incumbent wanted · plain-English reasons · agent approves / modifies.
 
-## 2. CS-2026-162065 · CRM RAD-5125 · overdraft
+## 2. CS-2026-162065 · CRM RAD-5125 · golden_id GA710126B012 (4 linked source records) · overdraft
 
 - Call `2510758`, 24 Sep 2026, turn 8 at 83.0 s: *"I'm not able to pay that right now. I lost my overtime at
   [employer], so I'm making less now."* → hardship clear, reduced income.
@@ -28,7 +28,7 @@ Re-check after any re-score: `python -m decisioning.score` (the case ids are sta
 - Incumbent: `call_evening` (ask for payment). Compass: A4 *Overdraft repayment plan (HP-OD-REPAY)* by call in the
   17–21 slot, agent approval; runner-up A2 call.
 
-## 3. CS-2026-389110 · CRM SHG-6850 · mortgage
+## 3. CS-2026-389110 · CRM SHG-6850 · golden_id G032B575E119 (5 linked source records) · mortgage
 
 - Call `5010870`, 11 Sep 2026, turn 13 at 50.1 s: *"Honestly, I can't afford that amount. I was laid off from
   [employer] in Jun."* → hardship clear, job loss.
