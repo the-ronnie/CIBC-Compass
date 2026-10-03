@@ -1,0 +1,796 @@
+# L1-03 field mapping: raw identity columns of the 5 source systems -> standard fields.
+# Drafted by an LLM from metadata only (no values sent), then verified on the full data:
+#   parsed_pct          share of non-empty raw values the transform turns into a value
+#   agree_with_crm_pct  share of rows whose value equals the CRM record of the same customer,
+#                       via the account -> CRM bridge (account_monthly_snapshot, salary_credit_history;
+#                       bureau rows via zero-padded CIF -> deposit account). <100% is expected:
+#                       a bridge can point at a duplicate CRM record of the same person.
+# A human reviews every line (`review: ok | changed | rejected`), then runs
+#   python3 -m pipelines.curate.field_mapping approve --by "<name>"
+# and commits. That commit is the approval record. L1-04 (curate) reads only approved mappings.
+
+meta:
+  status: draft
+  approved_by: null
+  approved_at: null
+  drafted:
+    model: gemini-flash-lite-latest
+    prompt: field_mapping_v1
+    drafted_at: '2026-10-04T00:10:48'
+    tokens_in: 6496
+    tokens_out: 4060
+    cost_usd: 0.4019
+  verified_at: '2026-10-04T00:12:44'
+mappings:
+- source_table: customers
+  source_column: address_line1
+  standard_field: address_line
+  transform: trim_upper
+  params: {}
+  confidence: high
+  rationale: Street address normalised to uppercase.
+  evidence:
+    non_empty_in: 1014908
+    outputs:
+      address_line:
+        non_null_out: 1014908
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: address_line2
+  standard_field: ignore
+  transform: ignore
+  params: {}
+  confidence: medium
+  rationale: Secondary address details are generally auxiliary for identity matching; human should check if required.
+  evidence:
+    used: false
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: city
+  standard_field: city
+  transform: trim_upper
+  params: {}
+  confidence: high
+  rationale: Municipality name normalised to uppercase.
+  evidence:
+    non_empty_in: 1016951
+    outputs:
+      city:
+        non_null_out: 1016951
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: crm_customer_id
+  standard_field: source_customer_key
+  transform: as_is
+  params: {}
+  confidence: high
+  rationale: Primary key for the CRM customer table.
+  evidence:
+    non_empty_in: 1020000
+    outputs:
+      source_customer_key:
+        non_null_out: 1020000
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: date_of_birth
+  standard_field: date_of_birth
+  transform: parse_date
+  params:
+    formats:
+    - '%Y-%m-%d'
+  confidence: high
+  rationale: ISO formatted date of birth replacing dob_raw.
+  evidence:
+    non_empty_in: 1014974
+    outputs:
+      date_of_birth:
+        non_null_out: 1014974
+        parsed_pct: 100.0
+        plausible_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: dob_raw
+  standard_field: ignore
+  transform: ignore
+  params: {}
+  confidence: high
+  rationale: Raw DOB column replaced by the clean ISO date_of_birth column.
+  evidence:
+    used: false
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: duplicate_of_crm_id
+  standard_field: duplicate_of_key
+  transform: as_is
+  params: {}
+  confidence: high
+  rationale: Pointer to a known CRM duplicate record.
+  evidence:
+    non_empty_in: 5950
+    outputs:
+      duplicate_of_key:
+        non_null_out: 5950
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: email
+  standard_field: email
+  transform: trim_lower
+  params: {}
+  confidence: high
+  rationale: Primary email lowercased.
+  evidence:
+    non_empty_in: 958804
+    outputs:
+      email:
+        non_null_out: 958804
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: first_name
+  standard_field: given_name
+  transform: name_upper
+  params: {}
+  confidence: high
+  rationale: Legal first name mapped to given_name standard field.
+  evidence:
+    non_empty_in: 1020000
+    outputs:
+      given_name:
+        non_null_out: 1020000
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: fsa
+  standard_field: ignore
+  transform: ignore
+  params: {}
+  confidence: high
+  rationale: Forward Sortation Area is derived from postal_code and not needed separately.
+  evidence:
+    used: false
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: full_name_raw
+  standard_field: ignore
+  transform: ignore
+  params: {}
+  confidence: high
+  rationale: Ignored in favor of cleaner segmented first, middle, and last name columns.
+  evidence:
+    used: false
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: last_name
+  standard_field: family_name
+  transform: name_upper
+  params: {}
+  confidence: high
+  rationale: Legal last name mapped to family_name.
+  evidence:
+    non_empty_in: 1020000
+    outputs:
+      family_name:
+        non_null_out: 1020000
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: middle_name
+  standard_field: middle_name
+  transform: name_upper
+  params: {}
+  confidence: high
+  rationale: Middle name or initial mapped to middle_name.
+  evidence:
+    non_empty_in: 611550
+    outputs:
+      middle_name:
+        non_null_out: 611550
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: name_suffix
+  standard_field: ignore
+  transform: ignore
+  params: {}
+  confidence: high
+  rationale: Suffixes are not part of standard identity matching fields.
+  evidence:
+    used: false
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: national_id_hash
+  standard_field: national_id_hash
+  transform: trim_lower
+  params: {}
+  confidence: high
+  rationale: Pre-hashed national ID.
+  evidence:
+    non_empty_in: 954762
+    outputs:
+      national_id_hash:
+        non_null_out: 954762
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: postal_code
+  standard_field: postal_code
+  transform: as_is
+  params: {}
+  confidence: high
+  rationale: Pre-normalised postal code.
+  evidence:
+    non_empty_in: 1009780
+    outputs:
+      postal_code:
+        non_null_out: 1009780
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: postal_code_raw
+  standard_field: ignore
+  transform: ignore
+  params: {}
+  confidence: high
+  rationale: Raw postal code replaced by clean postal_code column.
+  evidence:
+    used: false
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: preferred_name
+  standard_field: ignore
+  transform: ignore
+  params: {}
+  confidence: high
+  rationale: Preferred name is not used for legal identity matching.
+  evidence:
+    used: false
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: primary_phone_e164
+  standard_field: phone_e164
+  transform: as_is
+  params: {}
+  confidence: high
+  rationale: Already normalised primary phone.
+  evidence:
+    non_empty_in: 1004777
+    outputs:
+      phone_e164:
+        non_null_out: 1004777
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: primary_phone_raw
+  standard_field: ignore
+  transform: ignore
+  params: {}
+  confidence: high
+  rationale: Raw phone column replaced by the normalised primary_phone_e164 column.
+  evidence:
+    used: false
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: province_code
+  standard_field: province_code
+  transform: trim_upper
+  params: {}
+  confidence: high
+  rationale: Province code normalised to uppercase.
+  evidence:
+    non_empty_in: 1017993
+    outputs:
+      province_code:
+        non_null_out: 1017993
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: secondary_phone_raw
+  standard_field: alt_phone_e164
+  transform: phone_to_e164
+  params: {}
+  confidence: high
+  rationale: Secondary phone number normalised to E.164.
+  evidence:
+    non_empty_in: 356870
+    outputs:
+      alt_phone_e164:
+        non_null_out: 356870
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: customers
+  source_column: work_phone_raw
+  standard_field: alt_phone_e164
+  transform: phone_to_e164
+  params: {}
+  confidence: high
+  rationale: Work phone number normalised to E.164.
+  evidence:
+    non_empty_in: 152566
+    outputs:
+      alt_phone_e164:
+        non_null_out: 152566
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: card_accounts
+  source_column: cardholder_dob_raw
+  standard_field: date_of_birth
+  transform: parse_date
+  params:
+    formats:
+    - '%d-%m-%Y'
+  confidence: medium
+  rationale: Day-first assumed first due to common Canadian card legacy formats; human should check ambiguity.
+  evidence:
+    non_empty_in: 660000
+    outputs:
+      date_of_birth:
+        non_null_out: 660000
+        parsed_pct: 100.0
+        plausible_pct: 100.0
+        crm_rows_checked: 584725
+        agree_with_crm_pct: 99.18
+  issues: []
+  review: changed
+  review_note: 'Removed the month-first fallback: profiling found 398,847 rows with day > 12 and 0 with month >
+    12, so the format is day-first; a fallback could silently misread a bad date.'
+- source_table: card_accounts
+  source_column: cardholder_name_raw
+  standard_field: person_name
+  transform: name_parse
+  params:
+    pattern: initial_or_first_then_last
+  confidence: low
+  rationale: Cardholder names are uppercase; human should verify if tokens follow last_then_initials or upper_is_last_first.
+  evidence:
+    non_empty_in: 660000
+    outputs:
+      given_name:
+        non_null_out: 330214
+        parsed_pct: 50.03
+        crm_rows_checked: 292695
+        agree_with_crm_pct: 99.88
+      middle_name:
+        non_null_out: 1475
+        parsed_pct: 0.22
+      family_name:
+        non_null_out: 660000
+        parsed_pct: 100.0
+        crm_rows_checked: 584725
+        agree_with_crm_pct: 98.21
+      given_initial:
+        non_null_out: 660000
+        parsed_pct: 100.0
+        crm_rows_checked: 584725
+        agree_with_crm_pct: 100.0
+  issues: []
+  review: changed
+  review_note: 'Draft used last_then_initials (CRM family-name agreement 49%). Card names are ''G. FAMILY'', ''GIVEN
+    FAMILY'' or ''FAMILY/GIVEN'' (66,727 rows with a slash) -> initial_or_first_then_last: family 98.2%, initial
+    100% vs CRM.'
+- source_table: card_accounts
+  source_column: cardholder_phone_raw
+  standard_field: phone_pattern
+  transform: phone_masked_pattern
+  params: {}
+  confidence: high
+  rationale: Cardholder phone normalised to E.164.
+  evidence:
+    non_empty_in: 640403
+    outputs:
+      phone_pattern:
+        non_null_out: 640403
+        parsed_pct: 100.0
+        crm_rows_checked: 567298
+        agree_with_crm_pct: 98.52
+  issues: []
+  review: changed
+  review_note: '58% of card phones are masked (587440xxx35 = +1 587 440 09 35: the fixed ''xxx'' hides digits 7-8).
+    phone_to_e164 dropped them (40% parsed); phone_masked_pattern keeps all as a LIKE pattern, 98.5% agree with
+    CRM.'
+- source_table: card_accounts
+  source_column: cardholder_postal_raw
+  standard_field: postal_code
+  transform: postal_normalise
+  params: {}
+  confidence: high
+  rationale: Card billing postal code normalised.
+  evidence:
+    non_empty_in: 653336
+    outputs:
+      postal_code:
+        non_null_out: 653336
+        parsed_pct: 100.0
+        crm_rows_checked: 578769
+        agree_with_crm_pct: 98.19
+  issues: []
+  review: pending
+- source_table: card_accounts
+  source_column: src_customer_ref
+  standard_field: source_customer_key
+  transform: as_is
+  params: {}
+  confidence: high
+  rationale: Card system customer reference.
+  evidence:
+    non_empty_in: 660000
+    outputs:
+      source_customer_key:
+        non_null_out: 660000
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: loan_accounts
+  source_column: borrower_dob_raw
+  standard_field: date_of_birth
+  transform: parse_date
+  params:
+    formats:
+    - '%Y/%m/%d'
+  confidence: high
+  rationale: ISO-like slash-separated date of birth.
+  evidence:
+    non_empty_in: 400468
+    outputs:
+      date_of_birth:
+        non_null_out: 400468
+        parsed_pct: 100.0
+        plausible_pct: 100.0
+        crm_rows_checked: 357237
+        agree_with_crm_pct: 99.19
+  issues: []
+  review: pending
+- source_table: loan_accounts
+  source_column: borrower_name_raw
+  standard_field: person_name
+  transform: name_parse
+  params:
+    pattern: upper_is_last_first
+  confidence: medium
+  rationale: Borrower name parsed using upper_is_last_first pattern; human should verify.
+  evidence:
+    non_empty_in: 404500
+    outputs:
+      given_name:
+        non_null_out: 404500
+        parsed_pct: 100.0
+        crm_rows_checked: 360836
+        agree_with_crm_pct: 99.85
+      middle_name:
+        non_null_out: 1203
+        parsed_pct: 0.3
+      family_name:
+        non_null_out: 404500
+        parsed_pct: 100.0
+        crm_rows_checked: 360836
+        agree_with_crm_pct: 98.2
+      given_initial:
+        non_null_out: 404500
+        parsed_pct: 100.0
+        crm_rows_checked: 360836
+        agree_with_crm_pct: 99.96
+  issues: []
+  review: pending
+- source_table: loan_accounts
+  source_column: borrower_phone_raw
+  standard_field: phone_e164
+  transform: phone_to_e164
+  params: {}
+  confidence: high
+  rationale: Borrower phone normalised to E.164.
+  evidence:
+    non_empty_in: 396287
+    outputs:
+      phone_e164:
+        non_null_out: 396287
+        parsed_pct: 100.0
+        crm_rows_checked: 353508
+        agree_with_crm_pct: 98.5
+  issues: []
+  review: pending
+- source_table: loan_accounts
+  source_column: borrower_postal_raw
+  standard_field: postal_code
+  transform: postal_normalise
+  params: {}
+  confidence: high
+  rationale: Borrower postal code normalised.
+  evidence:
+    non_empty_in: 400384
+    outputs:
+      postal_code:
+        non_null_out: 400384
+        parsed_pct: 100.0
+        crm_rows_checked: 357150
+        agree_with_crm_pct: 98.16
+  issues: []
+  review: pending
+- source_table: loan_accounts
+  source_column: co_borrower_ref
+  standard_field: linked_customer_key
+  transform: as_is
+  params: {}
+  confidence: high
+  rationale: Co-borrower reference linked to the loan record.
+  evidence:
+    non_empty_in: 69651
+    outputs:
+      linked_customer_key:
+        non_null_out: 69651
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: loan_accounts
+  source_column: src_customer_ref
+  standard_field: source_customer_key
+  transform: as_is
+  params: {}
+  confidence: high
+  rationale: Lending system borrower reference.
+  evidence:
+    non_empty_in: 404500
+    outputs:
+      source_customer_key:
+        non_null_out: 404500
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: deposit_accounts
+  source_column: holder_dob_raw
+  standard_field: date_of_birth
+  transform: parse_date
+  params:
+    formats:
+    - '%Y%m%d'
+  confidence: high
+  rationale: Compact 8-digit date of birth format.
+  evidence:
+    non_empty_in: 764244
+    outputs:
+      date_of_birth:
+        non_null_out: 764244
+        parsed_pct: 100.0
+        plausible_pct: 100.0
+        crm_rows_checked: 731182
+        agree_with_crm_pct: 99.2
+  issues: []
+  review: pending
+- source_table: deposit_accounts
+  source_column: holder_name_raw
+  standard_field: person_name
+  transform: name_parse
+  params:
+    pattern: last_then_initials
+  confidence: medium
+  rationale: Holder name parsed assuming last name followed by initials; human should review.
+  evidence:
+    non_empty_in: 780000
+    outputs:
+      given_name:
+        non_null_out: 0
+        parsed_pct: 0.0
+        crm_rows_checked: 0
+        agree_with_crm_pct: null
+      middle_name:
+        non_null_out: 467723
+        parsed_pct: 59.96
+      family_name:
+        non_null_out: 780000
+        parsed_pct: 100.0
+        crm_rows_checked: 746274
+        agree_with_crm_pct: 99.67
+      given_initial:
+        non_null_out: 780000
+        parsed_pct: 100.0
+        crm_rows_checked: 746274
+        agree_with_crm_pct: 100.0
+  issues: []
+  review: pending
+- source_table: deposit_accounts
+  source_column: holder_phone_raw
+  standard_field: phone_e164
+  transform: phone_to_e164
+  params: {}
+  confidence: high
+  rationale: Holder phone normalised to E.164.
+  evidence:
+    non_empty_in: 749003
+    outputs:
+      phone_e164:
+        non_null_out: 749003
+        parsed_pct: 100.0
+        crm_rows_checked: 716568
+        agree_with_crm_pct: 98.5
+  issues: []
+  review: pending
+- source_table: deposit_accounts
+  source_column: holder_postal_raw
+  standard_field: postal_code
+  transform: postal_normalise
+  params: {}
+  confidence: high
+  rationale: Holder postal code normalised.
+  evidence:
+    non_empty_in: 772259
+    outputs:
+      postal_code:
+        non_null_out: 772259
+        parsed_pct: 100.0
+        crm_rows_checked: 738855
+        agree_with_crm_pct: 98.98
+  issues: []
+  review: pending
+- source_table: deposit_accounts
+  source_column: joint_holder_ref
+  standard_field: linked_customer_key
+  transform: as_is
+  params: {}
+  confidence: high
+  rationale: Joint holder CIF linked to the deposit account.
+  evidence:
+    non_empty_in: 140521
+    outputs:
+      linked_customer_key:
+        non_null_out: 140521
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: deposit_accounts
+  source_column: src_customer_ref
+  standard_field: source_customer_key
+  transform: lpad
+  params:
+    width: 10
+    char: '0'
+  confidence: high
+  rationale: Core banking customer number (CIF).
+  evidence:
+    non_empty_in: 780000
+    outputs:
+      source_customer_key:
+        non_null_out: 780000
+        parsed_pct: 100.0
+    distinct_keys_found_in_bureau: 580000
+  issues: []
+  review: changed
+  review_note: Deposit system dropped CIF leading zeros (79.9% 10-digit, 18.3% 8-digit, 1.8% 7-digit; bureau is
+    always 10). lpad to 10 raises distinct CIFs found in bureau from 495,420 to 580,000.
+- source_table: external
+  source_column: bank_subject_ref
+  standard_field: source_customer_key
+  transform: as_is
+  params: {}
+  confidence: high
+  rationale: Credit bureau reference sent by the bank.
+  evidence:
+    non_empty_in: 1000000
+    outputs:
+      source_customer_key:
+        non_null_out: 1000000
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: external
+  source_column: subject_address_reported
+  standard_field: postal_code
+  transform: postal_from_address_tail
+  params: {}
+  confidence: high
+  rationale: Extracts postal code from the tail of the reported bureau address string.
+  evidence:
+    non_empty_in: 950820
+    outputs:
+      postal_code:
+        non_null_out: 950820
+        parsed_pct: 100.0
+        crm_rows_checked: 542124
+        agree_with_crm_pct: 99.0
+  issues: []
+  review: pending
+- source_table: external
+  source_column: subject_dob_reported
+  standard_field: date_of_birth
+  transform: parse_date
+  params:
+    formats:
+    - '%Y-%m-%d'
+  confidence: high
+  rationale: Bureau reported DOB in ISO format.
+  evidence:
+    non_empty_in: 960457
+    outputs:
+      date_of_birth:
+        non_null_out: 960457
+        parsed_pct: 100.0
+        plausible_pct: 100.0
+        crm_rows_checked: 547647
+        agree_with_crm_pct: 99.5
+  issues: []
+  review: pending
+- source_table: external
+  source_column: subject_name_reported
+  standard_field: person_name
+  transform: name_parse
+  params:
+    pattern: last_comma_first
+  confidence: high
+  rationale: Bureau name formatted as 'FAMILY, GIVEN'.
+  evidence:
+    non_empty_in: 960501
+    outputs:
+      given_name:
+        non_null_out: 960501
+        parsed_pct: 100.0
+        crm_rows_checked: 547666
+        agree_with_crm_pct: 99.92
+      middle_name:
+        non_null_out: 960501
+        parsed_pct: 100.0
+      family_name:
+        non_null_out: 960501
+        parsed_pct: 100.0
+        crm_rows_checked: 547666
+        agree_with_crm_pct: 99.68
+      given_initial:
+        non_null_out: 960501
+        parsed_pct: 100.0
+        crm_rows_checked: 547666
+        agree_with_crm_pct: 100.0
+  issues: []
+  review: pending
+- source_table: bureau_history
+  source_column: bank_subject_ref
+  standard_field: source_customer_key
+  transform: as_is
+  params: {}
+  confidence: high
+  rationale: Bank CIF used with the bureau in history table.
+  evidence:
+    non_empty_in: 4679562
+    outputs:
+      source_customer_key:
+        non_null_out: 4679562
+        parsed_pct: 100.0
+  issues: []
+  review: pending
+- source_table: collections_cases
+  source_column: coll_customer_ref
+  standard_field: source_customer_key
+  transform: as_is
+  params: {}
+  confidence: high
+  rationale: Collections platform customer reference copied from CRM.
+  evidence:
+    non_empty_in: 367229
+    outputs:
+      source_customer_key:
+        non_null_out: 367229
+        parsed_pct: 100.0
+  issues: []
+  review: pending
