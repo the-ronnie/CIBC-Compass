@@ -3,6 +3,7 @@
     pass 1  exact keys, each checked against identity       (L1-06, pipelines/identity/exact.py)
     pass 2  Splink over every identity record               (L1-07, pipelines/identity/probabilistic.py)
     pass 3  clustering with pair-wise validation + size cap (L1-08, pipelines/identity/cluster.py)
+    review  queue of pairs for a person + their decisions     (L1-09, pipelines/identity/review.py)
 
 Run after `make curate`. ~2-3 minutes.
 """
@@ -13,7 +14,7 @@ import json
 
 import duckdb
 
-from pipelines.identity import cluster, exact, probabilistic
+from pipelines.identity import cluster, exact, probabilistic, review
 from pipelines.ingest.run import DUCKDB_PATH, REPO_ROOT
 
 
@@ -41,6 +42,7 @@ def main() -> None:
 
     con = _connect()
     metrics = cluster.run(con)
+    metrics["review_queue"] = review.build_queue(con)  # reuses pass 3's temp tables on this connection
     con.close()
     print("pass 3 (clustered):", json.dumps(metrics, indent=1))
     print("\ngold.identity_links v1 + gold.identity_relationships published "

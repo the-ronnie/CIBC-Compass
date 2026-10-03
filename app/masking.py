@@ -45,7 +45,8 @@ PII = "direct_pii"
 PROXY = "proxy"
 _STRICTNESS = {PROTECTED: 3, PII: 2, PROXY: 1}
 
-_HEURISTIC_TOKENS = {"email", "phone", "dob", "birthdate", "address", "postal", "fsa"}
+# "given" / "surname": side-by-side name columns in gold.identity_review_queue (left_given_name, right_surname).
+_HEURISTIC_TOKENS = {"email", "phone", "dob", "birthdate", "address", "postal", "fsa", "given", "surname"}
 _HEURISTIC_NAME_COLUMNS = {
     "full_name",
     "first_name",

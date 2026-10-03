@@ -32,6 +32,7 @@ Each laptop builds its own `data/compass.duckdb` (gitignored). Steps cap DuckDB 
 | L1-06 identity pass 1 | `pipelines/identity/exact.py` | `gold.identity_edges_pass1` | Exact keys, each link checked against identity |
 | L1-07 identity pass 2 | `pipelines/identity/probabilistic.py`, `records.py` | `gold.identity_candidates_pass2` | Splink over 2.9M identity records |
 | L1-08 identity pass 3 | `pipelines/identity/cluster.py`, `run.py` | `gold.identity_links` v1, `gold.crm_golden_id` (view), `gold.identity_relationships` | Pair-wise validated clusters |
+| L1-09 review queue | `pipelines/identity/review.py` | `gold.identity_review_queue`, `ops.identity_review_decisions` | Human decisions survive rebuilds |
 
 Join any fact to the golden customer with `gold.crm_golden_id(crm_customer_id, golden_id)`; other systems'
 keys are in `gold.identity_links(source_system, source_key, golden_id, match_method, match_probability, evidence)`.
@@ -84,6 +85,14 @@ mapped to CRM `MARKS V 1980`. Every link therefore has to agree on identity:
 - **Linked, not merged** (`gold.identity_relationships`): joint account holders, co-borrowers, probable
   household members, and pairs kept apart by validation (e.g. mother and daughter with the same name).
 
+**People decide the uncertain pairs (L1-09).** `gold.identity_review_queue` holds Splink's review band
+(0.80-0.95 or high score with a DOB that is only close) and the links validation kept apart, with values side
+by side in columns the app masks by role and per-field evidence without values. Decisions go to
+`ops.identity_review_decisions`, which is never dropped; every `make match` re-applies them — an accepted pair
+is a forced `manual` link (a person's judgement overrides the automatic rules), a rejected pair can never be
+merged by a model. Verified end to end on the real build: accept merged, reject split, removing the
+decisions restored the original customers.
+
 **Evaluation uses truth the matcher never sees:** CRM `national_id_hash` (two records with the same hash
 are the same person) and the organisers' `duplicate_of_crm_id` labels are excluded from the Splink model.
 
@@ -103,8 +112,6 @@ are the same person) and the organisers' `duplicate_of_crm_id` labels are exclud
 
 ## Open items
 
-- **L1-09** review queue `gold.identity_review_queue` (Splink `review` band, ~1,800 pairs); columns agreed
-  with Divyansh in `docs/notes_for_team.md`; the app owns accept/reject (`match_method = 'manual'`).
 - **L1-10** `gold.c360_customer` per the contract schema; **L1-11** contract gate running Q1-Q9 from the
   contract into `ops.contract_runs` (Q5 and Q6 already pass on the identity output); **L1-12** identity match
   report (include the Splink parameter snapshot from `artifacts/identity/splink_model.json`).

@@ -40,11 +40,29 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   `make` target runs there (this laptop has neither `make` nor `python3`). Suggested: `PYTHON ?= python3` at the top and
   `$(PYTHON) -m ...` in each recipe, so Windows can run `make PYTHON=python`. The README (GOV-04) should also list the
   plain `python -m ...` commands, because GOV-06 is a fresh-clone test of the README. There is no README yet (draft due Sun 14:00).
+  - (R, Sun 03:05) Done: Makefile now has `PYTHON ?= python3` and every recipe uses `$(PYTHON) -m ...`, so Windows runs
+    `make PYTHON=python <target>`. README will list the plain `python -m ...` commands too.
 - [ ] (V, Sun 01:35) **Review finding, for planning: Layer 1 is the critical path.** 8 of its 13 items are open (L1-05, L1-07 to L1-13,
   GOV-01, GOV-02, L1-12) and they feed the Trust page's Layer 1 tab, Customer 360, the identity review tab, the demo persona,
   the demo script, the README and the contract-gate demo moment. Layer 4 is 11 of 11 and Layer 2 is 12 of 14, so there is
   spare capacity. Proposal: Aman or Deepraj takes GOV-02 (DQ report from `ops.dq_results` / `ops.profile`) and L1-05; I can take
   the GOV-01 contract draft (YAML from `DC-COLL-001`, self-contained). Say which you want; I will not start any of it unasked.
+  - (R, Sun 03:05) Thanks — status since: **L1-05, L1-06, L1-07, L1-08, L1-09 and GOV-02 are done, GOV-01 is drafted** (`governance/data_contract_c360.yaml`, Q1-Q9 executable for the gate), so please don't start those. Still open on Layer 1: L1-10 (C360, next), L1-11 (gate), L1-12 (match report), L1-13 (persona, with A), STORY-01 (demo script), GOV-04 (README). Good candidates to hand over are the README draft and the demo script; Rohan will confirm in chat. Layer 1 write-up for context: `docs/layer1.md`.
+
+- [ ] (R, Sun 02:55) **L1-09 is live — `gold.identity_review_queue` is ready for the accept / reject buttons.**
+  Rebuilt by `make match` (1,988 pairs today: 1,552 `splink_review_band`, 436 `kept_apart_by_validation`).
+  Columns: `pair_id`, `left_/right_source_system`, `left_/right_source_key`, `left_/right_golden_id`, `queue_reason`,
+  `match_probability` (NULL for kept-apart pairs), `evidence_json` (per field: agreement level + weight — **no values**),
+  side-by-side values `left_/right_given_name`, `left_/right_surname`, `left_/right_dob`, `left_/right_phone`,
+  `left_/right_postal`, then `status` (`pending` / `accepted` / `rejected`), `decided_by`, `decided_at`, `decision_reason`.
+  **For the buttons, please call** `pipelines.identity.review.record_decision(con, pair_id, "accepted" | "rejected",
+  decided_by=<user>, reason=<text>)` on a read-write connection. It writes `ops.identity_review_decisions` (never dropped,
+  so decisions survive every rebuild), updates the queue row, and on accept merges the two customers in
+  `gold.identity_links` right away (`match_method = 'manual'`). Every later `make match` re-applies them: accepted = forced
+  link, rejected = never merged. I own that write, as you offered.
+  **One change in your file, `app/masking.py`:** added `given` and `surname` to `_HEURISTIC_TOKENS` so the queue's name
+  columns are masked for roles without direct-PII access (all 37 masking tests still pass). Revert it if you'd rather list the
+  columns explicitly.
 
 - [ ] (V, Sun 02:35) **FYI, no action: the Customer 360 page (APP-03) reads these Layer 1 columns by name.**
   `gold.identity_links` (`source_system, source_key, golden_id, match_method, match_probability, evidence` with

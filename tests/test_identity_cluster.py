@@ -59,3 +59,13 @@ def test_exact_links_are_applied_before_probabilistic_ones():
     # A~B exact (1.0) and A~C splink (0.96) conflict through B~C: the exact link must win.
     out = split_component(["A", "B", "C"], [("A", "C", 0.96), ("A", "B", 1.0)], {frozenset(("B", "C"))})
     assert out["A"] == out["B"] and out["C"] != out["A"]
+
+
+def test_human_accept_overrides_automatic_conflict_but_not_a_rejection():
+    from pipelines.identity.cluster import MANUAL
+    # A~B accepted by a person although the rules call them incompatible -> merged.
+    out = split_component(["A", "B"], [("A", "B", MANUAL)], {frozenset(("A", "B"))})
+    assert out["A"] == out["B"]
+    # C~D only linked by the model and rejected by a person (in `incompatible`) -> kept apart.
+    out = split_component(["C", "D"], [("C", "D", 0.99)], {frozenset(("C", "D"))})
+    assert out["C"] != out["D"]

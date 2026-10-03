@@ -21,6 +21,7 @@ import duckdb
 from pipelines.identity import records
 
 MAX_NODES = 12
+MANUAL = 2.0  # edge strength of a human-accepted link
 
 COMPAT_MACROS = """
 CREATE OR REPLACE TEMP MACRO dob_compatible(d1, d2) AS
@@ -54,14 +55,14 @@ class _Groups:
             n = self.parent[n]
         return n
 
-    def try_union(self, a, b) -> bool:
+    def try_union(self, a, b, force: bool = False) -> bool:
         ra, rb = self.find(a), self.find(b)
         if ra == rb:
             return True
         A, B = self.members[ra], self.members[rb]
-        if len(A) + len(B) > self.max_nodes:
+        if not force and len(A) + len(B) > self.max_nodes:
             return False
-        if any(frozenset((x, y)) in self.bad for x in A for y in B):
+        if not force and any(frozenset((x, y)) in self.bad for x in A for y in B):
             return False
         self.parent[rb] = ra
         A |= B
@@ -72,8 +73,10 @@ class _Groups:
 def split_component(nodes, edges, incompatible, max_nodes=MAX_NODES) -> dict:
     """edges: [(a, b, strength)] -> {node: label}; label = min node of its final group."""
     g = _Groups(nodes, incompatible, max_nodes)
-    for a, b, _ in sorted(edges, key=lambda e: (-e[2], e[0], e[1])):
-        g.try_union(a, b)
+    # A person's accepted review decision (strength MANUAL) is applied first and overrides the automatic
+    # compatibility rules; their rejections stay in `incompatible` and are never overridden by a model.
+    for a, b, strength in sorted(edges, key=lambda e: (-e[2], e[0], e[1])):
+        g.try_union(a, b, force=strength >= MANUAL)
     out = {}
     for root, members in g.members.items():
         label = min(members)
@@ -98,6 +101,16 @@ def run(con: duckdb.DuckDBPyConnection) -> dict:
                    UNION ALL
                    SELECT unique_id_l, unique_id_r, match_probability, 'probabilistic', 'splink:' || band
                    FROM gold.identity_candidates_pass2 WHERE band = 'auto_link'""")
+    # Human review decisions (L1-09): accepted pairs are links applied first; rejected pairs may never share a customer.
+    from pipelines.identity.review import decided_pairs
+    accepted, rejected = decided_pairs(con)
+    if accepted:
+        con.executemany(f"INSERT INTO all_edges VALUES (?, ?, {MANUAL}, 'manual', 'manual:review_accepted')",
+                        [list(p) for p in accepted])
+    con.execute("CREATE OR REPLACE TEMP TABLE rejected_pairs (x VARCHAR, y VARCHAR)")
+    if rejected:
+        con.executemany("INSERT INTO rejected_pairs VALUES (least(?, ?), greatest(?, ?))",
+                        [[a, b, a, b] for a, b in rejected])
     con.execute("CREATE OR REPLACE TEMP TABLE und AS SELECT a AS x, b AS y FROM all_edges UNION SELECT b, a FROM all_edges")
     con.execute("CREATE OR REPLACE TEMP TABLE lbl AS SELECT node, node AS label FROM id_nodes")
     iterations = _propagate(con)
@@ -109,7 +122,10 @@ def run(con: duckdb.DuckDBPyConnection) -> dict:
                    JOIN (SELECT l.label, r.* FROM lbl l JOIN id_records r ON r.unique_id = l.node) b
                      ON a.label = b.label AND a.unique_id < b.unique_id
                    WHERE NOT pair_compatible(a.dob, a.given_name, a.given_initial, a.given_groups,
-                                             b.dob, b.given_name, b.given_initial, b.given_groups)""")
+                                             b.dob, b.given_name, b.given_initial, b.given_groups)
+                   UNION
+                   SELECT la.label, rp.x, rp.y FROM rejected_pairs rp
+                   JOIN lbl la ON la.node = rp.x JOIN lbl lb ON lb.node = rp.y WHERE la.label = lb.label""")
     con.execute(f"""CREATE OR REPLACE TEMP TABLE invalid AS
                     SELECT label FROM bad_pairs
                     UNION SELECT label FROM lbl GROUP BY label HAVING count(*) > {MAX_NODES}""")
@@ -167,13 +183,15 @@ def _publish(con) -> None:
                    SELECT a AS node, method, strength, how FROM kept_edges UNION ALL
                    SELECT b, method, strength, how FROM kept_edges)),
            per_node AS (
-               SELECT node, bool_or(method = 'exact') AS any_exact, max(strength) AS best,
+               SELECT node, bool_or(method = 'manual') AS any_manual, bool_or(method = 'exact') AS any_exact,
+                      max(strength) FILTER (WHERE method = 'probabilistic') AS best,
                       list(DISTINCT how ORDER BY how) AS how FROM inc GROUP BY 1),
            sizes AS (SELECT label, count(*) AS n FROM final GROUP BY 1)
            SELECT n.source_system, n.source_key,
                   'G' || upper(left(md5(f.label), 11)) AS golden_id,
-                  CASE WHEN s.n = 1 THEN 'unlinked' WHEN p.any_exact THEN 'exact' ELSE 'probabilistic' END AS match_method,
-                  CASE WHEN s.n = 1 THEN NULL WHEN p.any_exact THEN 1.0 ELSE p.best END AS match_probability,
+                  CASE WHEN s.n = 1 THEN 'unlinked' WHEN p.any_manual THEN 'manual' WHEN p.any_exact THEN 'exact'
+                       ELSE 'probabilistic' END AS match_method,
+                  CASE WHEN s.n = 1 THEN NULL WHEN p.any_manual OR p.any_exact THEN 1.0 ELSE p.best END AS match_probability,
                   to_json({'linked_by': coalesce(p.how, []), 'in_crm_extract': n.in_crm_extract,
                            'split_by_validation': f.from_split}) AS evidence,
                   s.n AS cluster_nodes,
