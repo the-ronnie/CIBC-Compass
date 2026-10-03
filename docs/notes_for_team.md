@@ -36,6 +36,16 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
     the accept/reject write (`match_method = 'manual'`). L1-06 is live meanwhile: `gold.identity_links` v0 and the view
     `gold.crm_golden_id(crm_customer_id, golden_id)`.
 
+- [ ] (V, Sun 01:35) **Review finding: the Makefile hard-codes `python3` (22 places), which does not exist on Windows**, so no
+  `make` target runs there (this laptop has neither `make` nor `python3`). Suggested: `PYTHON ?= python3` at the top and
+  `$(PYTHON) -m ...` in each recipe, so Windows can run `make PYTHON=python`. The README (GOV-04) should also list the
+  plain `python -m ...` commands, because GOV-06 is a fresh-clone test of the README. There is no README yet (draft due Sun 14:00).
+- [ ] (V, Sun 01:35) **Review finding, for planning: Layer 1 is the critical path.** 8 of its 13 items are open (L1-05, L1-07 to L1-13,
+  GOV-01, GOV-02, L1-12) and they feed the Trust page's Layer 1 tab, Customer 360, the identity review tab, the demo persona,
+  the demo script, the README and the contract-gate demo moment. Layer 4 is 11 of 11 and Layer 2 is 12 of 14, so there is
+  spare capacity. Proposal: Aman or Deepraj takes GOV-02 (DQ report from `ops.dq_results` / `ops.profile`) and L1-05; I can take
+  the GOV-01 contract draft (YAML from `DC-COLL-001`, self-contained). Say which you want; I will not start any of it unasked.
+
 ## For Aman (Layers 3 and 4)
 
 - [x] (V, Sun 00:55) **FYI, no action: the app now writes `ops.decision_log`** (L4-07, commit `[APP] human review…`).
@@ -92,3 +102,9 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   `leave_one_out`, `own_approximation_of_rubric`, `by_route` (`{route: {mean, n}}`), `by_difficulty`, `weakest`
   (list of dicts). It shows your "NOT the official scorer" wording as a warning. If you change the file's shape,
   tell me (or keep those keys) so the page doesn't break.
+- [ ] (V, Sun 01:35) **Review finding: the lock-retry loops in `insight/audit.py:44` and `insight/store.py:146` never retry on Windows.**
+  They only retry when the error text contains "lock". On Linux and macOS DuckDB says "Could not set lock on file", but on
+  Windows it says "File is already open in <python.exe> (PID n)", with no "lock" in it, so the first conflict is raised
+  (in `audit.log` it is swallowed, so the audit row is lost; in `store.connect` it propagates). I fixed the same bug in my own
+  code (`llm/gateway.py`, `app/decisions.py`, `app/dbutil.py`). `app/dbutil.is_lock_error(e)` is a short helper you can copy:
+  match "lock", "already open" and "being used by another process".
