@@ -56,3 +56,7 @@ Dev score (own approximation, leave-one-out) 0.905 on the first rerun and 0.969 
 
 - `make benchmark` and `make benchmark QUESTIONS=<file>` verified end to end; the runner accepts `question` instead of `question_text` in the 19:00 file. Final-run steps: save the extra questions CSV, `make benchmark QUESTIONS=<file>` (and once on the released file), check "template check: OK", commit `benchmark/answers/*.csv`.
 - Bug found while dry-running: the answerer's number check parsed `30,33639` as one thousands-separated number and read "1-30" as -30, so correct summaries of integer tables were rejected and replaced by the template text. Fixed (same regex as the scorer; ranges split on the hyphen). Template summaries on the 45 own questions: 12 -> 1; dev score 0.964 (leave-one-out, own approximation).
+
+## Sun 4 Oct — free-model check for the SQL writer
+
+Tried other free models for the free-form SQL route (BQ-006, BQ-010, leave-one-out): `gemma-4-31b-it` takes about 6 minutes per question and still scored 0.0–0.56; `gemini-3-flash-preview` has no free quota left (refused in 3 s). `gemini-flash-lite-latest` stays the fallback. The remaining way to make that route reliable is billing or a paid key; metric, policy, call-summary and refusal routes do not depend on it.
