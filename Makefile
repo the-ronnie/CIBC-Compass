@@ -5,32 +5,32 @@ setup:
 	test -f .env || cp .env.example .env
 
 ingest:
-	python -m pipelines.ingest.run
+	python3 -m pipelines.ingest.run
 
 curate:
-	python -m pipelines.curate.run
+	python3 -m pipelines.curate.run
 
 match:
-	python -m pipelines.identity.run
+	python3 -m pipelines.identity.run
 
 gold:
-	python -m pipelines.gold.run
+	python3 -m pipelines.gold.run
 
 features:
-	python -m decisioning.labels
-	python -m features.materialise
+	python3 -m decisioning.labels
+	python3 -m features.materialise
 
 train:
-	python -m decisioning.train
+	python3 -m decisioning.train
 
 score:
-	python -m decisioning.score
+	python3 -m decisioning.score
 
 app:
 	streamlit run app/Home.py
 
 benchmark:
-	python -m benchmark.run_benchmark
+	python3 -m benchmark.run_benchmark
 
 test:
 	pytest tests -q

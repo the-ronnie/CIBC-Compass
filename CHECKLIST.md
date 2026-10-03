@@ -67,7 +67,7 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 | Section | Done / Total | Owner |
 |---|---|---|
 | Phase 0 — Setup | 8 / 10 | All |
-| Layer 1 — Data Product Factory | 0 / 13 | R |
+| Layer 1 — Data Product Factory | 1 / 13 | R |
 | Layer 2 — Insight and NLP | 0 / 14 | D |
 | Layer 3 — Feature Store | 3 / 10 (+1 stretch) | A (L3-06 V, L3-07 R) |
 | Layer 4 — Models and Decisioning | 2 / 11 | A |
@@ -75,7 +75,7 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 | Governance deliverables | 0 / 6 | R, V, A |
 | Story (demo, video, deck) | 0 / 3 | V, R |
 | Submission | 0 / 4 | R |
-| **Total** | **15 / 80** | |
+| **Total** | **16 / 80** | |
 
 ## Checkpoints
 
@@ -390,7 +390,7 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 
 ## Layer 1 — Data Product Factory (R)
 
-- [ ] **L1-01** · Sat 20:00 — Ingest all 31 tables to `raw` (CSV as VARCHAR, Parquet `union_by_name`, JSON one row per turn) + `batch_id, record_hash, source_file, load_ts` — *done when* row counts are logged · *needs: P0-01, P0-04*
+- [x] **L1-01** · Sat 20:00 — Ingest all 31 tables to `raw` (CSV as VARCHAR, Parquet `union_by_name`, JSON one row per turn) + `batch_id, record_hash, source_file, load_ts` — *done when* row counts are logged · *needs: P0-01, P0-04* — done: `pipelines/ingest/run.py` (`make ingest`), all 31 base tables + `raw.call_transcript_turns` (388,701 turns from 25,000 transcripts); **every row count matches README's Contents table exactly** (customers 1,020,000 · transactions 12,401,924 · account_monthly_snapshot 12,569,692 · … all 31, zero mismatches); `record_hash = md5(to_json(row))` computed before lineage columns are added, so exact dupes hash identically (tested); full run ~3m45s, DB file ~4.6 GB. Fixed Makefile (`python` → `python3`, not on PATH on this machine) and added `tests/test_ingest.py` (synthetic fixtures, doesn't need the real dataset so `make check` stays fast pre-P0-01 on other laptops). **Unblocks L2-08, L3-01, L3-05, L3-06, L3-08 v0 — everyone can now `make ingest` locally.**
 - [ ] **L1-02** · Sat 20:30 — Profiling per table → `ops.profile` · *needs: L1-01*
 - [ ] **L1-03** · Sat 21:15 — LLM-drafted field mapping → `config/field_mapping.yaml`, every line human-approved; **timebox 45 min, identity fields first** · *needs: L1-02, P0-05*
 - [ ] **L1-04** · Sat 22:30 — Curate SQL: dates, phones E.164, postcodes + FSA, names, dedupe, latest CRM version, quarantine with reason · *needs: L1-03*
