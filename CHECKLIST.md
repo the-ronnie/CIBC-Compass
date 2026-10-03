@@ -66,7 +66,7 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 
 | Section | Done / Total | Owner |
 |---|---|---|
-| Phase 0 — Setup | 5 / 10 | All |
+| Phase 0 — Setup | 8 / 10 | All |
 | Layer 1 — Data Product Factory | 0 / 13 | R |
 | Layer 2 — Insight and NLP | 0 / 14 | D |
 | Layer 3 — Feature Store | 0 / 10 (+1 stretch) | A (L3-06 V, L3-07 R) |
@@ -75,7 +75,7 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 | Governance deliverables | 0 / 6 | R, V, A |
 | Story (demo, video, deck) | 0 / 3 | V, R |
 | Submission | 0 / 4 | R |
-| **Total** | **7 / 80** | |
+| **Total** | **10 / 80** | |
 
 ## Checkpoints
 
@@ -377,14 +377,14 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 
 ## Phase 0 — Setup and verify (Sat 18:15 – 19:15)
 
-- [ ] **P0-01** · All · Sat 18:45 — Dataset downloaded + unzipped into `data/maple_data/` on every laptop · *needs: —*
-- [ ] **P0-02** · All · Sat 19:00 — Read `maple_collections_release/README.md`, including "Benchmark questions" · *needs: P0-01*
-- [ ] **P0-03** · R · Sat 19:15 — TBC list (plan §13) resolved in `docs/tbc_resolved.md` · *needs: P0-02*
+- [ ] **P0-01** · All · Sat 18:45 — Dataset downloaded + unzipped into `data/maple_data/` on every laptop · *needs: —* — **Rohan's laptop: done**, checksums verified against MANIFEST.csv; per-laptop, so leaving unticked until Deepraj/Aman/Divyansh confirm theirs too
+- [ ] **P0-02** · All · Sat 19:00 — Read `maple_collections_release/README.md`, including "Benchmark questions" · *needs: P0-01* — **Rohan: done** (see `docs/tbc_resolved.md` for what came out of it)
+- [x] **P0-03** · R · Sat 19:15 — TBC list (plan §13) resolved in `docs/tbc_resolved.md` · *needs: P0-02* — done: all 14 items resolved against the real data; snapshot_date set in config/settings.yaml; confirms protected_columns.yaml (12 cols) is exactly right
 - [x] **P0-04** · V (R bootstrapped) · Sat 18:45 — Repo skeleton, `requirements.txt`, `Makefile` with `setup` and `check`, `.env.example`, `config/settings.yaml` — *done when* `make setup && make check` is green on a fresh clone · *needs: —* · **blocks everyone, do first** — done: skeleton dirs for all layers created, `make check` green (smoke test only; V still owns `llm/gateway.py` P0-05 and may extend the Makefile/requirements as real pipelines land) — **fix (V, Sat 20:20): the Sat 18:45 skeleton dirs were empty, so git silently dropped them from the commit (git doesn't track empty directories) — `make check` was actually red on a fresh clone (`missing pipelines/`). Added `.gitkeep`/`__init__.py` placeholders to every skeleton dir so they're tracked; `make check` verified green again on this clone.** **Second fix (Sat 22:15): `make test` runs plain `pytest`, which doesn't put the repo root on `sys.path`, so `tests/test_gateway.py` failed with `ModuleNotFoundError: llm` (it only passed under `python -m pytest`). Added `pytest.ini` (`pythonpath = .`).**
 - [x] **P0-05** · V · Sat 19:30 — `llm/gateway.py` (PII mask → call → log to `ops.llm_calls`, budget cap) — *done when* a test call logs a row · *needs: P0-04* — done: regex PII masking (+ Presidio if installed) → provider call → logs to `ops.llm_calls` with cost/latency, budget cap enforced via `BudgetExceeded`; `tests/test_gateway.py` mocks the provider call so `make check` needs no API key. **Update (V, Sat 20:40):** gateway now supports two providers — `anthropic` (SDK) and `gemini` (plain REST, no extra SDK dep) — switched by `LLM_PROVIDER` in `.env`. Divyansh's machine is running on a free-tier Gemini key: `gemini-pro-latest` has **zero** free quota on it (429, needs billing — not just rate-limited), so both tiers currently point at `gemini-flash-latest` (confirmed working). Real smoke test done: a live call through `llm.gateway.call()` logged a row to `ops.llm_calls` with real token counts and cost. **If anyone has an Anthropic key, `LLM_PROVIDER=anthropic` in their own `.env` works unchanged — this is per-machine config, not shared.**
 - [x] **P0-06** · V · Sat 19:30 — `config/protected_columns.yaml` (protected columns + proxies), reviewed by A · *needs: P0-02, P0-04* — done: generated straight from the released `schema/schema.json` `sensitivity` tags (not hand-curated) — 12 `protected_attributes` (matches TBC #7's expected count exactly), 25 `proxies`, 36 `direct_pii` (**correction, Sat 22:15:** this said 32 — four name columns had been left out of `direct_pii`; fixed, and `tests/test_protected_columns.py` now fails if the file drifts from `schema.json`); flagged `vulnerability_flag`/`_source`/`_recorded_date`/`_review_date` and `military_or_reserve_flag` as intentionally unblocked (needed for hardship routing) for Aman to confirm — **(WIP: review) still needs Aman's sign-off**
-- [ ] **P0-07** · All · Sat 19:00 — Integration names (plan §7) agreed · *needs: —* — **decision authority delegated to Rohan (per Divyansh, Sat 20:20)**: no live call required; Rohan confirms or amends §7 directly and ticks this when done
-- [ ] **P0-08** · All · Sat 19:00 — Design changes C1–C12 (plan §4) confirmed or rejected · *needs: —* — **decision authority delegated to Rohan (per Divyansh, Sat 20:20)**: no live call required; Rohan confirms or amends §4 directly and ticks this when done
+- [x] **P0-07** · All · Sat 19:00 — Integration names (plan §7) agreed · *needs: —* — **confirmed by Rohan, no changes**: schema/table names in §7 checked against the real column names (customer keys, `golden_id`, `gold.c360_customer` etc. — see `docs/tbc_resolved.md` #1–#3); nothing in the data contradicts them
+- [x] **P0-08** · All · Sat 19:00 — Design changes C1–C12 (plan §4) confirmed or rejected · *needs: —* — **confirmed by Rohan, all 12 accepted as written**: in particular C12's "28 Sep 2026 snapshot" matches the release's confirmed snapshot date (2026-09-28) exactly, so the label-maturity rule is correct as specified
 - [x] **P0-09** · All · Sat 19:00 — `docs/ai_tools_log.md` started · *needs: —* — done: template + first entry added
 - [x] **P0-10** · R · Sat 19:00 — Repo confirmed private; collaborator instructions noted · *needs: —* — done: repo is private; **update (Sat 20:20): all four members now have GitHub collaborator access (confirmed by Divyansh)**
 

@@ -1,7 +1,7 @@
 # Shared constants. Every pipeline/module reads thresholds and dates from here,
 # never hardcodes them, so a single change propagates everywhere.
 
-snapshot_date: null  # TBC — set once dataset "as of" date is confirmed (P0-03)
+snapshot_date: "2026-09-28"  # confirmed in docs/tbc_resolved.md (P0-03), from the release README
 
 identity_match:
   probabilistic_threshold: 0.95   # >= this → auto-linked (gold.identity_links)
