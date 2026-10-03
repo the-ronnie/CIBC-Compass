@@ -17,12 +17,14 @@ recommendation_id and looks the rest up itself.
 The rules, and where each comes from
 ------------------------------------
   approve / modify / override   PROJECT_PLAN L4-07; a reason is mandatory for all three.
-  modify                        keeps the action; changes the call time slot and/or the
-                                hardship programme (only to one the case is eligible for).
+  modify                        keeps the action; changes the channel (only to one the customer
+                                consented to: allowed_channels_json), the call time slot and/or
+                                the hardship programme (only to one the case is eligible for).
   override                      picks a different action, never one a guardrail blocked
-                                (blocked_actions_json), and nothing at all when the case
-                                is a policy early exit (deceased / insolvency / dispute /
-                                legal hold: skipped_model) — those can only be approved.
+                                (blocked_actions_json), with a channel from the same consented
+                                list; nothing at all when the case is a policy early exit
+                                (deceased / insolvency / dispute / legal hold: early_exit) —
+                                those can only be approved.
   approver tiers                agent < hardship_specialist < team_lead
                                 (hardship_programs.approver_level). A6 / A7 need a team lead,
                                 A4 needs its programme's level.
@@ -72,6 +74,20 @@ DECISIONS = ("approve", "modify", "override")
 LEVELS = ("agent", "hardship_specialist", "team_lead")  # lowest to highest authority
 MIN_REASON_CHARS = 8
 DEFAULT_SLOTS = ("9-12", "12-17", "17-21")
+# Channels each action can use, in the optimiser's order of preference (decisioning/optimise.py
+# `_channel_for`; tests/test_decisions.py keeps the two in step). "none" and "internal" involve no
+# contact with the customer, so consent does not apply to them.
+ACTION_CHANNELS = {
+    "A0": ("none",),
+    "A1": ("sms", "email", "push"),
+    "A2": ("call",),
+    "A3": ("call", "letter"),
+    "A4": ("call", "letter"),
+    "A5": ("sms", "email", "call"),
+    "A6": ("letter",),
+    "A7": ("internal",),
+}
+NO_CONTACT_CHANNELS = ("none", "internal")
 HARDSHIP_LOCKED_ACTIONS = ("A0", "A4", "A6")
 SPECIALIST_ROUTES = ("hardship_specialist", "vulnerable_certified_agent")
 CERTIFIED_ROUTE = "vulnerable_certified_agent"
@@ -159,10 +175,34 @@ def hardship_locked(rec: Mapping) -> bool:
     return (rec.get("hardship_level") or "none") == "clear" and not rec.get("signal_conflict")
 
 
+def early_exit(rec: Mapping) -> str | None:
+    """The action code a policy early exit (deceased, insolvency, open dispute, legal hold) fixed for
+    this case, else None. Older tables only have `skipped_model`, which means the same thing."""
+    rec = _clean(rec)
+    if rec.get("early_exit"):
+        return rec["early_exit"]
+    if "early_exit" not in rec and rec.get("skipped_model"):
+        return rec.get("action")
+    return None
+
+
+def channel_options(rec: Mapping, action: str) -> list[str] | None:
+    """Channels a person may use for `action` on this case: the action's channels that the customer's
+    consent and the guardrails still allow (`allowed_channels_json`, written by decisioning/score.py).
+    None when the table predates that column, i.e. there is nothing to check a channel against."""
+    allowed = _json(_clean(rec).get("allowed_channels_json"), None)
+    if allowed is None:
+        return None
+    options = [c for c in ACTION_CHANNELS[action] if c in NO_CONTACT_CHANNELS or c in allowed]
+    if not options and "letter" in allowed and action not in ("A0", "A7"):
+        options = ["letter"]  # the optimiser's own fallback when no preferred channel is left
+    return options
+
+
 def allowed_actions(rec: Mapping) -> list[str]:
     """Actions a person may choose for this case (the recommended one is always approvable)."""
     rec = _clean(rec)
-    if rec.get("skipped_model"):  # policy early exit: the action is fixed
+    if early_exit(rec):  # policy early exit: the action is fixed
         return [rec["action"]]
     blocked = _json(rec.get("blocked_actions_json"), {})
     return [a for a in ACTIONS if a not in blocked]
@@ -170,7 +210,7 @@ def allowed_actions(rec: Mapping) -> list[str]:
 
 def blocked_reason(rec: Mapping, action: str) -> str:
     rec = _clean(rec)
-    if rec.get("skipped_model"):
+    if early_exit(rec):
         return "policy fixed the action for this case (early exit), so it can only be approved"
     code = _json(rec.get("blocked_actions_json"), {}).get(action)
     return f"a guardrail blocks it for this case ({code})" if code else "it is not allowed for this case"
@@ -211,6 +251,8 @@ def resolve(
     final_slot: str | None = None,
     final_programme_id: str | None = None,
     known_slots: tuple[str, ...] = DEFAULT_SLOTS,
+    *,
+    final_channel: str | None = None,
 ) -> Resolved:
     """Check a proposed decision against every rule. Returns what would be
     recorded, or raises DecisionError listing every rule it breaks."""
@@ -237,20 +279,35 @@ def resolve(
     rec_action = rec["action"]
     eligible = programmes(rec)
     current_programme = _json(rec.get("programme_json"), None) or None
-    final_channel, slot, programme = rec.get("channel"), rec.get("time_slot"), current_programme
+    channel, slot, programme = rec.get("channel"), rec.get("time_slot"), current_programme
     f_action = rec_action
 
     if decision == "modify":
-        if rec.get("skipped_model"):
+        if early_exit(rec):
             problems.append(blocked_reason(rec, rec_action))
         changed = False
+        if final_channel is not None and final_channel != channel:
+            options = channel_options(rec, rec_action)
+            if options is None:
+                problems.append(
+                    "this recommendation does not list the channels the customer consented to, "
+                    "so its channel cannot be changed"
+                )
+            elif final_channel not in options:
+                problems.append(f"{final_channel} is not available for this case (consent or a guardrail rules it out)")
+            else:
+                channel, changed = final_channel, True
+                if channel != "call":
+                    slot = None
         if final_slot is not None and final_slot != slot:
-            if rec.get("channel") != "call":
+            if channel != "call":
                 problems.append("a time slot only applies to calls")
             elif final_slot not in known_slots:
                 problems.append(f"unknown time slot {final_slot!r}")
             else:
                 slot, changed = final_slot, True
+        if channel == "call" and slot is None and not problems:
+            problems.append("choose a time slot for the call")
         if final_programme_id is not None and final_programme_id != (current_programme or {}).get("program_id"):
             if rec_action != "A4":
                 problems.append("a programme only applies to hardship-programme offers (A4)")
@@ -259,7 +316,7 @@ def resolve(
             else:
                 programme, changed = eligible[final_programme_id], True
         if not changed and not problems:
-            problems.append("nothing was changed: approve it as it is, or change the slot / programme")
+            problems.append("nothing was changed: approve it as it is, or change the channel, slot or programme")
 
     elif decision == "override":
         if final_action is None or final_action == rec_action:
@@ -275,7 +332,27 @@ def resolve(
             )
         else:
             f_action = final_action
-            final_channel, slot, programme = None, None, None  # the person picks the channel within consent
+            slot, programme = None, None
+            options = channel_options(rec, f_action)
+            if options is None:
+                channel = None  # older table: nothing to check a channel against; the person picks one within consent
+            elif not options:
+                problems.append(f"no channel is left for {f_action} on this case (consent or a guardrail rules them all out)")
+                channel = None
+            else:
+                want = final_channel or (options[0] if options else None)
+                if want not in options:
+                    problems.append(f"{want} is not available for {f_action} on this case (consent or a guardrail rules it out)")
+                    channel = None
+                else:
+                    channel = want
+                    if channel == "call":
+                        if final_slot is None:
+                            problems.append("choose a time slot for the call")
+                        elif final_slot not in known_slots:
+                            problems.append(f"unknown time slot {final_slot!r}")
+                        else:
+                            slot = final_slot
             if f_action == "A4":
                 pid = final_programme_id or next(iter(eligible), None)
                 if pid not in eligible:
@@ -303,7 +380,7 @@ def resolve(
         decision=decision,
         recommended_action=rec_action,
         final_action=f_action,
-        final_channel=final_channel,
+        final_channel=channel,
         final_time_slot=slot,
         final_programme_id=(programme or {}).get("program_id"),
         required_level=need,
@@ -392,6 +469,8 @@ def record_decision(
     final_slot: str | None = None,
     final_programme_id: str | None = None,
     db_path: str | None = None,
+    *,
+    final_channel: str | None = None,
 ) -> dict:
     """Validate and append one row to ops.decision_log. Returns the row written.
 
@@ -417,7 +496,8 @@ def record_decision(
                 ).fetchall()]]
             )
         )
-        r = resolve(user, role, rec, decision, reason, final_action, final_slot, final_programme_id, slots)
+        r = resolve(user, role, rec, decision, reason, final_action, final_slot, final_programme_id, slots,
+                    final_channel=final_channel)
         row = {
             "decision_id": uuid.uuid4().hex,
             "recommendation_id": recommendation_id,

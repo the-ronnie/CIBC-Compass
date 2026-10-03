@@ -24,6 +24,7 @@ PROG_SPEC = {"program_id": "HP-S", "name": "Payment holiday", "approver_level": 
 PROG_LEAD = {"program_id": "HP-T", "name": "Restructure", "approver_level": "team_lead"}
 BLOCKED = {"A4": "R-NO-PROGRAMME", "A5": "R-NO-OPEN-PTP", "A6": "R-NO-DISPUTE", "A7": "R-TOO-EARLY"}
 REASON = "customer asked for a different approach"
+ALL_CHANNELS = ["call", "email", "letter", "push", "sms"]
 
 
 def make_rec(**kw) -> dict:
@@ -31,7 +32,7 @@ def make_rec(**kw) -> dict:
         recommendation_id="R1", run_id="run1", case_id="CS-1", crm_customer_id="C-1",
         assigned_agent_id="AG-1", assigned_team="T-A", action="A2", action_name=dec.ACTIONS["A2"],
         channel="call", time_slot="17-21", value_cad=12.5, hardship_level="none", signal_conflict=False,
-        skipped_model=False, programme_id=None, programme_json=None, eligible_programmes_json="[]",
+        skipped_model=False, early_exit=None, allowed_channels_json=json.dumps(ALL_CHANNELS), programme_id=None, programme_json=None, eligible_programmes_json="[]",
         blocked_actions_json=json.dumps(BLOCKED), approver_level="agent", route_to=None, model_version="v1",
     )
     base.update(kw)
@@ -208,7 +209,7 @@ def test_modifying_to_a_higher_tier_programme_needs_that_tier():
 def test_override_picks_a_different_allowed_action():
     r = decide(AGENT, make_rec(), "override", final_action="A1")
     assert (r.recommended_action, r.final_action) == ("A2", "A1")
-    assert r.final_channel is None and r.final_time_slot is None  # the person picks the channel within consent
+    assert r.final_channel == "sms" and r.final_time_slot is None  # first consented channel for A1
 
 
 def test_override_must_differ_and_be_known():
@@ -229,8 +230,8 @@ def test_wait_is_always_available_to_override_to():
 
 
 def test_policy_early_exit_can_only_be_approved():
-    rec = make_rec(action="A0", channel="none", time_slot=None, skipped_model=True, route_to="legal_team",
-                   blocked_actions_json="{}")
+    rec = make_rec(action="A0", channel="none", time_slot=None, skipped_model=True, early_exit="A0",
+                   route_to="legal_team", blocked_actions_json="{}")
     assert decide(AGENT, rec).final_action == "A0"
     assert "early exit" in problems_of(AGENT, rec, "override", final_action="A2")
     assert "early exit" in problems_of(AGENT, rec, "modify", final_slot="9-12")
@@ -247,9 +248,11 @@ def test_override_to_a4_needs_an_eligible_programme_choice():
         blocked_actions_json=json.dumps({k: v for k, v in BLOCKED.items() if k != "A4"}),
         eligible_programmes_json=json.dumps([PROG_AGENT, PROG_SPEC]),
     )
-    assert decide(AGENT, rec, "override", final_action="A4", final_programme_id="HP-A").final_programme_id == "HP-A"
-    assert "choose a hardship programme" in problems_of(AGENT, rec, "override", final_action="A4", final_programme_id="HP-T")
-    assert decide(AGENT, rec, "override", final_action="A4").final_programme_id == "HP-A"  # lowest tier by default
+    slot = {"final_slot": "17-21"}  # A4 prefers a call, so an override has to say which slot
+    assert decide(AGENT, rec, "override", final_action="A4", final_programme_id="HP-A", **slot).final_programme_id == "HP-A"
+    assert "choose a hardship programme" in problems_of(AGENT, rec, "override", final_action="A4",
+                                                         final_programme_id="HP-T", **slot)
+    assert decide(AGENT, rec, "override", final_action="A4", **slot).final_programme_id == "HP-A"  # lowest tier by default
 
 
 def test_clear_hardship_locks_overrides_to_hardship_safe_actions():
@@ -262,7 +265,7 @@ def test_clear_hardship_locks_overrides_to_hardship_safe_actions():
 def test_conflicting_signals_lift_the_hardship_lock():
     rec = a4_rec(PROG_AGENT, hardship_level="clear", signal_conflict=True, assigned_agent_id="AG-2",
                  blocked_actions_json=json.dumps({"A5": "R-NO-OPEN-PTP", "A6": "R-NO-DISPUTE", "A7": "R-TOO-EARLY"}))
-    assert decide(SPECIALIST, rec, "override", final_action="A2").final_action == "A2"
+    assert decide(SPECIALIST, rec, "override", final_action="A2", final_slot="17-21").final_action == "A2"
 
 
 def test_several_broken_rules_are_all_reported():
@@ -282,6 +285,83 @@ def test_nan_columns_from_a_dataframe_are_treated_as_missing():
     assert decide(AGENT, rec, "override", final_action="A0").final_action == "A0"
 
 
+# ---- channels (allowed_channels_json) ---------------------------------------
+def test_modify_can_change_to_another_consented_channel():
+    rec = make_rec(action="A3", channel="call", time_slot="17-21")
+    r = decide(AGENT, rec, "modify", final_channel="letter")
+    assert (r.final_action, r.final_channel, r.final_time_slot) == ("A3", "letter", None)  # a letter has no slot
+
+
+def test_modify_to_a_call_needs_a_slot():
+    rec = make_rec(action="A3", channel="letter", time_slot=None)
+    assert "choose a time slot" in problems_of(AGENT, rec, "modify", final_channel="call")
+    r = decide(AGENT, rec, "modify", final_channel="call", final_slot="12-17")
+    assert (r.final_channel, r.final_time_slot) == ("call", "12-17")
+
+
+def test_modify_cannot_use_a_channel_the_customer_has_not_consented_to():
+    rec = make_rec(action="A1", channel="sms", time_slot=None, allowed_channels_json=json.dumps(["sms", "letter"]))
+    assert "not available" in problems_of(AGENT, rec, "modify", final_channel="email")
+    assert "not available" in problems_of(AGENT, rec, "modify", final_channel="letter")  # not an A1 channel at all
+
+
+def test_modify_channel_is_refused_when_the_table_does_not_list_consented_channels():
+    rec = make_rec(action="A3", channel="call")
+    del rec["allowed_channels_json"]
+    assert "does not list the channels" in problems_of(AGENT, rec, "modify", final_channel="letter")
+
+
+def test_override_picks_a_consented_channel_for_the_new_action():
+    assert decide(AGENT, make_rec(), "override", final_action="A0").final_channel == "none"
+    only_letters = make_rec(allowed_channels_json=json.dumps(["letter"]), blocked_actions_json=json.dumps({**BLOCKED, "A2": "R-NO-CALL"}))
+    assert decide(AGENT, {**only_letters, "action": "A1", "channel": "sms", "time_slot": None}, "override",
+                  final_action="A3").final_channel == "letter"
+
+
+def test_override_to_a_call_needs_a_slot_and_may_pick_another_channel():
+    rec = make_rec(action="A1", channel="sms", time_slot=None)
+    assert "choose a time slot" in problems_of(AGENT, rec, "override", final_action="A3")
+    r = decide(AGENT, rec, "override", final_action="A3", final_slot="9-12")
+    assert (r.final_channel, r.final_time_slot) == ("call", "9-12")
+    assert decide(AGENT, rec, "override", final_action="A3", final_channel="letter").final_channel == "letter"
+
+
+def test_override_cannot_use_an_unavailable_channel():
+    rec = make_rec(action="A1", channel="sms", time_slot=None, allowed_channels_json=json.dumps(["sms", "letter"]),
+                   blocked_actions_json=json.dumps({**BLOCKED, "A2": "R-NO-CALL"}))
+    assert "not available" in problems_of(AGENT, rec, "override", final_action="A3", final_channel="call")
+
+
+def test_an_older_table_without_the_new_columns_still_works():
+    rec = make_rec()
+    del rec["allowed_channels_json"], rec["early_exit"]
+    assert decide(AGENT, rec, "modify", final_slot="9-12").final_time_slot == "9-12"
+    r = decide(AGENT, rec, "override", final_action="A1")
+    assert r.final_channel is None  # nothing to check a channel against: the person picks one within consent
+    legacy_exit = {**rec, "action": "A0", "channel": "none", "skipped_model": True, "blocked_actions_json": "{}"}
+    assert "early exit" in problems_of(AGENT, legacy_exit, "override", final_action="A2")
+
+
+def test_early_exit_column_decides_not_skipped_model():
+    dispute = make_rec(action="A6", channel="letter", time_slot=None, early_exit="A6", skipped_model=True,
+                       approver_level="team_lead", blocked_actions_json="{}")
+    assert dec.early_exit(dispute) == "A6" and dec.allowed_actions(dispute) == ["A6"]
+    assert "early exit" in problems_of(LEAD, dispute, "override", role="team_lead", final_action="A0")
+    # the column is present and empty: not an early exit, whatever skipped_model says
+    assert dec.early_exit(make_rec(skipped_model=True, early_exit=None)) is None
+
+
+@pytest.mark.parametrize("allowed", [ALL_CHANNELS, ["letter"], ["call", "letter"], ["sms", "letter"], ["email", "push", "letter"]])
+def test_channel_preferences_match_the_optimiser(allowed):
+    """If decisioning.optimise changes how it picks a channel, this fails and the table here must follow."""
+    from decisioning.optimise import _channel_for
+
+    rec = make_rec(allowed_channels_json=json.dumps(allowed))
+    for action in dec.ACTIONS:
+        options = dec.channel_options(rec, action)
+        assert options and options[0] == _channel_for(action, allowed), (action, allowed, options)
+
+
 # ---- the audit trail ---------------------------------------------------------
 @pytest.fixture
 def db(tmp_path):
@@ -293,7 +373,7 @@ def db(tmp_path):
             recommendation_id VARCHAR, run_id VARCHAR, case_id VARCHAR, crm_customer_id VARCHAR,
             assigned_agent_id VARCHAR, assigned_team VARCHAR, action VARCHAR, action_name VARCHAR, channel VARCHAR,
             time_slot VARCHAR, value_cad DOUBLE, hardship_level VARCHAR, signal_conflict BOOLEAN,
-            skipped_model BOOLEAN, programme_id VARCHAR, programme_json VARCHAR, eligible_programmes_json VARCHAR,
+            skipped_model BOOLEAN, early_exit VARCHAR, allowed_channels_json VARCHAR, programme_id VARCHAR, programme_json VARCHAR, eligible_programmes_json VARCHAR,
             blocked_actions_json VARCHAR, approver_level VARCHAR, route_to VARCHAR, model_version VARCHAR)"""
     )
     recs = pd.DataFrame(

@@ -47,7 +47,7 @@ LIST_COLUMNS = [
 DECIDED_COLUMNS = ["decision", "decided_by"]
 CHOICE_LABELS = {
     "approve": "Approve as recommended",
-    "modify": "Modify — change the call slot or programme",
+    "modify": "Modify — change the channel, call slot or programme",
     "override": "Override — choose a different action",
 }
 
@@ -229,14 +229,18 @@ if dec.rank(ceiling) < dec.rank(need):
     st.stop()
 
 eligible = dec.programmes(rec)
-early_exit = bool(rec.get("skipped_model"))
-can_modify_slot = rec.get("channel") == "call" and not early_exit
+early_exit = dec.early_exit(rec)
+current_channel = rec.get("channel")
+channel_choices = dec.channel_options(rec, action)  # None on a table that predates allowed_channels_json
+can_modify_channel = bool(channel_choices) and len(channel_choices) > 1 and not early_exit
+can_modify_slot = current_channel == "call" and not early_exit
 can_modify_programme = action == "A4" and len(eligible) > 1 and not early_exit
 overrides = [a for a in dec.allowed_actions(rec) if a != action]
 if dec.hardship_locked(rec):
     overrides = [a for a in overrides if a in dec.HARDSHIP_LOCKED_ACTIONS]
 
-choices = ["approve"] + (["modify"] if can_modify_slot or can_modify_programme else []) + (["override"] if overrides else [])
+can_modify = can_modify_channel or can_modify_slot or can_modify_programme
+choices = ["approve"] + (["modify"] if can_modify else []) + (["override"] if overrides else [])
 if early_exit:
     st.caption("Policy fixed this action (deceased, insolvency, open dispute or legal hold), so it can only be approved.")
 choice = st.radio("Your decision", choices, format_func=CHOICE_LABELS.get, horizontal=True, key=f"choice_{rid}")
@@ -253,28 +257,54 @@ def _programme_picker(label: str, default: str | None, key: str):
     )
 
 
-final_action = final_slot = final_programme = None
+def _slot_picker(default: str | None, key: str):
+    picked = st.selectbox("Call time slot", slots, index=slots.index(default) if default in slots else 0, key=key)
+    st.caption("Check the customer's permitted contact window before booking or moving a call.")
+    return picked
+
+
+final_action = final_channel = final_slot = final_programme = None
 if choice == "modify":
-    if can_modify_slot:
-        final_slot = st.selectbox(
-            "Call time slot",
-            slots,
-            index=slots.index(rec["time_slot"]) if rec.get("time_slot") in slots else 0,
-            key=f"slot_{rid}",
+    chosen_channel = current_channel
+    if can_modify_channel:
+        chosen_channel = st.selectbox(
+            "Channel",
+            channel_choices,
+            index=channel_choices.index(current_channel) if current_channel in channel_choices else 0,
+            key=f"chan_{rid}",
+            help="Only channels this customer has consented to, and that no guardrail rules out.",
         )
-        st.caption("Check the customer's permitted contact window before moving a call.")
+        final_channel = chosen_channel
+    if chosen_channel == "call":
+        final_slot = _slot_picker(rec.get("time_slot"), f"slot_{rid}")
     if can_modify_programme:
         final_programme = _programme_picker("Hardship programme", rec.get("programme_id"), f"prog_{rid}")
 elif choice == "override":
     final_action = st.selectbox(
         "Choose the action", overrides, format_func=lambda a: f"{a} — {dec.ACTIONS[a]}", key=f"override_{rid}"
     )
+    options = dec.channel_options(rec, final_action)
+    if options is None:
+        st.caption(
+            "This recommendation doesn't list the customer's consented channels: use only channels they have "
+            "consented to (see the Customer 360 page)."
+        )
+    elif not options:
+        st.warning("No consented channel is left for this action on this case.")
+    else:
+        if len(options) > 1:
+            final_channel = st.selectbox(
+                "Channel", options, key=f"ochan_{rid}_{final_action}",
+                help="Only channels this customer has consented to, and that no guardrail rules out.",
+            )
+        else:
+            final_channel = options[0]
+            if final_channel not in dec.NO_CONTACT_CHANNELS:
+                st.caption(f"Channel: {final_channel} (the only one this customer has consented to for this action)")
+        if final_channel == "call":
+            final_slot = _slot_picker(None, f"oslot_{rid}_{final_action}")
     if final_action == "A4":
         final_programme = _programme_picker("Hardship programme", None, f"oprog_{rid}")
-    st.caption(
-        "You choose the channel when you make contact: use only channels this customer has consented to "
-        "(see the Customer 360 page)."
-    )
 
 reason = st.text_area(
     "Reason (required — recorded in the audit log)",
@@ -283,7 +313,10 @@ reason = st.text_area(
 )
 
 try:
-    preview = dec.resolve(user, role, rec, choice, reason, final_action, final_slot, final_programme, tuple(slots))
+    preview = dec.resolve(
+        user, role, rec, choice, reason, final_action, final_slot, final_programme, tuple(slots),
+        final_channel=final_channel,
+    )
     problems = []
 except dec.DecisionError as e:
     preview, problems = None, e.problems
@@ -293,6 +326,7 @@ for p in problems:
 if preview:
     st.info(
         f"Will record: **{choice}** → **{preview.final_action} — {dec.ACTIONS[preview.final_action]}**"
+        + (f" · via {preview.final_channel}" if preview.final_channel and preview.final_channel not in dec.NO_CONTACT_CHANNELS else "")
         + (f" · slot {preview.final_time_slot}" if preview.final_time_slot else "")
         + (f" · programme {preview.final_programme_id}" if preview.final_programme_id else "")
     )
@@ -300,7 +334,8 @@ if preview:
 if st.button("Record decision", type="primary", disabled=preview is None, key=f"go_{rid}"):
     try:
         done = dec.record_decision(
-            user, role, rid, choice, reason, final_action, final_slot, final_programme
+            user, role, rid, choice, reason, final_action, final_slot, final_programme,
+            final_channel=final_channel,
         )
     except dec.DecisionError as e:
         st.error("Not saved:\n\n" + "\n".join(f"- {p}" for p in e.problems))
