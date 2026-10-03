@@ -403,7 +403,7 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 - [ ] **L1-10** · Sun 09:00 — `gold.c360_customer` (contract schema, survivorship, lineage, hardship fields from L3-07) + `gold.collections_cases`, `gold.promises_to_pay` with golden_id; **announce "rebuild gold onward"** · *needs: L1-08, L3-07*
 - [ ] **L1-11** · Sun 09:30 — Contract gate runs Q1–Q9 from the YAML; a broken build is blocked (demo-able) · *needs: L1-10, GOV-01 draft*
 - [ ] **L1-12** · Sun 11:00 — `governance/identity_match_report.md` (precision ≥ 0.98 target, coverage, clusters, queue size) · *needs: L1-08, L1-09*
-- [ ] **L1-13** · Sun 10:00 — Demo persona chosen from real data (with A); golden_id in `docs/demo_script.md` · *needs: L1-10, L3-07*
+- [ ] **L1-13** · Sun 10:00 — Demo persona chosen from real data (with A); golden_id in `docs/demo_script.md` · *needs: L1-10, L3-07* — **A's part done (Sun 00:55): shortlist in `docs/persona_candidates.md`** — 3 open cases with hardship stated on a call (exact turn), payroll drop, broken promises and a Compass hardship-programme recommendation. Recommended: **CS-2026-658252** (card; *"I've been off work sick since Jun"*; payroll −100%; incumbent says `call_evening` although the customer already had 4 of 3 allowed contacts this week; Compass → HP-CARD-RATE by letter). **R: pick the one with ≥ 3 source IDs incl. a probabilistic link and write its golden_id into `docs/demo_script.md`**
 
 ## Layer 2 — Insight and NLP (D)
 

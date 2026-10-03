@@ -126,7 +126,9 @@ def eligible_programmes(ctx: dict, programmes: list[dict], hardship_level: str) 
     insolvent = _b(ctx.get("insolvency_hold_flag")) or _b(ctx.get("bankruptcy_flag")) or _b(
         ctx.get("consumer_proposal_flag")
     )
-    broken_90d = _i(ctx.get("ptp_broken_90d")) > 0
+    # excludes_broken_plan_90d is about payment / hardship PLANS, not promises
+    # to pay: the case is on a plan and behind on its instalments.
+    broken_plan = _b(ctx.get("plan_behind"))
     counselled = _b(ctx.get("credit_counselling_agency_flag"))
     out = []
     for p in programmes:
@@ -141,7 +143,7 @@ def eligible_programmes(ctx: dict, programmes: list[dict], hardship_level: str) 
             continue
         if _b(p["excludes_insolvency"]) and insolvent:
             continue
-        if _b(p["excludes_broken_plan_90d"]) and broken_90d:
+        if _b(p["excludes_broken_plan_90d"]) and broken_plan:
             continue
         if p["program_id"] == "HP-DMP" and not counselled:
             continue  # DMP runs through a non-profit credit counsellor

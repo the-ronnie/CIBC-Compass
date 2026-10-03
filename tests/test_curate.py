@@ -27,14 +27,18 @@ def con(tmp_path):
         "crm_customer_id,last_name,cdc_operation,is_deleted,effective_from_ts,last_profile_update_ts,date_of_birth\n"
         "AAA-0001,Côté,U,false,2024-01-01 00:00:00,2024-01-01 00:00:00,1980-05-06\n"
         "AAA-0001,Côté,U,false,2024-01-01 00:00:00,2024-01-01 00:00:00,1980-05-06\n"   # exact duplicate
-        "AAA-0002,Smith,D,true,2024-01-01 00:00:00,2024-01-01 00:00:00,not-a-date\n"   # CDC delete
+        "AAA-0002,Smith,D,true,2024-01-01 00:00:00,2024-01-01 00:00:00,not-a-date\n",  # CDC delete
+        encoding="utf-8",  # Windows defaults to cp1252, which DuckDB rejects as invalid UTF-8
     )
-    (tmp_path / "collections_cases.csv").write_text("case_id,coll_customer_ref\nCS-1,AAA-0001\nCS-2,ZZZ-9999\n")
+    (tmp_path / "collections_cases.csv").write_text(
+        "case_id,coll_customer_ref\nCS-1,AAA-0001\nCS-2,ZZZ-9999\n", encoding="utf-8"
+    )
     (tmp_path / "contact_history.csv").write_text(
         "contact_id,case_id,crm_customer_id\n"
         "CT-1,CS-1,AAA-0001\n"
         "CT-2,CS-1X,AAA-0001\n"   # orphan case id -> nulled + flagged, row kept
-        "CT-3,CS-2,AAA-0002\n"    # customer deleted in CRM -> flagged
+        "CT-3,CS-2,AAA-0002\n",    # customer deleted in CRM -> flagged
+        encoding="utf-8",
     )
     c = duckdb.connect()
     c.execute("CREATE SCHEMA raw")

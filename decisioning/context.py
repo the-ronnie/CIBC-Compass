@@ -79,6 +79,9 @@ def build_case_context(con: duckdb.DuckDBPyConnection) -> int:
             c.hardship_flag                                     AS hardship_recorded,
             c.hardship_reason                                   AS hardship_reason_recorded,
             c.nba_recommendation_last                           AS incumbent_nba,
+            TRY_CAST(c.payment_plan_flag AS BOOLEAN)
+              AND coalesce(TRY_CAST(c.plan_instalments_paid AS INTEGER), 0)
+                  < coalesce(TRY_CAST(c.plan_instalments_total AS INTEGER), 0) AS plan_behind,
             u.consent_call, u.consent_sms, u.consent_email, u.consent_push,
             u.internal_do_not_call_flag, u.cease_communication_flag,
             u.deceased_flag, u.bankruptcy_flag, u.consumer_proposal_flag,

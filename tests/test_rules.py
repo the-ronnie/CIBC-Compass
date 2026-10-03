@@ -96,3 +96,8 @@ def test_at_the_cap_a_hardship_offer_goes_by_letter():
     c = ctx(contacts_last_7d=3, hardship_level="possible")
     d = decide(c, evaluate(c, PROGRAMMES), p_cure=0.4)
     assert d.action == "A4" and d.channel == "letter"
+
+
+def test_broken_promise_does_not_block_hardship_but_broken_plan_does():
+    assert evaluate(ctx(hardship_level="possible", ptp_broken_90d=2), PROGRAMMES).programmes
+    assert not evaluate(ctx(hardship_level="possible", plan_behind=True), PROGRAMMES).programmes

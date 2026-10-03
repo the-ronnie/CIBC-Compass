@@ -32,7 +32,7 @@ Point-in-time on recorded time; offline/online parity checked on every build. La
 
 - AUC 0.821, Brier 0.152 on all hold-out decisions; by age: day 0 0.782, day 7 0.804, day 14 0.813, day 30 0.846, day 45 0.888, day 60 0.906
 - vs incumbent `cure_30d` v2.3 on the same 68,299 cases: AUC **0.786 vs 0.712**, Brier **0.173 vs 0.225** (incumbent scored a median 15 days later).
-- Policy value on the randomised cells: contacting 51% of cases gives a 30-day cure of 0.260 vs 0.266 contacting everyone (difference CI -0.024 to +0.013); $12,166/month contact cost saved.
+- Policy value on the randomised cells: contacting 51% of cases gives a 30-day cure of 0.260 vs 0.266 contacting everyone (difference CI -0.024 to +0.010); $12,166/month contact cost saved.
 
 ## Fairness
 
