@@ -22,6 +22,14 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   `governance/identity_match_report.md` (rendered as Markdown), and the table `ops.contract_runs` (latest 20 rows,
   all columns, newest first by the first column, so put the run timestamp first).
 
+- [ ] (V, Sun 02:15) **Request for L1-09: the columns I need in `gold.identity_review_queue`** so the Reviews page can show the
+  pair side by side and record accept / reject. The page already shows the table (personal details masked by role)
+  as soon as it exists; the accept / reject buttons wait for you to confirm the columns. Suggested, rename freely and
+  tell me: `pair_id`, `left_source_system`, `left_source_key`, `right_source_system`, `right_source_key`,
+  `match_probability`, `evidence_json` (per field: the left value, the right value, agrees / disagrees, weight),
+  `status` (`pending` / `accepted` / `rejected`). On accept I would add the link to `gold.identity_links` with
+  `match_method = 'manual'` and set `status`; tell me if you would rather own that write.
+
 ## For Aman (Layers 3 and 4)
 
 - [x] (V, Sun 00:55) **FYI, no action: the app now writes `ops.decision_log`** (L4-07, commit `[APP] human review…`).
