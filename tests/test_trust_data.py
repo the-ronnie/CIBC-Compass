@@ -74,12 +74,12 @@ def test_the_benchmark_disclaimer_is_in_the_data_the_page_will_show():
 
 # ---- tables that are not built yet -------------------------------------------
 def test_every_db_section_is_none_on_an_empty_database(empty_db):
-    for fn in (td.latest_monitoring, td.feature_catalogue, td.drift, td.llm_usage, td.contract_runs, td.human_review):
+    for fn in (td.latest_monitoring, td.feature_catalogue, td.drift, td.llm_usage, td.contract_runs, td.contract_gate, td.human_review):
         assert fn(empty_db) is None, fn.__name__
 
 
 def test_every_db_section_is_none_without_a_connection():
-    for fn in (td.latest_monitoring, td.feature_catalogue, td.drift, td.llm_usage, td.contract_runs, td.human_review):
+    for fn in (td.latest_monitoring, td.feature_catalogue, td.drift, td.llm_usage, td.contract_runs, td.contract_gate, td.human_review):
         assert fn(None) is None, fn.__name__
 
 
@@ -164,3 +164,89 @@ def test_llm_usage_aggregates_by_purpose_and_model(empty_db):
         empty_db.execute("INSERT INTO ops.llm_calls VALUES ('c','router','m','p','v1',10,5,?,100.0,now())", [cost])
     df = td.llm_usage(empty_db)
     assert len(df) == 1 and df.iloc[0]["calls"] == 2 and df.iloc[0]["cost_usd"] == pytest.approx(0.03)
+
+
+# ---- contract gate (L1-11) -----------------------------------------------------
+RUNS_DDL = """CREATE TABLE ops.contract_runs (
+    run_ts TIMESTAMP, run_id VARCHAR, contract_id VARCHAR, contract_version VARCHAR, table_checked VARCHAR,
+    decision VARCHAR, critical_failures INTEGER, warnings INTEGER, rows_checked BIGINT,
+    failed_rules VARCHAR[], rule_results JSON, explanation VARCHAR, explanation_source VARCHAR,
+    approved_by VARCHAR, approved_at TIMESTAMP, note VARCHAR)"""
+RULES_OK = [
+    {"id": "Q1", "name": "golden_id unique", "severity": "critical", "type": "sql", "passed": True, "failing": 0, "checked": 1000, "threshold": "failing <= 0"},
+    {"id": "Q3", "name": "no protected columns", "severity": "critical", "type": "no_protected_columns", "passed": True, "failing": 0},
+]
+RULES_BAD = [
+    {"id": "Q1", "name": "golden_id unique", "severity": "critical", "type": "sql", "passed": False, "failing": 12, "checked": 1000, "threshold": "failing <= 0"},
+    {"id": "Q3", "name": "no protected columns", "severity": "critical", "type": "no_protected_columns", "passed": True, "failing": 0},
+]
+
+
+@pytest.fixture
+def gate_db(empty_db):
+    empty_db.execute("CREATE SCHEMA ops")
+    empty_db.execute(RUNS_DDL)
+    return empty_db
+
+
+def add_run(con, ts, decision, rules, *, failed=(), explanation=None, source=None, note=None, approved_by=None, rows=1000):
+    con.execute(
+        "INSERT INTO ops.contract_runs VALUES (?, ?, 'DC-COLL-360', '0.10.0', 'gold._c360_customer_staging', ?, ?, 0, ?, ?, ?, ?, ?, ?, NULL, ?)",
+        [ts, f"run-{ts}", decision, len(failed), rows, list(failed), json.dumps(rules), explanation, source, approved_by, note],
+    )
+
+
+def test_gate_is_none_when_the_table_is_missing_or_empty(empty_db, gate_db):
+    assert td.contract_gate(None) is None
+    assert td.contract_gate(gate_db) is None  # table exists, no run yet
+
+
+def test_gate_shows_the_newest_real_build_and_its_rules(gate_db):
+    add_run(gate_db, "2026-10-04 04:00:00", "published", RULES_OK)
+    g = td.contract_gate(gate_db)
+    assert g["latest"]["decision"] == "published" and g["latest"]["decision_label"] == "Published"
+    assert g["latest"]["rows_checked"] == 1000 and g["latest"]["contract_version"] == "0.10.0"
+    assert g["rules"]["rule"].tolist() == ["Q1", "Q3"] and set(g["rules"]["result"]) == {"pass"}
+    assert g["demo_runs"] == 0 and not g["latest"]["is_demo"]
+
+
+def test_a_demonstration_run_does_not_hide_the_newest_real_build(gate_db):
+    add_run(gate_db, "2026-10-04 04:00:00", "published", RULES_OK)
+    add_run(gate_db, "2026-10-04 04:30:00", "blocked", RULES_BAD, failed=["Q1"], note="demo: duplicate golden_ids")
+    g = td.contract_gate(gate_db)
+    assert g["latest"]["decision"] == "published" and str(g["latest"]["run_ts"]).startswith("2026-10-04 04:00")
+    assert g["demo_runs"] == 1 and len(g["history"]) == 2
+    assert g["history"]["note"].iloc[0] == "demo: duplicate golden_ids"  # newest first, labelled as a demo
+
+
+def test_when_every_run_is_a_demonstration_the_page_can_say_so(gate_db):
+    add_run(gate_db, "2026-10-04 04:30:00", "blocked", RULES_BAD, failed=["Q1"], note="demo: duplicate golden_ids")
+    g = td.contract_gate(gate_db)
+    assert g["latest"]["is_demo"] and g["latest"]["decision"] == "blocked"
+
+
+def test_a_blocked_build_reports_the_failed_rule_and_the_explanation(gate_db):
+    add_run(gate_db, "2026-10-04 05:00:00", "blocked_pending_approval", RULES_BAD, failed=["Q1"],
+            explanation="A column was renamed.", source="llm:gemini-flash-lite-latest")
+    g = td.contract_gate(gate_db)
+    assert g["latest"]["failed_rules"] == ["Q1"] and g["latest"]["explanation"] == "A column was renamed."
+    assert g["latest"]["decision_label"] == "Held for a person to approve"
+    assert g["rules"].set_index("rule").loc["Q1", "result"] == "FAIL"
+    assert g["rules"].set_index("rule").loc["Q1", "failing"] == 12
+
+
+def test_the_history_carries_no_raw_json_or_explanation(gate_db):
+    add_run(gate_db, "2026-10-04 05:00:00", "blocked", RULES_BAD, failed=["Q1"], explanation="long text", source="template")
+    cols = set(td.contract_gate(gate_db)["history"].columns)
+    assert not cols & {"rule_results", "explanation", "explanation_source", "run_id"}
+    assert td.contract_gate(gate_db)["history"]["rules that failed"].iloc[0] == "Q1"
+
+
+def test_rule_results_of_an_unexpected_shape_mean_no_rule_table_not_an_error(gate_db):
+    for n, odd in enumerate(['{"unexpected": true}', "null", '"text"', "[]", "[1, 2]"]):
+        gate_db.execute(
+            "INSERT INTO ops.contract_runs VALUES (?,'r','DC','1','t','published',0,0,5,[],?,NULL,NULL,NULL,NULL,NULL)",
+            [f"2026-10-04 06:0{n}:00", odd],
+        )
+    g = td.contract_gate(gate_db)
+    assert g["rules"] is None and g["latest"]["decision"] == "published" and len(g["history"]) == 5

@@ -221,11 +221,37 @@ with t_data:
     else:
         not_ready_notice("The data contract", "GOV-01 has committed governance/data_contract_c360.yaml")
     st.subheader("Contract gate runs")
-    runs = td.contract_runs(con)
-    if runs is None:
-        not_ready_notice("Contract gate runs", "L1-11 has written ops.contract_runs")
+    gate = td.contract_gate(con)
+    if gate is None:
+        not_ready_notice("Contract gate runs", "L1-11 has written ops.contract_runs (run `make gold`)")
     else:
-        st.dataframe(runs, use_container_width=True, hide_index=True)
+        last = gate["latest"]
+        rules = gate["rules"]
+        passed = int((rules["result"] == "pass").sum()) if rules is not None else None
+        g = st.columns(4)
+        g[0].metric("Latest build", last["decision_label"])
+        g[1].metric("Rules passed", f"{passed} of {len(rules)}" if rules is not None else "—")
+        g[2].metric("Rows checked", f"{int(last['rows_checked']):,}" if last["rows_checked"] is not None else "—")
+        g[3].metric("Contract version", str(last["contract_version"] or "—"))
+        if last["is_demo"]:
+            st.caption("The newest run is a demonstration: a build broken on purpose to show the gate blocking it.")
+        if last["decision"] in ("published", "published_after_approval"):
+            st.success(f"The newest Customer 360 build passed the contract and is live ({last['run_ts']}).")
+        elif last["decision"] == "blocked_pending_approval":
+            st.warning("The newest build changed the schema and is waiting for a person to approve it. The previous version is still live.")
+        else:
+            st.error("The newest build failed the contract and was blocked. The previous version is still live: "
+                     + (", ".join(last["failed_rules"]) or "no rule listed"))
+        if last["explanation"]:
+            st.markdown("**Why it was stopped, in plain words**")
+            st.write(last["explanation"])
+            if last["explanation_source"]:
+                st.caption(f"Written by: {last['explanation_source']} (it saw column names and types only, never customer data).")
+        if rules is not None:
+            st.markdown("**Each rule on the newest build**")
+            st.dataframe(rules, use_container_width=True, hide_index=True)
+        with st.expander(f"Run history ({len(gate['history'])} runs, {gate['demo_runs']} of them demonstrations)"):
+            st.dataframe(gate["history"], use_container_width=True, hide_index=True)
     st.subheader("Data quality report")
     dq = td.read_text("governance/dq_report.md")
     if dq:

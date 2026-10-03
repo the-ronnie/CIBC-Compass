@@ -123,6 +123,79 @@ def contract_runs(con) -> pd.DataFrame | None:
     return query_df(con, "ops", "contract_runs", "SELECT * FROM ops.contract_runs ORDER BY 1 DESC LIMIT 20")
 
 
+DECISION_LABELS = {
+    "published": "Published",
+    "blocked": "Blocked",
+    "blocked_pending_approval": "Held for a person to approve",
+    "published_after_approval": "Published after a person approved",
+}
+
+
+def _as_list(value) -> list:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return []
+    return [str(v) for v in list(value)]
+
+
+def _rule_table(raw) -> pd.DataFrame | None:
+    """One row per contract rule from the JSON the gate stores: id, name, severity, passed, failing, checked."""
+    try:
+        items = json.loads(raw) if isinstance(raw, str) else list(raw)
+    except (TypeError, ValueError):
+        return None
+    rows = []
+    for r in items:
+        if not isinstance(r, dict):
+            continue
+        rows.append({
+            "rule": r.get("id"), "name": r.get("name"), "severity": r.get("severity"),
+            "result": "pass" if r.get("passed") else "FAIL",
+            "failing": r.get("failing"), "checked": r.get("checked"), "threshold": r.get("threshold"),
+        })
+    return pd.DataFrame(rows) if rows else None
+
+
+def contract_gate(con) -> dict | None:
+    """The contract gate (L1-11) as the page shows it: what the newest build decided, how each rule did, and the history.
+    A run whose note starts with 'demo:' is the deliberate break-it demonstration, not a real build, so the newest
+    real run comes first when there is one. Column names and counts only: no row-level data."""
+    runs = contract_runs(con)
+    if runs is None or runs.empty:
+        return None
+    note = runs["note"].fillna("") if "note" in runs else pd.Series([""] * len(runs), index=runs.index)
+    is_demo = note.str.startswith("demo:")
+    pick = runs[~is_demo]
+    row = (pick if len(pick) else runs).iloc[0]
+
+    def get(name):
+        v = row.get(name)
+        return None if v is None or (isinstance(v, float) and pd.isna(v)) else v
+
+    history = pd.DataFrame({
+        "when": runs["run_ts"],
+        "decision": runs["decision"].map(lambda d: DECISION_LABELS.get(d, d)),
+        "rows checked": runs["rows_checked"] if "rows_checked" in runs else None,
+        "critical failures": runs["critical_failures"] if "critical_failures" in runs else None,
+        "rules that failed": runs["failed_rules"].map(lambda v: ", ".join(_as_list(v)) or "none") if "failed_rules" in runs else "",
+        "approved by": runs["approved_by"] if "approved_by" in runs else None,
+        "note": note.where(note != "", None),
+    })
+    return {
+        "latest": {
+            "run_ts": get("run_ts"), "decision": get("decision"),
+            "decision_label": DECISION_LABELS.get(get("decision"), str(get("decision"))),
+            "contract_version": get("contract_version"), "rows_checked": get("rows_checked"),
+            "critical_failures": get("critical_failures"), "warnings": get("warnings"),
+            "failed_rules": _as_list(get("failed_rules")), "explanation": get("explanation"),
+            "explanation_source": get("explanation_source"), "approved_by": get("approved_by"),
+            "is_demo": bool(str(get("note") or "").startswith("demo:")), "note": get("note"),
+        },
+        "rules": _rule_table(get("rule_results")),
+        "history": history,
+        "demo_runs": int(is_demo.sum()),
+    }
+
+
 def human_review(con) -> dict | None:
     """How much of today's queue a person has reviewed, and how often they change the system's mind.
     Aggregates only: no reason text, no customer ids."""
