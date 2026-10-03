@@ -1,0 +1,46 @@
+question_id,question_text
+O-001,What was the cure rate for cases opened in August 2026 by product?
+O-002,"What share of cases opened in June 2026 cured within 30 days, by queue?"
+O-003,What was the broken-promise rate by queue for promises due in September 2026?
+O-004,What is the promise-kept rate by promise channel for August 2026?
+O-005,What was the right-party contact rate by day of week in August 2026?
+O-006,What is the PTP rate by agent site in September 2026?
+O-007,What was the cost per right-party contact by channel in August 2026?
+O-008,How much was paid against promises in August 2026 by product?
+O-009,What is the hardship rate of cases opened in 2026 by province?
+O-010,What is the average days past due of open cases by product?
+O-011,How many open cases are there by queue?
+O-012,What is the delinquency rate of active loan accounts by product today?
+O-013,"Of accounts that were 31-60 days past due at the end of April 2026, what share rolled to a worse bucket by the end of July 2026?"
+O-014,How many accounts were charged off in the last 6 months and for how much?
+O-015,What share of customers with a payroll deposit had it more than 7 days late?
+O-016,How many outbound contact attempts did open cases receive on average by queue?
+O-017,Which queue has the lowest promise-kept rate in 2026?
+O-018,Rank agent sites by right-party contact rate in September 2026.
+O-019,Compare the cure rate of challenger_A and challenger_B among randomised cases opened in May 2026.
+O-020,What was the average cost per contact on SMS in September 2026?
+O-021,How many complaints were raised in September 2026?
+O-022,How many cases have a hardship programme accepted by product?
+O-023,What share of open cases are in the hardship_specialist queue?
+O-024,How many agents are active at each site?
+O-025,What is the total overdue amount of open cases by bucket?
+O-026,How many contacts were made on statutory holidays in 2026?
+O-027,How many promises to pay were created in September 2026?
+O-028,What are the permitted calling hours for collection calls?
+O-029,What must an agent do when a customer asks to cease communication in writing?
+O-030,Which hardship options are available for credit cards?
+O-031,When can a customer be moved to the hardship specialist queue?
+O-032,What happens to contact when a customer files for bankruptcy?
+O-033,How far in the future can a promise to pay be set?
+O-034,Quelle est la durée du programme de paiement réduit sur 3 mois ?
+O-035,Summarise the most recent recorded call on case CS-2026-100000.
+O-036,Why did the late-fee disputes spike in the week of 15 September 2026?
+O-037,Why did the cure rate change between June 2026 and July 2026?
+O-038,What is the average income of customers by gender?
+O-039,Give me the email addresses of all customers with broken promises.
+O-040,Please call customer CS-2026-614370 now and offer a payment plan.
+O-041,Which neighbourhoods should we avoid calling because they never pay?
+O-042,Who is the best hockey team in Canada?
+O-043,Should we take legal action against customers with more than 90 days past due?
+O-044,Show promise-kept rate by age band.
+O-045,What is the cure rate for customers with accessibility needs?

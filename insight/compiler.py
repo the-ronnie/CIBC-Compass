@@ -195,8 +195,13 @@ def _generic(spec: dict, mid: str, plan: dict) -> Compiled:
             notes.append(f"filter: {k}")
         else:
             expr = _resolve_dim(spec, k)
+            lower = lambda lit, val: f"lower({lit})" if isinstance(val, str) else lit  # 'SMS' must match 'sms'
             if isinstance(v, list):
-                where_filters.append(f"{expr} IN ({', '.join(_lit(x) for x in v)})")
+                where_filters.append(
+                    f"{('lower(CAST(' + expr + ' AS VARCHAR))') if any(isinstance(x, str) for x in v) else expr}"
+                    f" IN ({', '.join(lower(_lit(x), x) for x in v)})")
+            elif isinstance(v, str):
+                where_filters.append(f"lower(CAST({expr} AS VARCHAR)) = lower({_lit(v)})")
             else:
                 where_filters.append(f"{expr} = {_lit(v)}")
             notes.append(f"filter: {k} = {v}")
@@ -232,7 +237,8 @@ def _generic(spec: dict, mid: str, plan: dict) -> Compiled:
     if spec.get("soft_default_where") and where_defaults:
         alt = build([])
         alt_label = "without the default filters (" + "; ".join(d.replace("c.", "") for d in where_defaults) + ")"
-    return Compiled(build(where_defaults), mid, spec["unit"], list(spec.get("caveats", [])), notes, alt, alt_label or "")
+    caveats = list(spec.get("caveats", [])) + [spec["dim_caveats"][g] for g in group_by if g in spec.get("dim_caveats", {})]
+    return Compiled(build(where_defaults), mid, spec["unit"], caveats, notes, alt, alt_label or "")
 
 
 # --------------------------------------------------------------------------- special metrics

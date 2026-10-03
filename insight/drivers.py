@@ -51,7 +51,8 @@ def explain_change(con, role: str, metric: str, period_a: dict, period_b: dict, 
         rate_col, weight_col = "roll_rate_pct", "accounts"
     else:
         rate_col, weight_col = spec["measure_alias"], spec["count_alias"]
-        dims = dims or [d for d in spec["dims"] if d not in ("month", "day", "hour", "contact_hour_local", "prior_broken")]
+        skip = {"month", "day", "hour", "contact_hour_local", "prior_broken", *spec.get("driver_exclude_dims", [])}
+        dims = [d for d in (dims or spec["dims"]) if d not in skip]
 
     def run(period: dict, dim: str) -> pd.DataFrame:
         plan = {"metric": metric, "group_by": [dim], "filters": filters or {}, **period}

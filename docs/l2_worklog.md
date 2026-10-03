@@ -1,0 +1,35 @@
+# Layer 2 work log (Deepraj's lane)
+
+Running notes on what was done, why, and what is next. Newest entries at the bottom. Facts only; every number comes from a file or command in the repo.
+
+## Sun 4 Oct, early hours — build
+
+- Data: release unzipped on this laptop (9.4 GB; zip deleted for disk). `make l2store` builds `data/insight.duckdb` (typed CSV cache + Parquet views). Not running `make ingest` here: disk is ~6 GB free.
+- L2-06 SQL guard, L2-03 pre-check, L2-02 semantic layer + compiler (15 certified metrics), L2-04/05 router + planner + SQL writer with a verified query bank, L2-07 answerer with numbers-must-match-rows, L2-08 policy RAG, L2-09 case call search, L2-11 audit log, L2-10 drivers, L2-13 Ask page, L2-01 benchmark runner + dev scorer.
+- Compiled SQL reproduces the organisers' dev gold numbers exactly on the 10 dev metric questions (no LLM involved).
+- Own dev score 0.98 with leave-one-out (our approximation of the rubric, not the official scorer). Hidden-split answers are reviewed by hand, no gold available.
+
+## Problems found and how they were handled
+
+- **Gemini key leaked into error text** (key was in the request URL). Fixed in `llm/gateway.py` (key in a header, errors redacted). The key was echoed once in a tool output during debugging: consider rotating it after the hackathon.
+- **Free-tier quota is ~20 requests/day per model** and shared by the team's project. `insight/llm_util.py` has a model fallback chain and a gitignored response cache (`data/llm_cache`). A paid key or billing would remove this risk before the 19:00 extra-questions run.
+- **DuckDB single-writer lock** on `compass.duckdb` (LLM-call log, audit log, pipelines from several processes). Gateway and audit now wait for the lock; the query connection no longer attaches `compass` unless a gold table is needed.
+- Simpson's paradox in the vulnerable-certified-agents question: overall certified agents look worse, but inside vulnerable and non-vulnerable strata the comparison differs. The SQL writer now returns strata for group comparisons.
+
+## Next
+
+- Run `benchmark/own_questions.csv` (45 varied questions) to find crashes and bad refusals; fix generally, never per question.
+- L2-12 runs 2 and 3 once Layer 4 gold tables are available here; L2-14 final run after the 19:00 release.
+
+## Sun 4 Oct — hardening with 45 own questions (`benchmark/own_questions.csv`)
+
+Ran varied questions across all 15 metrics, long-tail SQL, policy (EN/FR), call summary, drivers and 8 refusal types. All 8 refusals fired correctly; policy answers cite the right sections. Problems found and fixed in general ways (no per-question code):
+
+- Roll rate over dates with no snapshot returned "0%". Snapshots exist only at quarter-ends, so a no-match now says so and lists the available dates.
+- String filters were case-sensitive (`SMS` vs `sms` returned NaN). Now case-insensitive.
+- 12 of 45 summaries fell back to the template because the number check rejected spelled-out dates ("28 Sep 2026"). The check now ignores calendar dates; every other number must still appear in the result rows (down to 1 fallback).
+- Drivers for cure rate no longer split by queue/bucket (current values after treatment, so circular); by-queue/bucket cure rates carry a warning.
+- Fallback summaries print readable numbers (293,417 not 293417.0).
+- Known gap: a "why did X spike" free-form SQL question hit a Binder error three times and was refused as `NO_ANSWER`. It is refused honestly, not guessed.
+
+Dev score (own approximation, leave-one-out) stays 0.977 after the changes.

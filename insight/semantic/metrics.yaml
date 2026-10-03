@@ -66,6 +66,10 @@ metrics:
       hardship_cases: "c.hardship_flag"
     caveats:
       - "30-day cure only counts cases opened at least 30 days before the 28 Sep 2026 snapshot; later cohorts are not yet mature."
+    dim_caveats:
+      queue: "queue is the case's CURRENT queue after treatment (cured cases move to early_stage / current), so cure rate by queue mostly reflects where cured cases ended up, not who cures better."
+      bucket: "current_bucket is the case's bucket now: cured cases sit in 'current', so cure rate by bucket is circular. Use product, province or strategy to compare cohorts."
+    driver_exclude_dims: [queue, bucket]
 
   promise_kept_rate:
     name: Promise-kept rate

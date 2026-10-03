@@ -58,3 +58,26 @@ def test_numbers_must_exist_in_rows():
     assert numbers_match_rows("Late stage averages 126.2 days past due over 11,017 cases.", df)
     assert not numbers_match_rows("Late stage averages 130 days past due.", df)
     assert numbers_match_rows("As of 2026-09-28 there are 2 queues.", df)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "As of 28 Sep 2026 mortgage is highest at 58.3% and auto_loan lowest at 12.92%.",
+        "As of September 28, 2026 mortgage is highest at 58.3%.",
+        "Between 15 and 22 September 2026 there were 4544 cases.",
+    ],
+)
+def test_calendar_dates_in_a_summary_are_not_data_values(text):
+    df = pd.DataFrame({"product": ["auto_loan", "mortgage"], "rate": [12.92, 58.3], "cases": [4544, 681]})
+    assert numbers_match_rows(text, df)
+
+
+def test_string_filters_are_case_insensitive():
+    sql = compile_plan({"metric": "cost_per_contact", "filters": {"channel": "SMS"}}).sql
+    assert "lower(CAST(coalesce(h.channel_v2, h.channel) AS VARCHAR)) = lower('SMS')" in sql
+
+
+def test_cure_rate_by_queue_warns_it_is_a_current_value():
+    c = compile_plan({"metric": "cure_rate", "group_by": ["queue"]})
+    assert any("CURRENT queue" in x for x in c.caveats)

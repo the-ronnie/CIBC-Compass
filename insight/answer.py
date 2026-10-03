@@ -103,6 +103,20 @@ def _nums(text: str) -> set[float]:
     return out
 
 
+_MONTHS = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?"
+
+
+def _strip_dates(text: str) -> str:
+    """Remove calendar dates ('2026-09-28', 'September 28, 2026', '15 Sep', 'Q3 2026') so day numbers and years
+    in a summary are not mistaken for data values. Every other number is still checked against the rows."""
+    t = re.sub(r"\d{4}-\d{2}-\d{2}", " ", text)
+    t = re.sub(rf"\d{{1,2}}(?:\s*(?:-|to|and)\s*\d{{1,2}})?\s+{_MONTHS}(?:,?\s*\d{{4}})?", " ", t, flags=re.I)  # 28 Sep 2026, 15-22 Sep
+    t = re.sub(rf"{_MONTHS}\s+\d{{1,2}}(?!\d)(?:\s*(?:-|to|and)\s*\d{{1,2}}(?!\d))?(?:,?\s*\d{{4}})?", " ", t, flags=re.I)  # September 28, 2026
+    t = re.sub(rf"{_MONTHS}\s+\d{{4}}\b", " ", t, flags=re.I)                        # September 2026
+    t = re.sub(r"\bQ[1-4]\b", " ", t)
+    return re.sub(r"\b20[12]\d\b", " ", t)
+
+
 def numbers_match_rows(summary: str, df: pd.DataFrame, extra_text: str = "") -> bool:
     """Every number in an LLM-written summary must exist in the result rows (or the question/caveats)."""
     allowed = _nums(_fmt_table(df, 10_000)) | _nums(extra_text)
@@ -111,10 +125,19 @@ def numbers_match_rows(summary: str, df: pd.DataFrame, extra_text: str = "") -> 
             for v in df[col].dropna().tolist():
                 allowed |= {float(v), round(float(v), 0), round(float(v), 1), round(float(v), 2)}
     allowed |= {float(len(df))}
-    for n in _nums(re.sub(r"\d{4}-\d{2}-\d{2}", " ", summary)):
+    for n in _nums(_strip_dates(summary)):
         if n not in allowed and not any(abs(n - a) < 1e-6 for a in allowed):
             return False
     return True
+
+
+def _v(x) -> str:
+    """Readable value for fallback text: 293417.0 -> 293,417; 17183000.5 -> 17,183,000.50; 12.92 -> 12.92."""
+    if isinstance(x, float):
+        if x != x:
+            return "no value"
+        return f"{x:,.0f}" if x.is_integer() else f"{x:,.2f}"
+    return f"{x:,}" if isinstance(x, int) else str(x)
 
 
 def _template_summary(df: pd.DataFrame, understood: list[str]) -> str:
@@ -123,13 +146,13 @@ def _template_summary(df: pd.DataFrame, understood: list[str]) -> str:
         return "The query returned no rows."
     head = (understood[0] + ". ") if understood else ""
     if len(df) == 1 and len(df.columns) <= 5:
-        return head + "; ".join(f"{c}: {df.iloc[0][c]}" for c in df.columns) + "."
+        return head + "; ".join(f"{c}: {_v(df.iloc[0][c])}" for c in df.columns) + "."
     num_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c]) and df[c].notna().any()]
     lab_cols = [c for c in df.columns if c not in num_cols]
     if num_cols and lab_cols:
         val, lab = num_cols[0], lab_cols[0]
         hi, lo = df.loc[df[val].idxmax()], df.loc[df[val].idxmin()]
-        return (f"{head}{len(df)} rows; highest {val} is {hi[val]:g} ({hi[lab]}), lowest is {lo[val]:g} ({lo[lab]}). "
+        return (f"{head}{len(df)} rows; highest {val} is {_v(float(hi[val]))} ({hi[lab]}), lowest is {_v(float(lo[val]))} ({lo[lab]}). "
                 "The full table follows.")
     return f"{head}{len(df)} rows returned; the full table follows."
 
@@ -203,6 +226,24 @@ def _summarise(question: str, df: pd.DataFrame, understood: list[str], caveats: 
     return _template_summary(df, understood)
 
 
+def _is_empty(df: pd.DataFrame) -> bool:
+    """No rows, or every numeric value is 0 / NaN (a filter matched nothing)."""
+    if df is None or df.empty:
+        return True
+    num = df.select_dtypes("number")
+    return not num.empty and bool(((num.fillna(0) == 0).all()).all())
+
+
+def _snapshot_dates(con) -> list[str]:
+    try:
+        rows = con.execute(
+            "SELECT DISTINCT coalesce(try_strptime(month_end_date, '%Y-%m-%d'), try_strptime(month_end_date, '%d/%m/%Y'), "
+            "try_strptime(month_end_date, '%Y%m%d'))::DATE AS d FROM account_monthly_snapshot ORDER BY 1 DESC LIMIT 12").fetchall()
+        return [str(r[0]) for r in rows if r[0]]
+    except Exception:
+        return []
+
+
 def _finish_data(ans: Answer, df: pd.DataFrame, res: guard.GuardResult, con, understood: list[str]) -> Answer:
     ans.sql = res.sql
     ans.tables = res.tables
@@ -215,7 +256,18 @@ def _finish_data(ans: Answer, df: pd.DataFrame, res: guard.GuardResult, con, und
     ans.caveats += inc
     ans.sources = _incident_sources(inc) + ans.sources
     ans.as_of = (ans.plan or {}).get("as_of") or SNAPSHOT_DEFAULT
-    summary = _summarise(ans.question, df, understood, ans.caveats, _incident_documents(ans.sources))
+    if _is_empty(df):
+        hint = ""
+        if (ans.plan or {}).get("metric") == "roll_rate":
+            dates = _snapshot_dates(con)
+            if dates:
+                hint = (" Account snapshots only exist at quarter-ends; the most recent snapshot dates are "
+                        + ", ".join(dates[:8]) + ". Ask using two of these dates.")
+                ans.caveats.append("account_monthly_snapshot holds quarter-end snapshots (Dec 2023 to Jun 2026), not every month-end.")
+        summary = ("No records matched these conditions, so there is no value to report (this is not a rate of 0)."
+                   + hint + " Check the period, the filters and the spelling of values.")
+    else:
+        summary = _summarise(ans.question, df, understood, ans.caveats, _incident_documents(ans.sources))
     ans.answer = f"{summary}\n\n{_fmt_table(df)}"
     return ans
 
