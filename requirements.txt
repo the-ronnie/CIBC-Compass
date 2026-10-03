@@ -1,4 +1,7 @@
 # Core data stack
+# numpy is pinned on purpose: unpinned it floats to 2.4.x, where shap==0.46.0 fails to
+# import ("Converting np.inexact or np.floating to a dtype not allowed").
+numpy==2.2.6
 duckdb==1.1.3
 pandas==2.2.3
 pyarrow==17.0.0
@@ -18,6 +21,9 @@ shap==0.46.0
 
 # App
 streamlit==1.39.0
+
+# Plots and the architecture diagram (docs/make_architecture.py)
+matplotlib==3.11.2
 
 # LLM gateway (pick provider in .env; anthropic kept as default, gateway also
 # supports gemini via plain REST — see llm/gateway.py)
