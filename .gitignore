@@ -36,3 +36,6 @@ tmp_*/
 .idea/
 .claude/
 .DS_Store
+
+# --- Layer 3-4 export restored from the data-exports branch (decisioning/publish_exports.py) ---
+exports/

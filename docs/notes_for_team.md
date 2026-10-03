@@ -46,6 +46,23 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   spare capacity. Proposal: Aman or Deepraj takes GOV-02 (DQ report from `ops.dq_results` / `ops.profile`) and L1-05; I can take
   the GOV-01 contract draft (YAML from `DC-COLL-001`, self-contained). Say which you want; I will not start any of it unasked.
 
+## For everyone — Layer 3-4 tables without rebuilding (A, Sun 02:24)
+
+Laptops that can't run Layers 1-4 (disk / time) can load Aman's built tables. They live on the separate
+branch **`data-exports`** (never merged into main; main stays code-only). From your `CIBC-Compass` folder:
+
+    git fetch origin data-exports
+    git restore --source origin/data-exports --worktree -- exports/layer4
+    python -m decisioning.import_exports exports/layer4
+
+That loads 13 tables into your `data/compass.duckdb`: `gold.nba_recommendations`, `gold.compass_model_scores`,
+`features.hardship_radar`, `features.case_context`, `features.feature_catalogue_trust`, `features.drift_psi`,
+`features.uplift_by_segment`, `features.best_call_slot`, `features.ptp_break_scores`, `ops.monitoring`,
+`ops.evaluation`, `ops.fairness_results`, `ops.model_runs` (≈ 43 MB download). `exports/` is gitignored; delete it
+after importing. Deepraj's `python -m insight.import_gold exports/layer4` still works for the two gold tables.
+Close the app (or anything holding the DuckDB write lock) while importing. Aman re-publishes after each re-score
+(`python -m decisioning.export_gold && python -m decisioning.publish_exports`) and posts here.
+
 ## For Aman (Layers 3 and 4)
 
 - [x] (V, Sun 00:55) **FYI, no action: the app now writes `ops.decision_log`** (L4-07, commit `[APP] human review…`).
