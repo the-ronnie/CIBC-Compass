@@ -169,6 +169,12 @@ def build_radar(con) -> int:
     con.execute(
         "ALTER TABLE features.hardship_radar ADD COLUMN signal_conflict BOOLEAN"
     )
+    con.execute("ALTER TABLE features.hardship_radar ADD COLUMN golden_id VARCHAR")
+    if _table_exists(con, "gold", "crm_golden_id"):  # L1-06; L1-10 writes the radar into the C360 by golden_id
+        con.execute(
+            "UPDATE features.hardship_radar h SET golden_id = g.golden_id "
+            "FROM gold.crm_golden_id g WHERE g.crm_customer_id = h.crm_customer_id"
+        )
     con.execute("UPDATE features.hardship_radar SET signal_conflict = conflict_type IS NOT NULL")
     return con.execute("SELECT count(*) FROM features.hardship_radar").fetchone()[0]
 

@@ -48,6 +48,11 @@ def build_case_context(con: duckdb.DuckDBPyConnection) -> int:
     if _table_exists(con, "features", "best_call_slot"):
         slot_sql = "bs.best_call_band, bs.best_p_rpc"
         slot_join = "LEFT JOIN features.best_call_slot bs ON bs.case_id = c.case_id"
+    # golden_id from L1-06 (gold.crm_golden_id) when this laptop has built it; NULL otherwise.
+    gid_sql, gid_join = "NULL::VARCHAR AS golden_id", ""
+    if _table_exists(con, "gold", "crm_golden_id"):
+        gid_sql = "g.golden_id"
+        gid_join = "LEFT JOIN gold.crm_golden_id g ON g.crm_customer_id = c.coll_customer_ref"
     ptp_sql, ptp_join = "NULL::DOUBLE AS p_break", ""
     if _table_exists(con, "features", "ptp_break_scores"):
         ptp_sql = "pb.p_break"
@@ -58,6 +63,7 @@ def build_case_context(con: duckdb.DuckDBPyConnection) -> int:
         SELECT
             c.case_id,
             c.coll_customer_ref                                 AS crm_customer_id,
+            {gid_sql},
             TRY_CAST(c.case_open_date AS DATE)                  AS case_open_date,
             c.primary_product,
             c.current_bucket,
@@ -104,6 +110,7 @@ def build_case_context(con: duckdb.DuckDBPyConnection) -> int:
         {radar_join}
         {slot_join}
         {ptp_join}
+        {gid_join}
         WHERE c.outcome IS NULL
         """
     )

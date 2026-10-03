@@ -78,6 +78,11 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   `RuleResult.channels` (consent, cease-communication, internal do-not-call, representation, 7-day cap), covered by
   `tests/test_rules.py`. Any change will be posted here first.
 
+- [ ] (A, Sun 01:26) **FYI — `golden_id` is now a column in `gold.nba_recommendations`, `gold.compass_model_scores`,
+  `features.hardship_radar`, `features.case_context` and `features.text_signals`**, filled from `gold.crm_golden_id`
+  (L1-06) on any laptop that has built it, NULL where it hasn't (mine: no curated tables yet — disk). Rohan: L1-10 can
+  roll `features.hardship_radar` up to the customer by `golden_id` (worst level, union of `evidence_ids`, any `signal_conflict`).
+
 ## For Deepraj (Layer 2)
 
 - [ ] (V, Sun 00:55) **FYI: `ops.decision_log` now exists** (created on the first recorded decision; table name is

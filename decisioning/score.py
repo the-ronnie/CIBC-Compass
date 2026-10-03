@@ -106,6 +106,7 @@ def score_all(con, case_ids: list[str] | None = None) -> pd.DataFrame:
                 "run_id": run_id,
                 "case_id": ctx["case_id"],
                 "crm_customer_id": ctx["crm_customer_id"],
+                "golden_id": ctx.get("golden_id"),
                 "assigned_agent_id": ctx.get("assigned_agent_id"),
                 "assigned_team": ctx.get("assigned_team"),
                 "primary_product": ctx.get("primary_product"),
@@ -153,6 +154,7 @@ def score_all(con, case_ids: list[str] | None = None) -> pd.DataFrame:
                 {
                     "case_id": ctx["case_id"],
                     "crm_customer_id": ctx["crm_customer_id"],
+                    "golden_id": ctx.get("golden_id"),
                     "model_name": bundle["model_name"],
                     "model_version": bundle["model_version"],
                     "score_date": snap,

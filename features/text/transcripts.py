@@ -93,6 +93,13 @@ def write_long(con) -> int:
         WHERE sig.value IS NOT NULL
         """
     )
+    from features.db import _table_exists
+
+    if _table_exists(con, "gold", "crm_golden_id"):  # L1-06
+        con.execute(
+            "UPDATE features.text_signals t SET golden_id = g.golden_id "
+            "FROM gold.crm_golden_id g WHERE g.crm_customer_id = t.crm_customer_id"
+        )
     return con.execute("SELECT count(*) FROM features.text_signals").fetchone()[0]
 
 
