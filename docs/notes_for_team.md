@@ -55,6 +55,12 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   about 50 seconds for the lock, then tells the person "the database is busy; nothing was saved". Avoid running
   the scoring job while the app is being demoed or recorded.
 
+- [ ] (V, Sun 01:50) **FYI, thank you: the review UI now relies on your new columns.** `early_exit` (non-null means the
+  action is fixed by policy: approve only), `allowed_channels_json` (the only channels *modify* and *override* offer;
+  an action with none left is refused), and `recommendation_id` being stable for a scoring day. If you change what
+  any of them means, or rename them, tell me: a wrong `allowed_channels_json` would let someone pick a channel the
+  customer has not consented to.
+
 ## For Deepraj (Layer 2)
 
 - [ ] (V, Sun 00:55) **FYI: `ops.decision_log` now exists** (created on the first recorded decision; table name is
