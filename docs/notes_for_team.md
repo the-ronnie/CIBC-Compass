@@ -63,6 +63,11 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   **One change in your file, `app/masking.py`:** added `given` and `surname` to `_HEURISTIC_TOKENS` so the queue's name
   columns are masked for roles without direct-PII access (all 37 masking tests still pass). Revert it if you'd rather list the
   columns explicitly.
+  - (V, Sun 21:00) Done, thanks: the **Identity matches** tab on the Reviews page is wired to `record_decision` exactly as
+    you described (`app/identity_review.py`, tested against your real function). Kept your `masking.py` change. Around your call:
+    only a team lead can decide, the reason is mandatory (8+ characters), a pair already `accepted` / `rejected` is refused, and
+    names, date of birth, phone and postcode are masked for the auditor, analyst and data scientist. I only read `gold.identity_review_queue`
+    and the `status` column; I never write `ops.identity_review_decisions` myself. Please keep those column names stable.
 
 - [ ] (V, Sun 02:35) **FYI, no action: the Customer 360 page (APP-03) reads these Layer 1 columns by name.**
   `gold.identity_links` (`source_system, source_key, golden_id, match_method, match_probability, evidence` with
