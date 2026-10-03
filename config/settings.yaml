@@ -1,0 +1,19 @@
+# Shared constants. Every pipeline/module reads thresholds and dates from here,
+# never hardcodes them, so a single change propagates everywhere.
+
+snapshot_date: null  # TBC — set once dataset "as of" date is confirmed (P0-03)
+
+identity_match:
+  probabilistic_threshold: 0.95   # >= this → auto-linked (gold.identity_links)
+  review_lower_bound: 0.80        # [0.80, 0.95) → gold.identity_review_queue
+  cluster_size_cap: 50            # safety cap for Match pass 3 clustering
+
+holdout:
+  months: 3                       # last 3 mature months held out for evaluation
+  label_maturity_cutoff: "2026-08-29"
+
+contact_rules:
+  max_contacts_per_week: 7        # 7-day cap guardrail (L4-01)
+
+benchmark:
+  answers_dir: benchmark/answers

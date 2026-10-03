@@ -1,0 +1,29 @@
+# Core data stack
+duckdb==1.1.3
+pandas==2.2.3
+pyarrow==17.0.0
+pyyaml==6.0.2
+python-dotenv==1.0.1
+
+# Identity matching
+splink==4.0.6
+
+# SQL parsing / guard (Layer 2)
+sqlglot==25.30.0
+
+# Modelling (Layer 4)
+scikit-learn==1.5.2
+lightgbm==4.5.0
+shap==0.46.0
+
+# App
+streamlit==1.39.0
+
+# LLM gateway (pick provider in .env; anthropic kept as default)
+anthropic==0.39.0
+
+# Text / phone / postcode helpers
+phonenumbers==8.13.48
+
+# Tests
+pytest==8.3.3

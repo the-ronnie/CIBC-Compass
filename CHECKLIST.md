@@ -66,7 +66,7 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 
 | Section | Done / Total | Owner |
 |---|---|---|
-| Phase 0 — Setup | 0 / 10 | All |
+| Phase 0 — Setup | 3 / 10 | All |
 | Layer 1 — Data Product Factory | 0 / 13 | R |
 | Layer 2 — Insight and NLP | 0 / 14 | D |
 | Layer 3 — Feature Store | 0 / 10 (+1 stretch) | A (L3-06 V, L3-07 R) |
@@ -75,7 +75,7 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 | Governance deliverables | 0 / 6 | R, V, A |
 | Story (demo, video, deck) | 0 / 3 | V, R |
 | Submission | 0 / 4 | R |
-| **Total** | **0 / 79** | |
+| **Total** | **3 / 79** | |
 
 ## Checkpoints
 
@@ -380,13 +380,13 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 - [ ] **P0-01** · All · Sat 18:45 — Dataset downloaded + unzipped into `data/maple_data/` on every laptop · *needs: —*
 - [ ] **P0-02** · All · Sat 19:00 — Read `maple_collections_release/README.md`, including "Benchmark questions" · *needs: P0-01*
 - [ ] **P0-03** · R · Sat 19:15 — TBC list (plan §13) resolved in `docs/tbc_resolved.md` · *needs: P0-02*
-- [ ] **P0-04** · V · Sat 18:45 — Repo skeleton, `requirements.txt`, `Makefile` with `setup` and `check`, `.env.example`, `config/settings.yaml` — *done when* `make setup && make check` is green on a fresh clone · *needs: —* · **blocks everyone, do first**
+- [x] **P0-04** · V (R bootstrapped) · Sat 18:45 — Repo skeleton, `requirements.txt`, `Makefile` with `setup` and `check`, `.env.example`, `config/settings.yaml` — *done when* `make setup && make check` is green on a fresh clone · *needs: —* · **blocks everyone, do first** — done: skeleton dirs for all layers created, `make check` green (smoke test only; V still owns `llm/gateway.py` P0-05 and may extend the Makefile/requirements as real pipelines land)
 - [ ] **P0-05** · V · Sat 19:30 — `llm/gateway.py` (PII mask → call → log to `ops.llm_calls`, budget cap) — *done when* a test call logs a row · *needs: P0-04*
 - [ ] **P0-06** · V · Sat 19:30 — `config/protected_columns.yaml` (protected columns + proxies), reviewed by A · *needs: P0-02, P0-04*
 - [ ] **P0-07** · All · Sat 19:00 — Integration names (plan §7) agreed · *needs: —*
 - [ ] **P0-08** · All · Sat 19:00 — Design changes C1–C12 (plan §4) confirmed or rejected · *needs: —*
-- [ ] **P0-09** · All · Sat 19:00 — `docs/ai_tools_log.md` started · *needs: —*
-- [ ] **P0-10** · R · Sat 19:00 — Repo confirmed private; collaborator instructions noted · *needs: —*
+- [x] **P0-09** · All · Sat 19:00 — `docs/ai_tools_log.md` started · *needs: —* — done: template + first entry added
+- [x] **P0-10** · R · Sat 19:00 — Repo confirmed private; collaborator instructions noted · *needs: —* — done: repo is private, only Rohan has access so far; **need Deepraj/Aman/Divyansh's GitHub usernames to add as collaborators**
 
 ## Layer 1 — Data Product Factory (R)
 
