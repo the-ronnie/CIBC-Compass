@@ -1,5 +1,9 @@
 # Demo persona candidates (L1-13 input from Layers 3–4)
 
+> **Decision (R, Sun 04:30):** primary persona is **Lin Wei — `G4C977800344`, case `CS-2026-200285`** (see `docs/demo_script.md`):
+> same story criteria as below, plus 6 keys across all 5 systems incl. a duplicate CRM record and a card linked only by Splink.
+> The three cases below all link by exact keys alone. **#1 below is kept as a 10-second secondary clip** for the contact-cap guardrail.
+
 Shortlisted by Aman from `gold.nba_recommendations` × `features.hardship_radar` (Sun 4 Oct, 00:55):
 open case · hardship **stated on a call** (with the exact turn) · income drop in salary credits · broken promises ·
 Compass recommends a hardship programme. **Rohan:** pick the one with ≥ 3 source IDs including a probabilistic

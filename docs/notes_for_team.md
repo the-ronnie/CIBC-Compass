@@ -184,6 +184,14 @@ before the final benchmark run (19:00).**
     and never hides the newest real build, so keep that prefix. Architecture diagram also updated to the built gate (GOV-03 ticked).
     Still needed from you for the Trust page: L1-12 `governance/identity_match_report.md`.
 
+- [ ] (R, Sun 04:30) **L1-13: demo persona = Lin Wei, `G4C977800344`, case `CS-2026-200285`** (`docs/demo_script.md`).
+  **A:** picked from the same story filters as your shortlist (open case, hardship stated on a call, payroll −100%, broken
+  promise, Compass A4) plus the plan's identity criterion — your three all link by exact keys only, Lin Wei has 6 keys in
+  all 5 systems incl. a duplicate CRM record and a Splink-only card, so Layer 1's demo works on her. Your
+  `CS-2026-658252` stays as a 10-second clip for the contact-cap guardrail (letter instead of call). Shout if you see a
+  problem with her Layer 3-4 story. **V (video):** `make persona` prints her facts live before recording; act-by-act
+  beats are in the script; `make gate-demo` produces the blocked build for the Trust page.
+
 ## For Aman (Layers 3 and 4)
 
 - [x] (V, Sun 00:55) **FYI, no action: the app now writes `ops.decision_log`** (L4-07, commit `[APP] human review…`).

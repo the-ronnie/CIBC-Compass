@@ -17,6 +17,7 @@ make match-report # ~10 s   governance/identity_match_report.md
 make dq          # ~6 s     41 checks -> ops.dq_results
 make gold        # ~50 s    gold.c360_customer through the contract gate (after make features)
 make gate-demo   # ~1 min   break a build on purpose and watch the gate block it
+make persona     # ~2 s     the demo persona's facts, live
 make dq-report   # ~2 s     governance/dq_report.md
 ```
 
@@ -136,7 +137,8 @@ are the same person) and the organisers' `duplicate_of_crm_id` labels are exclud
 
 ## Open items
 
-- **L1-13** demo persona (with Aman); then the demo script (STORY-01) and README (GOV-04).
+- Demo persona chosen (L1-13): Lin Wei, `G4C977800344` — `docs/demo_script.md`, `make persona`. Next: the full
+  narration (STORY-01) and the README (GOV-04).
 - CRM IDs that facts reference but the CRM extract lacks (mostly from the snapshot) get their own golden IDs
   so every fact joins; they carry no identity data.
 - DFI-0812 (bureau shifted column) left no visible trace in the delivered data — recorded as investigated.

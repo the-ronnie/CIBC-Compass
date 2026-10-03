@@ -1,7 +1,7 @@
 # Windows: make PYTHON=python <target>
 PYTHON ?= python3
 
-.PHONY: setup ingest profile curate match match-report splink dq dq-report gate-demo gold features train score app benchmark test check all l2store evaluate
+.PHONY: setup ingest profile curate match match-report persona splink dq dq-report gate-demo gold features train score app benchmark test check all l2store evaluate
 
 setup:
 	$(PYTHON) -m pip install -r requirements.txt
@@ -39,6 +39,10 @@ gold:
 BREAK ?= protected_column
 gate-demo:
 	$(PYTHON) -m pipelines.gold.gate demo --break $(BREAK)
+
+# Demo persona's facts, live — check docs/demo_script.md before recording.
+persona:
+	$(PYTHON) -m pipelines.gold.persona
 
 features:
 	$(PYTHON) -m decisioning.labels
