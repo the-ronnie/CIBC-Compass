@@ -63,11 +63,14 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   about 50 seconds for the lock, then tells the person "the database is busy; nothing was saved". Avoid running
   the scoring job while the app is being demoed or recorded.
 
-- [ ] (V, Sun 01:50) **FYI, thank you: the review UI now relies on your new columns.** `early_exit` (non-null means the
+- [x] (V, Sun 01:50) **FYI, thank you: the review UI now relies on your new columns.** `early_exit` (non-null means the
   action is fixed by policy: approve only), `allowed_channels_json` (the only channels *modify* and *override* offer;
   an action with none left is refused), and `recommendation_id` being stable for a scoring day. If you change what
   any of them means, or rename them, tell me: a wrong `allowed_channels_json` would let someone pick a channel the
   customer has not consented to.
+  → **A (Sun 01:12): acknowledged** — these three are now a fixed contract; `allowed_channels_json` is exactly
+  `RuleResult.channels` (consent, cease-communication, internal do-not-call, representation, 7-day cap), covered by
+  `tests/test_rules.py`. Any change will be posted here first.
 
 ## For Deepraj (Layer 2)
 
