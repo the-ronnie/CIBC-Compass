@@ -1,6 +1,6 @@
 # Model card — `compass_cure_30d` v1.1.0
 
-Trained 2026-10-04T05:05:46 · LightGBM binary classifier + isotonic calibration · owner Aman Uniyal
+Trained 2026-10-04T05:21:04 · LightGBM binary classifier + isotonic calibration · owner Aman Uniyal
 
 ## Purpose and approved use
 
@@ -19,23 +19,23 @@ Estimates the probability that a delinquent collections case returns to current 
 
 | group | type | features | logic version |
 |---|---|---|---|
-| case_entry | structured | 9 | v3 |
+| case_entry | structured | 9 | v4 |
 | promise_history | structured | 6 | v1 |
 | contact_history | structured | 10 | v1 |
 | income_signals | structured | 7 | v2 |
 | delinquency_history | structured | 9 | v1 |
 | payment_behaviour | structured | 5 | v2 |
-| bureau | structured | 5 | v1 |
+| bureau | structured | 5 | v2 |
 | call_signals | text | 5 | v1 |
 | note_signals | text | 3 | v1 |
 
-Point-in-time on recorded time; offline/online parity checked on every build. Largest drivers (gain): `card_cash_advance_6m`, `ptp_to_overdue_ratio_avg_12m`, `inbound_contacts_12m`, `bureau_delinquent_trades`, `revolving_utilisation_latest`, `days_since_last_rpc`.
+Point-in-time on recorded time; offline/online parity checked on every build. Largest drivers (gain): `card_cash_advance_6m`, `ptp_to_overdue_ratio_avg_12m`, `inbound_contacts_12m`, `revolving_utilisation_latest`, `bureau_delinquent_trades`, `days_since_last_rpc`.
 
 ## Performance (hold-out, `docs/model_evaluation.md`)
 
-- AUC 0.881, Brier 0.120 on all hold-out decisions; by age: day 0 0.868, day 7 0.877, day 14 0.880, day 30 0.897, day 45 0.914, day 60 0.932
-- vs incumbent `cure_30d` v2.3 on the same 68,299 cases: AUC **0.871 vs 0.712**, Brier **0.117 vs 0.225** (incumbent scored a median 15 days later).
-- Policy value on the randomised cells: contacting 61% of cases gives a 30-day cure of 0.263 vs 0.266 contacting everyone (difference CI -0.018 to +0.013); $9,507/month contact cost saved.
+- AUC 0.881, Brier 0.120 on all hold-out decisions; by age: day 0 0.868, day 7 0.877, day 14 0.881, day 30 0.899, day 45 0.913, day 60 0.932
+- vs incumbent `cure_30d` v2.3 on the same 68,299 cases: AUC **0.871 vs 0.712**, Brier **0.118 vs 0.225** (incumbent scored a median 15 days later).
+- Policy value on the randomised cells: contacting 61% of cases gives a 30-day cure of 0.263 vs 0.266 contacting everyone (difference CI -0.017 to +0.012); $9,507/month contact cost saved.
 
 ## Fairness
 
@@ -51,7 +51,7 @@ See `governance/fairness_report.md`: four-fifths ratios on recommended actions b
 
 ## Drift at card time
 
-PSI training vs today's open book: watch 6, shifted 31, stable 22 (`features.drift_psi`). Most shift is expected — the open book is older and deeper in the hardship wave than the training mix.
+PSI training vs today's open book: shifted 31, stable 22, watch 6 (`features.drift_psi`). Most shift is expected — the open book is older and deeper in the hardship wave than the training mix.
 
 ## Governance
 

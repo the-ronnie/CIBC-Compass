@@ -25,7 +25,7 @@ groups:
     entity: case
     sql: features/sql/case_entry.sql
     owner: aman
-    logic_version: 3
+    logic_version: 4
     freshness: on case open
     type: structured
     sources:
@@ -202,7 +202,7 @@ groups:
     entity: case
     sql: features/sql/bureau.sql
     owner: aman
-    logic_version: 1
+    logic_version: 2
     freshness: semi-annual (April / October pulls)
     type: structured
     sources:
