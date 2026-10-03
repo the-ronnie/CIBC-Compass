@@ -7,8 +7,8 @@ restrictive value across every merged CRM record; products, balances and income 
 account systems through their own customer keys (the bank's account->CRM map is wrong for ~2.5% of
 accounts, so it is not used here); hardship comes from features.hardship_radar_customer (L3-07).
 
-The build lands in gold._c360_customer_staging and is checked against the contract's schema; the
-contract gate (L1-11) decides whether it replaces gold.c360_customer.
+The build lands in gold._c360_customer_staging; the contract gate (pipelines/gold/gate.py, L1-11) runs
+the contract's rules on it and only then may it replace gold.c360_customer.
 
 Run: `make gold` (after `make match` and `make features`).
 """
@@ -298,16 +298,22 @@ def main() -> None:
             raise SystemExit(f"{schema}.{table} not found — run `make curate` and `make match` first.")
     contract = load_contract()
     n = build_staging(con, contract)
-    diff = schema_diff(con, contract)
-    if diff:
-        con.close()
-        raise SystemExit(f"{STAGING} does not match the contract schema: {json.dumps(diff, indent=1)}")
     facts = build_fact_tables(con)
-    publish(con)
-    s = summary(con)
+    from pipelines.gold import gate  # the gate decides whether staging replaces the published table (L1-11)
+    run = gate.decide(con, contract)
+    s = summary(con) if _exists(con, "gold", "c360_customer") else {}
     con.close()
-    print(f"{PUBLISHED}: {n:,} rows, schema matches contract {contract['version']} ({time.time() - t0:.0f}s)")
-    print(json.dumps({"c360": s, "facts_rows_and_with_golden_id": facts}, indent=1))
+    print(f"{STAGING}: {n:,} rows built in {time.time() - t0:.0f}s -> contract gate: {run['decision'].upper()} "
+          f"(run {run['run_id']}, contract {contract['version']})")
+    for r in run["rule_results"]:
+        mark = "ok  " if r["passed"] else ("FAIL" if r["severity"] == "critical" else "warn")
+        print(f"  {mark} {r['id']} {r['name']}")
+    if run["explanation"]:
+        print(f"\nWhy it was blocked ({run['explanation_source']}):\n{run['explanation']}")
+    print(json.dumps({"published_c360": s, "facts_rows_and_with_golden_id": facts}, indent=1))
+    if run["decision"] != "published":
+        raise SystemExit(f"Build not published; {PUBLISHED} kept at its previous version. "
+                         f"If only the schema changed: python3 -m pipelines.gold.gate approve --run-id {run['run_id']} --by <name>")
 
 
 if __name__ == "__main__":

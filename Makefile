@@ -1,7 +1,7 @@
 # Windows: make PYTHON=python <target>
 PYTHON ?= python3
 
-.PHONY: setup ingest profile curate match splink dq dq-report gold features train score app benchmark test check all l2store evaluate
+.PHONY: setup ingest profile curate match splink dq dq-report gate-demo gold features train score app benchmark test check all l2store evaluate
 
 setup:
 	$(PYTHON) -m pip install -r requirements.txt
@@ -30,6 +30,12 @@ dq-report:
 
 gold:
 	$(PYTHON) -m pipelines.gold.run
+
+# Demo: build, break on purpose, watch the contract gate block it. BREAK = duplicate_golden_id |
+# protected_column | schema_drift | missing_safety_flag. The published table is never touched.
+BREAK ?= protected_column
+gate-demo:
+	$(PYTHON) -m pipelines.gold.gate demo --break $(BREAK)
 
 features:
 	$(PYTHON) -m decisioning.labels

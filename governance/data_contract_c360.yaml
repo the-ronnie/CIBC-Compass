@@ -5,12 +5,13 @@
 #
 # One source of truth: the contract gate (L1-11) reads `quality_rules` from this file and runs them
 # against every new build ({table} = the staging table) before it may replace the published one.
-# Status `draft`: schema and Q1-Q9 are fixed (the gate depends on them); built by L1-10.
+# Status `active`: gold.c360_customer is built to it (L1-10) and every build passes the gate (L1-11)
+# before it is published; failed runs are logged to ops.contract_runs.
 
 id: DC-COLL-360
 title: "Data Contract: gold.c360_customer (golden customer record)"
 version: 0.10.0
-status: draft
+status: active
 owner: Collections Data Office
 steward: Rohan Agarwal (Layer 1 — Data Product Factory)
 dataset: gold.c360_customer
@@ -151,7 +152,8 @@ quality_rules:
     max_failing: 0
 
   - id: Q3
-    name: no protected attribute (or listed proxy kept out of decisions) is a column
+    name: no protected attribute is a column
+    description: Proxies (names, postal code, DOB) are needed for operations, so they stay, masked by role and kept out of models; protected attributes never enter the record.
     severity: critical
     type: no_protected_columns
     source: config/protected_columns.yaml

@@ -14,7 +14,8 @@ make profile     # ~2 min   ops.profile, ops.profile_tables
 make curate      # ~5 min   curated.* , curated._quarantine
 make match       # ~2 min   identity passes 1-3 -> gold.identity_links, gold.identity_relationships
 make dq          # ~6 s     41 checks -> ops.dq_results
-make gold        # ~50 s    gold.c360_customer (after make features, which supplies hardship)
+make gold        # ~50 s    gold.c360_customer through the contract gate (after make features)
+make gate-demo   # ~1 min   break a build on purpose and watch the gate block it
 make dq-report   # ~2 s     governance/dq_report.md
 ```
 
@@ -34,7 +35,8 @@ Each laptop builds its own `data/compass.duckdb` (gitignored). Steps cap DuckDB 
 | L1-07 identity pass 2 | `pipelines/identity/probabilistic.py`, `records.py` | `gold.identity_candidates_pass2` | Splink over 2.9M identity records |
 | L1-08 identity pass 3 | `pipelines/identity/cluster.py`, `run.py` | `gold.identity_links` v1, `gold.crm_golden_id` (view), `gold.identity_relationships` | Pair-wise validated clusters |
 | L1-09 review queue | `pipelines/identity/review.py` | `gold.identity_review_queue`, `ops.identity_review_decisions` | Human decisions survive rebuilds |
-| L1-10 golden record | `pipelines/gold/run.py` | `gold.c360_customer`, `gold.collections_cases`, `gold.promises_to_pay` | Built to the contract; stops on schema drift |
+| L1-10 golden record | `pipelines/gold/run.py` | `gold.c360_customer`, `gold.collections_cases`, `gold.promises_to_pay` | Built to the contract into staging |
+| L1-11 contract gate | `pipelines/gold/gate.py` | `ops.contract_runs`, `gold._c360_customer_previous` | Publishes only if Q1-Q9 pass; `make gate-demo` |
 
 Join any fact to the golden customer with `gold.crm_golden_id(crm_customer_id, golden_id)`; other systems'
 keys are in `gold.identity_links(source_system, source_key, golden_id, match_method, match_probability, evidence)`.
@@ -104,6 +106,15 @@ account→CRM map). Contact flags follow POL-COLL-001: `do_not_contact` is a wri
 covers telemarketing only (§5.3) — including it, as a first build did, would have blocked 29% of customers.
 Every computed column is cast to the contract type and the build stops if the table drifts from the contract.
 
+**Nothing reaches consumers without passing the contract (L1-11).** Every build lands in staging; the gate
+runs Q1-Q9 straight from `governance/data_contract_c360.yaml` (one source of truth) and publishes only if no
+critical rule fails — otherwise the previous `gold.c360_customer` stays live and the run is logged to
+`ops.contract_runs`. A rule that cannot run counts as failed, never as passed. Schema drift alone is held for a
+named person to approve, with an LLM-written explanation built from column names and types only (a template
+if the LLM is unavailable); approval is refused if anything else is also wrong. Verified with four deliberately
+broken builds (duplicate IDs, a protected attribute column, a renamed column, a missing safety flag): all blocked,
+live table untouched.
+
 **Evaluation uses truth the matcher never sees:** CRM `national_id_hash` (two records with the same hash
 are the same person) and the organisers' `duplicate_of_crm_id` labels are excluded from the Splink model.
 
@@ -123,9 +134,8 @@ are the same person) and the organisers' `duplicate_of_crm_id` labels are exclud
 
 ## Open items
 
-- **L1-11** contract gate running Q1-Q9 from the contract into `ops.contract_runs` (all SQL rules already pass on
-  the current build: Q1, Q2, Q5-Q9); **L1-12** identity match report (include the Splink parameter snapshot from
-  `artifacts/identity/splink_model.json`).
+- **L1-12** identity match report (include the Splink parameter snapshot from `artifacts/identity/splink_model.json`);
+  **L1-13** demo persona (with Aman).
 - CRM IDs that facts reference but the CRM extract lacks (mostly from the snapshot) get their own golden IDs
   so every fact joins; they carry no identity data.
 - DFI-0812 (bureau shifted column) left no visible trace in the delivered data — recorded as investigated.

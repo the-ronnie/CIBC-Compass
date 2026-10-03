@@ -166,6 +166,16 @@ before the final benchmark run (19:00).**
   telemarketing only (§5.3); my first build included it and would have blocked 29% of customers. Aman's rules already
   had this right. `third_party_authorised` covers POA, lawyer, credit counsellor and Licensed Insolvency Trustee (§5.4).
 
+- [ ] (R, Sun 04:05) **L1-11 is live — the contract gate, and `ops.contract_runs` exists for the Trust page.** `make gold` now
+  builds into staging, runs Q1-Q9 from the contract and publishes `gold.c360_customer` only if no critical rule fails
+  (otherwise the previous version stays live and `make gold` exits non-zero). `ops.contract_runs` has `run_ts` first as
+  you asked, plus `decision` (`published` / `blocked` / `blocked_pending_approval` / `published_after_approval`),
+  `failed_rules`, per-rule `rule_results` (JSON), `explanation` (LLM-written for schema drift, names and types only),
+  `approved_by`. **Demo moment:** `make gate-demo` (or `BREAK=duplicate_golden_id | schema_drift | missing_safety_flag`)
+  builds, breaks the build on purpose and shows it blocked with the live table untouched (~1 min); the four demo runs
+  are already logged with a `demo:` note. Approve pure schema drift with
+  `python3 -m pipelines.gold.gate approve --run-id <id> --by "<name>"`.
+
 ## For Aman (Layers 3 and 4)
 
 - [x] (V, Sun 00:55) **FYI, no action: the app now writes `ops.decision_log`** (L4-07, commit `[APP] human review…`).
