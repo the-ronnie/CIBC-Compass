@@ -51,3 +51,8 @@ Layer 4 cannot be rebuilt on this laptop (full raw ingest needs ~10 GB; ~6 GB fr
 ## Sun 4 Oct — benchmark run 2
 
 Dev score (own approximation, leave-one-out) 0.905 on the first rerun and 0.969 on the next; every certified-metric, policy, call-summary and refusal question scored 1.0 both times. The only variance is the two free-form SQL questions (BQ-006, BQ-010): the frontier model's free quota is spent, so the SQL writer ran on the weaker lite model, which invented columns. Fixes (general): retries now receive the real column names of the tables used and 4 attempts instead of 3; SQL-writer replies are no longer cached, so a bad reply cannot be replayed. A stronger model for the SQL writer (paid key or billing) is the remaining lever for that route.
+
+## Sun 4 Oct — final-run dry run and a number-check bug
+
+- `make benchmark` and `make benchmark QUESTIONS=<file>` verified end to end; the runner accepts `question` instead of `question_text` in the 19:00 file. Final-run steps: save the extra questions CSV, `make benchmark QUESTIONS=<file>` (and once on the released file), check "template check: OK", commit `benchmark/answers/*.csv`.
+- Bug found while dry-running: the answerer's number check parsed `30,33639` as one thousands-separated number and read "1-30" as -30, so correct summaries of integer tables were rejected and replaced by the template text. Fixed (same regex as the scorer; ranges split on the hyphen). Template summaries on the 45 own questions: 12 -> 1; dev score 0.964 (leave-one-out, own approximation).

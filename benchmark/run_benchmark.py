@@ -89,6 +89,12 @@ def main(argv: list[str] | None = None) -> int:
 
     qpath = Path(args.questions)
     questions = pd.read_csv(qpath, keep_default_na=False, dtype=str)
+    # the extra-questions file may name the text column differently; accept the obvious spellings
+    if "question_text" not in questions.columns:
+        alt = next((c for c in ("question", "text", "question_en", "prompt") if c in questions.columns), None)
+        if alt is None or "question_id" not in questions.columns:
+            raise SystemExit(f"{qpath} needs columns question_id and question_text (found {list(questions.columns)})")
+        questions = questions.rename(columns={alt: "question_text"})
     if args.only:
         questions = questions[questions["question_id"].isin(args.only.split(","))]
     out = Path(args.out) if args.out else ANSWERS_DIR / f"{qpath.stem}_answers.csv"

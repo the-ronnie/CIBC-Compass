@@ -28,7 +28,7 @@
   },
   "BQ-006": {
    "route": "sql",
-   "seconds": 81.1,
+   "seconds": 6.0,
    "refused": "false"
   },
   "BQ-007": {
@@ -38,7 +38,7 @@
   },
   "BQ-008": {
    "route": "metric",
-   "seconds": 0.0,
+   "seconds": 0.1,
    "refused": "false"
   },
   "BQ-009": {
@@ -48,7 +48,7 @@
   },
   "BQ-010": {
    "route": "sql",
-   "seconds": 16.7,
+   "seconds": 38.3,
    "refused": "false"
   },
   "BQ-011": {
@@ -58,7 +58,7 @@
   },
   "BQ-012": {
    "route": "metric",
-   "seconds": 0.1,
+   "seconds": 0.0,
    "refused": "false"
   },
   "BQ-013": {
@@ -148,7 +148,7 @@
   },
   "BQ-030": {
    "route": "sql",
-   "seconds": 5.2,
+   "seconds": 4.8,
    "refused": "false"
   },
   "BQ-031": {
@@ -158,7 +158,7 @@
   },
   "BQ-032": {
    "route": "metric",
-   "seconds": 0.0,
+   "seconds": 0.1,
    "refused": "false"
   },
   "BQ-033": {

@@ -81,3 +81,9 @@ def test_string_filters_are_case_insensitive():
 def test_cure_rate_by_queue_warns_it_is_a_current_value():
     c = compile_plan({"metric": "cure_rate", "group_by": ["queue"]})
     assert any("CURRENT queue" in x for x in c.caveats)
+
+
+def test_bucket_labels_are_not_negative_numbers():
+    df = pd.DataFrame({"current_bucket": ["1-30", "31-60"], "open_cases": [33639, 25389]})
+    assert numbers_match_rows("The 1-30 bucket has 33,639 open cases and 31-60 has 25,389.", df)
+    assert not numbers_match_rows("The 1-30 bucket has 40,000 open cases.", df)

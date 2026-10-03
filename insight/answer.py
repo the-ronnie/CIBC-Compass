@@ -90,12 +90,13 @@ def _fmt_table(df: pd.DataFrame, max_rows: int = MAX_TABLE_ROWS) -> str:
     return text
 
 
-_NUM = re.compile(r"(?<![\w.])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![\w.])-?\d+(?:\.\d+)?")
+_NUM = re.compile(r"(?<![\w.])-?\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|(?<![\w.])-?\d+(?:\.\d+)?")
 
 
 def _nums(text: str) -> set[float]:
     out = set()
-    for m in _NUM.findall(text or ""):
+    text = re.sub(r"(?<=\d)-(?=\d)", " ", text or "")  # ranges / bucket labels: "1-30" is 1 and 30, not -30
+    for m in _NUM.findall(text):
         try:
             out.add(float(m.replace(",", "")))
         except ValueError:
