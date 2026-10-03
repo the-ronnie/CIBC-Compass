@@ -141,3 +141,12 @@ def test_budget_cap_blocks_further_calls(gateway, monkeypatch):
     gw_module.call(purpose="p", prompt_name="n", version="v1", inputs={}, model_tier="light")
     with pytest.raises(gw_module.BudgetExceeded):
         gw_module.call(purpose="p", prompt_name="n", version="v1", inputs={}, model_tier="light")
+
+
+def test_relative_duckdb_path_resolves_against_repo_root_not_cwd(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)  # a cwd that is nowhere near the repo
+    monkeypatch.setenv("DUCKDB_PATH", "data/compass.duckdb")
+    import llm.gateway as gw_module
+
+    importlib.reload(gw_module)
+    assert gw_module.DUCKDB_PATH == str(gw_module.REPO_ROOT / "data" / "compass.duckdb")

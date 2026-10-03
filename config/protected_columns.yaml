@@ -118,7 +118,15 @@ proxies: # quasi-identifiers (schema.json) + name fields — correlate with a pr
 
 direct_pii: # masked by role (APP-08) and before any LLM call (llm/gateway.py); not used as model features
   - table: customers
+    column: first_name
+  - table: customers
     column: middle_name
+  - table: customers
+    column: last_name
+  - table: customers
+    column: preferred_name
+  - table: customers
+    column: full_name_raw
   - table: customers
     column: name_suffix
   - table: customers
@@ -181,10 +189,10 @@ direct_pii: # masked by role (APP-08) and before any LLM call (llm/gateway.py); 
     column: subject_address_reported
   - table: agents
     column: agent_display_name
-  # Plus the five name columns already listed under proxies (first_name,
-  # last_name, preferred_name, full_name_raw) — a column appearing in both
-  # lists is correct: it is both masked everywhere (direct_pii) and barred
-  # from model features (proxies).
+  # The name columns (first_name, middle_name, last_name, preferred_name,
+  # full_name_raw) appear here AND under proxies on purpose: a column in both
+  # lists is masked everywhere (direct_pii) and barred from model features
+  # (proxies). tests/test_protected_columns.py checks this file against schema.json.
 
 # Noted but intentionally NOT blocked — flag for Aman's review (P0-06 sign-off):
 #   customers.vulnerability_flag, vulnerability_source, vulnerability_recorded_date,

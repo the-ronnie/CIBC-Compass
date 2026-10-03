@@ -42,7 +42,9 @@ load_dotenv()
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-DUCKDB_PATH = os.environ.get("DUCKDB_PATH", "data/compass.duckdb")
+_db_path = Path(os.environ.get("DUCKDB_PATH", "data/compass.duckdb"))
+# Relative paths mean "relative to the repo root", not to the process cwd.
+DUCKDB_PATH = str(_db_path if _db_path.is_absolute() else REPO_ROOT / _db_path)
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "anthropic")
 LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
 _DEFAULT_MODELS = {

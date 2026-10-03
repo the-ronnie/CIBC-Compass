@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
+import pandas as pd
 import streamlit as st
 import yaml
 from dotenv import load_dotenv
@@ -19,7 +20,14 @@ from dotenv import load_dotenv
 load_dotenv()
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DUCKDB_PATH = os.environ.get("DUCKDB_PATH", "data/compass.duckdb")
+def _resolve(path: str) -> str:
+    """Relative paths in .env mean "relative to the repo root", not to whatever
+    directory the process happened to be started from."""
+    p = Path(path)
+    return str(p if p.is_absolute() else REPO_ROOT / p)
+
+
+DUCKDB_PATH = _resolve(os.environ.get("DUCKDB_PATH", "data/compass.duckdb"))
 
 
 def load_roles() -> dict:
@@ -53,8 +61,74 @@ def role_switcher() -> str:
         )
         st.session_state["role"] = next(k for k, v in labels.items() if v == selected_label)
         st.caption(roles[st.session_state["role"]]["description"])
+        _acting_as_picker(st.session_state["role"])
 
     return st.session_state["role"]
+
+
+@st.cache_data(show_spinner=False)
+def _load_agents() -> pd.DataFrame:
+    """Roster of real agent ids from the released agents.csv (no auth in this
+    demo, so the sidebar lets you act as any of them). Empty if the dataset
+    isn't on this machine."""
+    path = (
+        REPO_ROOT
+        / os.environ.get("MAPLE_DATA_DIR", "data/maple_data")
+        / "maple_collections_release"
+        / "data"
+        / "agents.csv"
+    )
+    if not path.exists():
+        return pd.DataFrame(columns=["agent_id", "team_id", "role", "status"])
+    df = pd.read_csv(path, dtype=str, keep_default_na=False, na_values=[""])
+    return df[df["status"] == "active"][["agent_id", "team_id", "role"]].reset_index(drop=True)
+
+
+# agents.csv role -> approval ceiling (hardship_programs.approver_level values)
+_APPROVER_LEVEL = {
+    "agent": "agent",
+    "senior_agent": "agent",
+    "hardship_specialist": "hardship_specialist",
+    "team_lead": "team_lead",
+}
+# which agents.csv roles each app persona can act as
+_PERSONA_ROSTER = {
+    "agent": ["agent", "senior_agent", "hardship_specialist"],
+    "team_lead": ["team_lead"],
+}
+
+
+def _acting_as_picker(role: str) -> None:
+    """Agents and team leads only see their own cases / their team's cases
+    (APP-08), so they need an identity to be scoped to."""
+    if role not in _PERSONA_ROSTER:
+        return
+    agents = _load_agents()
+    roster = agents[agents["role"].isin(_PERSONA_ROSTER[role])]
+    if roster.empty:
+        st.warning("No agent roster found (dataset not on this machine) — row scoping will show nothing.")
+        st.session_state.pop("acting_as", None)
+        return
+    labels = {
+        r.agent_id: f"{r.agent_id} · {r.team_id} · {r.role}" for r in roster.itertuples(index=False)
+    }
+    ids = list(labels)
+    chosen = st.selectbox("Acting as", options=ids, format_func=labels.get, key=f"acting_as_{role}")
+    st.session_state["acting_as"] = chosen
+
+
+def current_user() -> dict:
+    """{'role', 'agent_id', 'team_id', 'approver_level'} for the signed-in
+    persona; ids are None for roles with portfolio scope."""
+    role = st.session_state.get("role", "agent")
+    user = {"role": role, "agent_id": None, "team_id": None, "approver_level": None}
+    acting_as = st.session_state.get("acting_as")
+    if role in _PERSONA_ROSTER and acting_as:
+        row = _load_agents().query("agent_id == @acting_as")
+        if not row.empty:
+            r = row.iloc[0]
+            user.update(agent_id=r["agent_id"], team_id=r["team_id"], approver_level=_APPROVER_LEVEL.get(r["role"]))
+    return user
 
 
 def require_page_access(role: str, page_name: str) -> None:
