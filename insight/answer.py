@@ -312,6 +312,25 @@ def _route_metric(ans: Answer, con, role: str, hint: str | None, plan: dict | No
     return _finish_data(ans, df, res, con, understood)
 
 
+def _columns_of(con, sql: str) -> str:
+    """Real column names of the tables a failed query used, so the retry stops inventing columns."""
+    import sqlglot
+    from sqlglot import exp
+
+    try:
+        names = {t.name for t in sqlglot.parse_one(sql, read="duckdb").find_all(exp.Table)} if sql else set()
+        out = []
+        for t in sorted(names):
+            try:
+                cols = [r[0] for r in con.execute(f"DESCRIBE {t}").fetchall()]
+                out.append(f"{t}: {', '.join(cols[:160])}")
+            except Exception:
+                continue
+        return "\n".join(out)
+    except Exception:
+        return ""
+
+
 def _route_sql(ans: Answer, con, role: str, rt: router.Route, leave_out: set[str]) -> Answer:
     tables = rt.tables or _CORE_TABLES
     if any(t.startswith("gold.") for t in tables):
@@ -320,15 +339,15 @@ def _route_sql(ans: Answer, con, role: str, rt: router.Route, leave_out: set[str
     examples = [{"question": b["question"], "sql": b["sql"], "note": b["trap"]}
                 for b in bank.similar(ans.question, 4, exclude=leave_out)]
     formulas = [{"metric": m["metric"], "definition": m["definition"], "dims": m["dims"]} for m in metric_catalogue()]
-    last_err, sql, understood = "", "", []
-    for attempt in range(3):
+    last_err, sql, understood, valid_cols = "", "", [], ""
+    for attempt in range(4):
         try:
             out = llm_util.ask_json(
                 "sql_writer", "sql_writer", 1,
                 {"question": ans.question, "snapshot_date": SNAPSHOT_DEFAULT, "schema": schema, "quirks": QUIRKS,
                  "examples": examples, "metric_formulas": formulas,
-                 **({"previous_sql": sql, "error": last_err} if last_err else {})},
-                tier="frontier", max_tokens=4000,
+                 **({"previous_sql": sql, "error": last_err, "valid_columns": valid_cols} if last_err else {})},
+                tier="frontier", max_tokens=4000, cache=False,  # a bad reply must never be replayed from the cache
             )
             sql = out.get("sql", "")
             understood = [out["understood_as"]] if out.get("understood_as") else []
@@ -346,6 +365,7 @@ def _route_sql(ans: Answer, con, role: str, rt: router.Route, leave_out: set[str
             return ans
         except Exception as e:
             last_err = str(e)[:300]
+            valid_cols = _columns_of(con, sql)
     ans.refused, ans.refusal_code = True, "NO_ANSWER"
     ans.reason = f"I could not produce a valid query for this question ({last_err[:120]})."
     ans.alternative = "Try naming a certified metric (cure rate, promise-kept rate, RPC rate, average DPD...) and a period."

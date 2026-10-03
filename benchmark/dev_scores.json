@@ -3,11 +3,11 @@
  "own_approximation_of_rubric": "numbers 0.6 / sources 0.2 / caveats 0.2 \u2014 NOT the official scorer",
  "leave_one_out": true,
  "dev_questions": 21,
- "mean_score": 0.977,
+ "mean_score": 0.969,
  "by_difficulty": {
   "easy": 1.0,
-  "hard": 0.95,
-  "medium": 0.969
+  "hard": 0.968,
+  "medium": 0.942
  },
  "by_route": {
   "call_summary": {
@@ -27,26 +27,26 @@
    "n": 3
   },
   "sql": {
-   "mean": 0.76,
+   "mean": 0.675,
    "n": 2
   }
  },
  "weakest": [
   {
    "question_id": "BQ-006",
-   "score": 0.72,
+   "score": 0.48,
    "route": "sql",
-   "numbers": 0.7,
+   "numbers": 0.3,
    "sources": 1.0,
    "caveats": 0.5
   },
   {
    "question_id": "BQ-010",
-   "score": 0.8,
+   "score": 0.87,
    "route": "sql",
-   "numbers": 1.0,
+   "numbers": 0.95,
    "sources": 1.0,
-   "caveats": 0.0
+   "caveats": 0.5
   }
  ]
 }

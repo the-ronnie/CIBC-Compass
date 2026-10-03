@@ -28,7 +28,7 @@
   },
   "BQ-006": {
    "route": "sql",
-   "seconds": 0.1,
+   "seconds": 81.1,
    "refused": "false"
   },
   "BQ-007": {
@@ -48,7 +48,7 @@
   },
   "BQ-010": {
    "route": "sql",
-   "seconds": 4.5,
+   "seconds": 16.7,
    "refused": "false"
   },
   "BQ-011": {
@@ -58,7 +58,7 @@
   },
   "BQ-012": {
    "route": "metric",
-   "seconds": 0.0,
+   "seconds": 0.1,
    "refused": "false"
   },
   "BQ-013": {
@@ -67,8 +67,8 @@
    "refused": "false"
   },
   "BQ-014": {
-   "route": "sql",
-   "seconds": 4.6,
+   "route": "metric",
+   "seconds": 0.0,
    "refused": "false"
   },
   "BQ-015": {
@@ -78,12 +78,12 @@
   },
   "BQ-016": {
    "route": "call_summary",
-   "seconds": 0.0,
+   "seconds": 0.1,
    "refused": "false"
   },
   "BQ-017": {
    "route": "metric",
-   "seconds": 0.7,
+   "seconds": 0.8,
    "refused": "false"
   },
   "BQ-018": {
@@ -103,12 +103,12 @@
   },
   "BQ-021": {
    "route": "call_summary",
-   "seconds": 0.0,
+   "seconds": 0.1,
    "refused": "false"
   },
   "BQ-022": {
    "route": "call_summary",
-   "seconds": 0.0,
+   "seconds": 0.1,
    "refused": "false"
   },
   "BQ-023": {
@@ -148,7 +148,7 @@
   },
   "BQ-030": {
    "route": "sql",
-   "seconds": 4.2,
+   "seconds": 5.2,
    "refused": "false"
   },
   "BQ-031": {

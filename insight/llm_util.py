@@ -52,10 +52,10 @@ def _cache_put(key: str, text: str) -> None:
         pass
 
 
-def _call(purpose: str, prompt: str, version: int, inputs: dict, tier: str, system: str, max_tokens: int) -> str:
+def _call(purpose: str, prompt: str, version: int, inputs: dict, tier: str, system: str, max_tokens: int, cache: bool = True) -> str:
     """gateway.call with response cache (keyed on prompt text + inputs, not on model) and model fallback."""
     key = hashlib.sha256(json.dumps([system, inputs, max_tokens], sort_keys=True, default=str).encode()).hexdigest()[:40]
-    hit = _cache_get(key)
+    hit = _cache_get(key) if cache else None
     if hit is not None:
         return hit
     last: Exception | None = None
@@ -63,7 +63,8 @@ def _call(purpose: str, prompt: str, version: int, inputs: dict, tier: str, syst
         try:
             res = gateway.call(purpose, prompt, str(version), inputs, tier, system=system, max_tokens=max_tokens, model=model)
             if res["text"].strip():
-                _cache_put(key, res["text"])
+                if cache:
+                    _cache_put(key, res["text"])
                 return res["text"]
             last = RuntimeError(f"{model}: empty reply")
         except gateway.BudgetExceeded:
@@ -95,13 +96,14 @@ def _extract_json(text: str):
     return json.loads(text)
 
 
-def ask_json(purpose: str, prompt: str, version: int, inputs: dict, tier: str = "frontier", max_tokens: int = 2048) -> dict:
+def ask_json(purpose: str, prompt: str, version: int, inputs: dict, tier: str = "frontier", max_tokens: int = 2048,
+             cache: bool = True) -> dict:
     """Call the gateway and parse a JSON object; one retry with a stricter reminder."""
     system = load_prompt(prompt, version)
     last_err = None
     for attempt in range(2):
         nudge = "" if attempt == 0 else "\n\nYour previous reply was not valid JSON. Reply with ONE JSON object only, no prose."
-        text = _call(purpose, prompt, version, inputs, tier, system + nudge, max_tokens)
+        text = _call(purpose, prompt, version, inputs, tier, system + nudge, max_tokens, cache)
         try:
             out = _extract_json(text)
             if isinstance(out, dict):

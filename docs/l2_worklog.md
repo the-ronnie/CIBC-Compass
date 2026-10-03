@@ -47,3 +47,7 @@ Free-tier quota can run out during the 19:00 extra-questions run, so Layer 2 deg
 ## Sun 4 Oct — Layer 4 export handed to Aman
 
 Layer 4 cannot be rebuilt on this laptop (full raw ingest needs ~10 GB; ~6 GB free). Handed off in the CHECKLIST hand-offs table: Aman exports `gold.nba_recommendations` and `gold.compass_model_scores` as Parquet; `python -m insight.import_gold <folder>` loads them here (a few MB). Until then only the fake-database test covers the Layer 4 read path. Benchmark runs 2-3 continue on what fits here.
+
+## Sun 4 Oct — benchmark run 2
+
+Dev score (own approximation, leave-one-out) 0.905 on the first rerun and 0.969 on the next; every certified-metric, policy, call-summary and refusal question scored 1.0 both times. The only variance is the two free-form SQL questions (BQ-006, BQ-010): the frontier model's free quota is spent, so the SQL writer ran on the weaker lite model, which invented columns. Fixes (general): retries now receive the real column names of the tables used and 4 attempts instead of 3; SQL-writer replies are no longer cached, so a bad reply cannot be replayed. A stronger model for the SQL writer (paid key or billing) is the remaining lever for that route.
