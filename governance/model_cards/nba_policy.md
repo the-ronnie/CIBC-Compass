@@ -18,24 +18,29 @@ One action per open case per day (A0 wait · A1 digital reminder · A2 call in b
 
 | self-cure segment | uplift | 95% CI | used (shrunk) |
 |---|---|---|---|
-| 0.00–0.14 | -0.0013 | -0.0178 to +0.0152 | 0.0019 |
-| 0.14–0.38 | +0.0159 | -0.0120 to +0.0437 | 0.0038 |
-| 0.38–0.67 | -0.0019 | -0.0302 to +0.0264 | 0.0024 |
-| 0.67–0.80 | +0.0025 | -0.0255 to +0.0306 | 0.0027 |
-| 0.80–1.00 | -0.0222 | -0.0473 to +0.0028 | 0.0003 |
+| 0.00–0.15 | +0.0024 | -0.0142 to +0.0189 | 0.0027 |
+| 0.15–0.33 | +0.0074 | -0.0216 to +0.0365 | 0.0027 |
+| 0.33–0.68 | -0.0032 | -0.0320 to +0.0255 | 0.0027 |
+| 0.68–0.81 | -0.0012 | -0.0285 to +0.0260 | 0.0027 |
+| 0.81–1.00 | -0.0122 | -0.0370 to +0.0127 | 0.0027 |
 
 ## Today's mix (open cases)
 
 | action | cases |
 |---|---|
-| A0 Wait / no contact (monitor for self-cure) | 41,046 |
-| A1 Digital reminder with payment link | 16,784 |
-| A2 Call in the best time slot | 673 |
-| A3 Offer a payment plan | 778 |
-| A4 Offer a hardship programme | 25,567 |
-| A5 Promise-to-pay reminder | 110 |
+| A0 Wait / no contact (monitor for self-cure) | 35,547 |
+| A1 Digital reminder with payment link | 18,045 |
+| A2 Call in the best time slot | 902 |
+| A3 Offer a payment plan | 881 |
+| A4 Offer a hardship programme | 31,395 |
+| A5 Promise-to-pay reminder | 116 |
 | A6 Pause collections for dispute | 2,881 |
-| A7 Escalate (senior agent / legal review) | 8,161 |
+| A7 Escalate (senior agent / legal review) | 6,233 |
+
+## Operating limitations found when testing in the app (Divyansh, Sun 03:00)
+
+- **15.7% of recommendations have no assigned agent** (every case has a team): agents only see their own cases, so these reach a person only through the team lead's queue. Operations should assign them before the morning run, or route them to a team queue.
+- **26 of 84 teams have no active team lead in `agents.csv`** (about 23% of cases): their A6 / A7 cases, which need a team lead's approval, cannot be decided in the app until a lead is named. The policy is unchanged; the gap is staffing data. The monitoring view should count these as waiting for an approver.
 
 ## Assumptions to validate live
 

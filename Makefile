@@ -48,6 +48,7 @@ features:
 	$(PYTHON) -m decisioning.labels
 	$(PYTHON) -m features.text.load_transcripts
 	$(PYTHON) -m features.text.transcripts
+	$(PYTHON) -m features.text.notes
 	$(PYTHON) -m features.materialise
 	$(PYTHON) -m features.hardship_radar
 	$(PYTHON) -m features.drift

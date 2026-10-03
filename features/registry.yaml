@@ -244,4 +244,21 @@ groups:
       - {name: last_call_ptp_intent, dtype: double, description: "Promise strength on the last call (0.8 firm, 0.4 tentative)", reason: "On the last call the customer's promise was {value_pct} firm"}
       - {name: last_call_negative, dtype: int, description: Last call ended in a negative tone, reason: "The last call was tense or distressed"}
 
-  # Note features (L3-06, Divyansh) are registered here when they land.
+  - name: note_signals
+    entity: case
+    sql: features/sql/note_signals.sql
+    owner: divyansh (classifier) / aman (feature)
+    logic_version: 1
+    freshness: minutes after a note is saved (batch backfill nightly)
+    type: text
+    extractor: features/text/notes.py — TF-IDF + logistic regression, no LLM (L3-06)
+    sources:
+      - agent_notes.note_id
+      - agent_notes.crm_customer_id
+      - agent_notes.note_ts
+      - agent_notes.last_edited_ts
+      - agent_notes.note_text
+    features:
+      - {name: notes_90d, dtype: int, description: Agent notes in the last 90 days, reason: "{value} agent notes in the last 90 days"}
+      - {name: note_hardship_rank_90d, dtype: int, description: "Hardship recorded in an agent note in 90 days (0 none, 1 possible, 2 clear)", reason: "An agent note recorded financial hardship recently"}
+      - {name: notes_with_hardship_90d, dtype: int, description: Notes recording hardship (90d), reason: "{value} recent agent notes mention hardship"}

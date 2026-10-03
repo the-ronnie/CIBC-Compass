@@ -14,19 +14,19 @@ On the 500 public human labels (374 distinct normalised texts). Cross-validated 
 
 | | result | 95% interval | plan target |
 |---|---|---|---|
-| macro-F1 (none / possible / clear) | **0.984** | 0.971 to 0.994 | >= 0.80: met |
-| hardship recall (possible or clear found) | **0.973** | 0.942 to 0.994 | >= 0.90: met |
-| hardship precision | 0.973 | | |
-| `clear` recall | 0.962 | | |
-| F1: none / possible / clear | 0.989 / 1.000 / 0.962 | | |
+| macro-F1 (none / possible / clear) | **0.977** | 0.963 to 0.990 | >= 0.80: met |
+| hardship recall (possible or clear found) | **0.959** | 0.923 to 0.987 | >= 0.90: met |
+| hardship precision | 0.966 | | |
+| `clear` recall | 0.943 | | |
+| F1: none / possible / clear | 0.984 / 1.000 / 0.948 | | |
 
 Confusion matrix (rows = human label, columns = predicted):
 
 | | none | possible | clear |
 |---|---|---|---|
-| **none** | 350 | 0 | 4 |
+| **none** | 349 | 0 | 5 |
 | **possible** | 0 | 40 | 0 |
-| **clear** | 4 | 0 | 102 |
+| **clear** | 6 | 0 | 100 |
 
 ## Caveats
 
@@ -38,7 +38,7 @@ Confusion matrix (rows = human label, columns = predicted):
 
 ## What it found across all notes
 
-Scored 736,890 of 760,594 notes into `features.note_signals` in 147 s: none 609,497 (82.7%), possible 38,547 (5.2%), clear 88,846 (12.1%).
+Scored 736,890 of 760,594 notes into `features.note_signals` in 36 s: none 609,497 (82.7%), possible 38,547 (5.2%), clear 88,846 (12.1%).
 
 - 23,704 notes (3.1%) have no text in the release, so they cannot be scored and are left out of the table.
 - 2,760 notes (0.37%) are uncertain (no class above 60%).

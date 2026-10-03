@@ -137,6 +137,22 @@ def write_report(ff: pd.DataFrame, px: pd.DataFrame, run_at: str) -> str:
                      f"{r.highest_group} ({r.max_rate:.1%}) | {r.ratio:.2f} | {'yes' if r.passes_four_fifths else '**no**'} |")
     lines += [
         "",
+    ]
+    scoped = fails[fails.scope != "all open cases"]
+    if len(scoped):
+        lines += ["**Gaps that remain within a like-for-like scope (open findings, reviewed by model risk):**", ""]
+        for r in scoped.itertuples():
+            lines.append(
+                f"- {r.attribute} · {r.action} {r.outcome} · {r.scope}: {r.lowest_group} {r.min_rate:.1%} vs "
+                f"{r.highest_group} {r.max_rate:.1%} (ratio {r.ratio:.2f}). "
+                + ("Mitigation: every escalation needs a team lead's approval in the app (human decision, logged in "
+                   "`ops.decision_log`); likely driver is a thinner credit / income history lowering the cure score — "
+                   "tracked monthly, and the live champion-challenger test reports this ratio as a guardrail."
+                   if r.action == "A7" else
+                   "Mitigation: reviewed by model risk before go-live; tracked monthly.")
+            )
+        lines.append("")
+    lines += [
         "## 2. Proxy check — model features vs protected attributes",
         "",
         f"Largest correlations on a 60,000-row sample; |r| > 0.30 is flagged. Flagged: {int(px.flag.sum())}.",

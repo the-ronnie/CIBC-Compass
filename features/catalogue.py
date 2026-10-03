@@ -20,29 +20,43 @@ from features.registry import load_registry
 
 TEXT_EXTRACTORS = {
     "call_signals": "transcript_rules_v1 + llm/prompts/transcript_signals_v1.md (LLM only where the rules are unsure)",
+    "note_signals": "features/text/notes.py — TF-IDF + logistic regression, no LLM (L3-06)",
 }
+TEXT_SOURCE = {"call_signals": "transcripts", "note_signals": "notes"}
 
 
 def build(con) -> pd.DataFrame:
     psi = {}
     if _table_exists(con, "features", "drift_psi"):
         psi = {r[0]: (r[1], r[2]) for r in con.execute("SELECT feature, psi, status FROM features.drift_psi").fetchall()}
-    text_eval = None
+    text_eval: dict = {}
     if _table_exists(con, "ops", "text_feature_eval"):
-        row = con.execute(
-            "SELECT metrics_json FROM ops.text_feature_eval WHERE source = 'transcripts' ORDER BY evaluated_at DESC LIMIT 1"
-        ).fetchone()
-        text_eval = json.loads(row[0]) if row else None
+        for src in ("transcripts", "notes"):
+            row = con.execute(
+                "SELECT metrics_json FROM ops.text_feature_eval WHERE source = ? ORDER BY evaluated_at DESC LIMIT 1", [src]
+            ).fetchone()
+            if row:
+                text_eval[src] = json.loads(row[0])
     rows = []
     for g in load_registry():
         for f in g.features:
             p = psi.get(f.name)
             acc = None
-            if g.type == "text" and text_eval:
-                acc = (f"hardship macro-F1 {text_eval['hardship_macro_f1']:.3f}, hardship recall "
-                       f"{text_eval['hardship_recall_any']:.3f}, dispute F1 {text_eval['dispute_f1']:.3f}, "
-                       f"PTP amount {text_eval['ptp_amount_exact_on_labelled']:.3f}, sentiment "
-                       f"{text_eval['sentiment_accuracy']:.3f} on {text_eval['n']} human-labelled calls")
+            ev = text_eval.get(TEXT_SOURCE.get(g.name, ""))
+            if g.type == "text" and ev and g.name == "call_signals":
+                acc = (f"hardship macro-F1 {ev['hardship_macro_f1']:.3f}, hardship recall "
+                       f"{ev['hardship_recall_any']:.3f}, dispute F1 {ev['dispute_f1']:.3f}, "
+                       f"PTP amount {ev['ptp_amount_exact_on_labelled']:.3f}, sentiment "
+                       f"{ev['sentiment_accuracy']:.3f} on {ev['n']} human-labelled calls")
+            elif g.type == "text" and ev:
+                keys = {k: v for k, v in ev.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+                f1 = next((v for k, v in keys.items() if "macro" in k and "f1" in k), None)
+                rec = next((v for k, v in keys.items() if "recall" in k and "ci" not in k), None)
+                acc = "; ".join(x for x in [
+                    f"macro-F1 {f1:.3f}" if f1 is not None else "",
+                    f"hardship recall {rec:.3f}" if rec is not None else "",
+                    "nested grouped CV on the 500 human-labelled notes (docs/note_classifier_eval.md)",
+                ] if x)
             rows.append({
                 "feature": f.name,
                 "feature_group": g.name,

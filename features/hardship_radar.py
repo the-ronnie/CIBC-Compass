@@ -42,8 +42,9 @@ note_side AS (
            max(CASE n.hardship_level WHEN 'clear' THEN 2 WHEN 'possible' THEN 1 ELSE 0 END) AS note_rank,
            list('note:' || n.note_id ORDER BY n.recorded_at DESC) FILTER (WHERE n.hardship_level IN ('clear', 'possible')) AS note_ev
     FROM spine s
+    JOIN features._crm_alias a ON a.crm_customer_id = s.crm_customer_id   -- the person's other CRM records too
     JOIN features.note_signals n
-      ON n.crm_customer_id = s.crm_customer_id
+      ON n.crm_customer_id = a.alias_crm
      AND n.recorded_at < s.as_of_date
      AND n.recorded_at >= s.as_of_date - INTERVAL 90 DAY
     GROUP BY s.case_id
@@ -54,6 +55,11 @@ NO_NOTE_CTE = "note_side AS (SELECT NULL::VARCHAR AS case_id, NULL::INTEGER AS n
 
 def build_radar(con) -> int:
     notes = NOTE_CTE if _table_exists(con, "features", "note_signals") else NO_NOTE_CTE
+    if not _table_exists(con, "features", "_crm_alias"):  # built by features.materialise; self-alias until then
+        con.execute(
+            "CREATE TABLE features._crm_alias AS SELECT DISTINCT crm_customer_id, crm_customer_id AS alias_crm "
+            "FROM features.spine_online"
+        )
     con.execute(
         f"""
         CREATE OR REPLACE TABLE features.hardship_radar AS

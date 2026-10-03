@@ -116,6 +116,14 @@ def ensure_text_tables(con: duckdb.DuckDBPyConnection) -> None:
     )
 
 
+def ensure_note_table(con: duckdb.DuckDBPyConnection) -> None:
+    """features.note_signals comes from features/text/notes.py (L3-06); empty until it has run."""
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS features.note_signals (note_id VARCHAR, case_id VARCHAR, crm_customer_id VARCHAR,"
+        " recorded_at TIMESTAMP, hardship_level VARCHAR, p_possible DOUBLE, p_clear DOUBLE, model_version VARCHAR)"
+    )
+
+
 def online_as_of() -> str:
     """Scoring 'today' = the day after the snapshot, so the snapshot day's
     events count (as_of_date is exclusive in every feature SQL)."""
@@ -249,6 +257,7 @@ def main() -> None:
     groups = load_registry()  # refuses protected columns before anything runs
     print(f"registry OK: {sum(len(g.features) for g in groups)} features in {len(groups)} groups")
     ensure_text_tables(con)
+    ensure_note_table(con)
     print(f"key bridges: {stage_maps(con)}")
     n = stage_contacts(con)
     print(f"staged {n:,} contacts ({time.time() - t0:.0f}s)")

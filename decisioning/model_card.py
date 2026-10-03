@@ -125,6 +125,8 @@ def cure_card(con) -> str:
         "cells (`decisioning/uplift.py`), where no segment shows a statistically significant uplift.",
         "- Salary history covers ~17% of cases; income features are missing (not zero) for the rest.",
         "- Synthetic data: relationships are those of the generator, not of a real portfolio.",
+        "- Who can act on a recommendation depends on staffing data: some cases have no assigned agent and some teams "
+        "no team lead (details in `nba_policy.md`).",
         "",
         "## Drift at card time",
         "",
@@ -204,6 +206,20 @@ def nba_card(con) -> str:
     lines += [f"| {lo:.2f}–{hi:.2f} | {u:+.4f} | {cl:+.4f} to {ch:+.4f} | {uu:.4f} |" for _, lo, hi, u, cl, ch, uu in up]
     lines += ["", "## Today's mix (open cases)", "", "| action | cases |", "|---|---|"]
     lines += [f"| {a} {n} | {c:,} |" for a, n, c in mix]
+    unassigned = con.execute(
+        "SELECT count(*), avg((assigned_agent_id IS NULL)::INTEGER) FROM gold.nba_recommendations"
+    ).fetchone()
+    lines += [
+        "",
+        "## Operating limitations found when testing in the app (Divyansh, Sun 03:00)",
+        "",
+        f"- **{unassigned[1]:.1%} of recommendations have no assigned agent** (every case has a team): agents only see "
+        "their own cases, so these reach a person only through the team lead's queue. Operations should assign them "
+        "before the morning run, or route them to a team queue.",
+        "- **26 of 84 teams have no active team lead in `agents.csv`** (about 23% of cases): their A6 / A7 cases, which "
+        "need a team lead's approval, cannot be decided in the app until a lead is named. The policy is unchanged; "
+        "the gap is staffing data. The monitoring view should count these as waiting for an approver.",
+    ]
     lines += ["", "## Assumptions to validate live",
               "",
               "- Contact fatigue cost ($0.25 + $0.50 per recent attempt) is a policy choice, not estimated.",

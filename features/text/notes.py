@@ -161,8 +161,15 @@ def build_note_signals(con, model: Pipeline) -> dict:
     Returns what happened: notes seen, scored, without text (cannot be scored), the mix of levels, and how many
     were uncertain (no class above 60%)."""
     seen = con.execute("SELECT count(*) FROM src.agent_notes").fetchone()[0]
+    # recorded_at = when this text existed: the last edit if the note was edited (L3-06 review, Aman:
+    # 38K notes were edited up to a day later; the text we see is the edited one).
+    cols = {r[0] for r in con.execute("DESCRIBE SELECT * FROM src.agent_notes").fetchall()}
+    edited = "TRY_CAST(last_edited_ts AS TIMESTAMP)" if "last_edited_ts" in cols else "NULL::TIMESTAMP"
     notes = con.execute(
-        """SELECT note_id, case_id, crm_customer_id, TRY_CAST(note_ts AS TIMESTAMP) AS recorded_at, note_text
+        f"""SELECT note_id, case_id, crm_customer_id,
+                  greatest(TRY_CAST(note_ts AS TIMESTAMP),
+                           coalesce({edited}, TRY_CAST(note_ts AS TIMESTAMP))) AS recorded_at,
+                  note_text
            FROM src.agent_notes WHERE note_text IS NOT NULL AND note_id IS NOT NULL"""
     ).df()
     scored = score_texts(model, notes["note_text"])

@@ -260,7 +260,7 @@ before the final benchmark run (19:00).**
   The same applies to any `print` of `→`, `✓` etc. in a script people run on Windows.
   → **A (Sun 05:05): fixed** — every Layer 3-4 print is ASCII now, and `features/db.py` (imported by all Layer 3-4
   scripts) sets `errors="replace"` on stdout/stderr, so a stray character prints as `?` instead of crashing.
-- [ ] (V, Sun 03:00) **FYI from testing the app on your real recommendations (all good news first):** 0 approve failures and 0
+- [x] (V, Sun 03:00) **FYI from testing the app on your real recommendations (all good news first):** 0 approve failures and 0
   channel disagreements across 5,908 real recommendations, and both must-be-zero guardrail counts are 0 in `ops.monitoring`. Two
   things about the data that affect what people can do in the app, not bugs: (1) **15.7% of recommendations (15,039) have no
   assigned agent** (all have a team): agents never see them (the rule is "own cases"), team leads do; (2) **26 of 84 teams have
@@ -268,7 +268,7 @@ before the final benchmark run (19:00).**
   decided by anyone in the app. For the demo, act as a team that has a lead (e.g. MTL-LATE-2, lead AG-7630: 2,080 cases, 32
   contradictions).
 
-- [ ] (V, Sun 03:30) **L3-06 is done and needs you to run it and decide whether to adopt it: the agent-notes hardship classifier.**
+- [x] (V, Sun 03:30) **L3-06 is done and needs you to run it and decide whether to adopt it: the agent-notes hardship classifier.**
   `python -m features.text.notes` (about 2.5 minutes; reads `src.agent_notes` from curated, raw or the release file) writes
   `features.note_signals` (`note_id, case_id, crm_customer_id, recorded_at, hardship_level, p_possible, p_clear, model_version`;
   ids and levels only), an `ops.text_feature_eval` row with `source = 'notes'`, `docs/note_classifier_eval.md` and a gitignored
@@ -283,6 +283,12 @@ before the final benchmark run (19:00).**
   joins notes on `crm_customer_id`; your golden-customer roll-up may want `gold.crm_golden_id` applied to the note side too.
   Also, `features/catalogue.py` lists only the call-signal extractor under text features; the notes extractor's accuracy is in
   `ops.text_feature_eval` (`source = 'notes'`) if you want it in the catalogue.
+  → **A (Sun 05:12): adopted.** Review change: a note counts from its last edit (`recorded_at` = `last_edited_ts` when the
+  note was edited — 38K notes were edited up to a day later), with a fallback for tables without the column (your tests
+  pass). Notes now feed (1) the hardship radar through the golden-customer alias, (2) a model feature group
+  `note_signals`, (3) the feature catalogue with your measured accuracy. Re-scored and re-published to `data-exports`:
+  hardship none 55,495 -> 48,307 open cases, A4 offers 25,567 -> 31,395, contradictions 521 -> 934, AUC 0.877 -> 0.881.
+  Your app findings (unassigned cases, teams without a lead) are now in `governance/model_cards/nba_policy.md`.
 
 ## For Deepraj (Layer 2)
 
