@@ -1,0 +1,513 @@
+# Compass Collections 360 — Build Checklist
+
+**Deadline: Sun 4 Oct 2026, 21:00 IST.** What each ID means in detail: [`PROJECT_PLAN.md`](PROJECT_PLAN.md) §9.
+This file is the **single source of truth** for due times, owners, dependencies and progress.
+
+**Owners:** **R** = Rohan · **D** = Deepraj · **A** = Aman · **V** = Divyansh
+
+---
+
+## Before you start — every time you sit down (all four of us)
+
+Do this **before writing any code**, at the start of every work block and after every stand-up.
+
+### 1. Pull
+
+```bash
+git checkout main
+git pull --rebase origin main
+git log --oneline -15            # what landed since you last looked, and who merged it
+```
+
+If you have unfinished work on a branch, bring it up to date too:
+
+```bash
+git checkout <your-branch>
+git rebase main                  # fix conflicts now, not at 20:00 on Sunday
+```
+
+### 2. Verify
+
+```bash
+make setup                       # picks up new dependencies (cheap if nothing changed)
+make check                       # unit tests + SQL-guard tests + contract checks, < 5 min
+```
+
+- **`make check` red on `main`?** Don't build on top of it. Look at `git log` for who merged last, tell them in the team chat, and help fix it first. A broken `main` blocks all four lanes.
+- **An upstream stage changed?** (`pipelines/`, `features/sql/`, `config/field_mapping.yaml`, or someone posted "gold changed".) Rebuild your local DuckDB from that stage onward, for example `make gold features`. Local databases are not shared; each laptop builds its own.
+- **Until P0-04 lands** (repo skeleton with `make check`), step 2 is just `git pull`.
+- Check the organisers' doubts channel for **dataset corrections**. If the data changed, re-download it and tell the team.
+
+### 3. Claim
+
+1. Find your next item below whose **needs** are all ticked `[x]`. If something you need isn't ticked, look at "Hand-offs" below and ask its owner for an ETA. Don't build your own copy of it.
+2. Add `(WIP: your-name)` after the item, then commit and push **just that line** straight away (`[chk] claim L2-05`), so nobody else starts it.
+3. Work on a short-lived branch: `git checkout -b l2/planner`.
+
+### 4. Finish
+
+```bash
+git add <your files>             # never data/, *.duckdb, .env, keys
+git commit -m "[L2] plan-to-SQL compiler for certified metrics"
+git checkout main && git pull --rebase origin main
+git checkout l2/planner && git rebase main
+make check                       # must be green
+git checkout main && git merge --ff-only l2/planner && git push origin main
+```
+
+- Tick `[x]` for the item **in the same commit** as the work, update the progress table, and remove your `(WIP: …)`.
+- Post in the team chat: what merged, and whether anyone downstream needs to rebuild.
+- If an item turns out bigger than planned, tell the team at the next stand-up. Don't silently miss a hand-off time.
+- Edit **only your own lines** in this file, which keeps merge conflicts rare. If one happens anyway, keep both sides' ticks.
+
+---
+
+## Progress
+
+| Section | Done / Total | Owner |
+|---|---|---|
+| Phase 0 — Setup | 0 / 10 | All |
+| Layer 1 — Data Product Factory | 0 / 13 | R |
+| Layer 2 — Insight and NLP | 0 / 14 | D |
+| Layer 3 — Feature Store | 0 / 10 (+1 stretch) | A (L3-06 V, L3-07 R) |
+| Layer 4 — Models and Decisioning | 0 / 11 | A |
+| App and platform | 0 / 8 | V |
+| Governance deliverables | 0 / 6 | R, V, A |
+| Story (demo, video, deck) | 0 / 3 | V, R |
+| Submission | 0 / 4 | R |
+| **Total** | **0 / 79** | |
+
+## Checkpoints
+
+- [ ] **Checkpoint A — Sun 01:00:** one customer end to end: golden_id v0 → Ask answers a metric with SQL → features v0 → baseline NBA with reason → Approve writes `ops.decision_log`
+- [ ] **Checkpoint B — Sun 10:30:** full NBA queue with reasons + approve/override; golden C360 v1 published through the contract gate; benchmark run 1 scored
+- [ ] **Feature freeze — Sun 15:00:** only bug fixes after this
+- [ ] **Extra questions answered — Sun 20:15**
+- [ ] **Submitted — Sun 20:50**
+
+---
+
+## What can run in parallel, and what has to wait
+
+### The short version
+
+- **Four lanes run in parallel from minute one:** Rohan → Layer 1, Deepraj → Layer 2, Aman → Layers 3–4, Divyansh → app and platform. Nobody needs the golden ID to *start*.
+- **Why:** cases, contacts, promises, notes, transcripts and scores are already keyed by `crm_customer_id`. Layers 2–4 build on that key first and switch to `golden_id` with one join once L1-06 lands.
+- **Three things block everyone, so they come first:**
+  1. **P0-04**, the repo skeleton with `make check` (V, Sat 18:45).
+  2. **P0-05**, the LLM gateway (V, Sat 19:30).
+  3. **L1-01**, raw tables in DuckDB (R, Sat 20:00).
+- **Critical path** (a slip here moves the whole finish): P0-01 → L1-01 → L1-02 → L1-03 → L1-04 → L3-03 → L3-08 → L4-03 → L4-04 → L4-05 → L4-06 → APP-04 / L4-07 → Checkpoint B → freeze → STORY-02 video → SUB-04. **L1-03 (AI field mapping) is timeboxed to 45 min**: map the identity fields first and the rest later.
+- **Build against agreed table names, not finished tables.** The UI, Layer 2 and Layer 4 code against the schemas in PROJECT_PLAN §7, using the v0 tables as test data. Waiting for the final version of a table is never a reason to stop.
+
+### Can start right now (needs nothing but the data)
+
+| Item | Owner | Why it's free |
+|---|---|---|
+| P0-01, P0-02, P0-07, P0-08, P0-09, P0-10 | All / R | Setup and reading |
+| P0-04 → P0-05, P0-06, APP-01 | V | Platform pieces; only need the repo skeleton |
+| L2-01 benchmark runner, L2-02 semantic layer | D | Read the benchmark and `metric_definitions` files directly |
+| L3-01 labels and hold-out, L3-02 feature registry | A | Read the raw cases and promises tables directly |
+| L4-01 rules and guardrails (spec) | A | Policy logic; wire it to curated tables when L1-04 lands |
+| GOV-01 contract draft, GOV-03 diagram draft, STORY deck skeleton | R / V | Writing work, no code dependencies |
+
+### Hand-offs (who is waiting on whom)
+
+| When (IST) | From → To | Hand-off | Unblocks |
+|---|---|---|---|
+| Sat 18:45 | V → all | P0-04 repo skeleton, `make setup`, `make check` | Every code item |
+| Sat 19:30 | V → R, D, A | P0-05 LLM gateway; P0-06 protected-column list | L1-03, L2-03/04/06, L3-02, L3-05, L3-06, L4-05 |
+| Sat 20:00 | R → D, A | L1-01 raw tables (everyone runs `make ingest` locally) | L2-08, L3-01, L3-05, L3-06, L3-08 v0 |
+| Sat 20:30 | V → D | APP-01 Streamlit shell + `config/roles.yaml` | L2-06 guard allow-lists, L2-13 |
+| Sat 22:30 | R → A | L1-04 curated tables | L3-03, L4-01 wiring, full L3-08 |
+| Sat 23:00 | R → D, A, V | L1-06 `gold.identity_links` v0 (golden_id) | L2-09, APP-03, golden_id joins everywhere |
+| Sat 23:45 | A → V | L4-02 `gold.nba_recommendations` v0 | APP-02, APP-04 UI work |
+| Sun 01:00 | D → V | L2-07 Ask answers (answer + SQL + caveats) | APP-05 / L2-13 Ask page |
+| Sun 01:30 | R → R | GOV-01 contract draft (schema + rules Q1–Q9) | L1-11 contract gate |
+| Sun 05:15 | V → R, A | L3-06 note features + scores on the 500 labels | L3-07 hardship radar |
+| Sun 05:30 | A → R | L3-05 transcript features + scores on the 500 labels | L3-07 hardship radar |
+| Sun 06:30 | R → A, V | L3-07 hardship levels + contradiction flags | L4-04 hardship forcing, L1-10 write-back, APP-06, L1-13 persona |
+| Sun 09:00 | R → all | L1-10 golden C360 v1 (**rebuild gold onward**) | L1-11, L1-13, APP-03 refresh |
+| Sun 10:00 | A → V, D | L4-06 final recommendations + scores | APP-04, L4-07, L2-12 (Ask over our scores) |
+| Sun 12:00 | A → R, V | L4-08 evaluation numbers | STORY-03 deck slide 8, Trust page |
+| Sun 14:00 | D → V, R | L2-12 run 3 benchmark score | Deck slide 5, Trust page |
+| Sun 15:00 | all → V | Feature freeze, demo state seeded | STORY-02 video recording |
+| Sun 19:00 | organisers → D | Extra benchmark questions | L2-14 → SUB-01 |
+
+### Who works on what, when (four lanes in parallel)
+
+| Window (IST) | Rohan (L1) | Deepraj (L2) | Aman (L3–L4) | Divyansh (app) |
+|---|---|---|---|---|
+| Sat 18:15–19:15 | P0-01/02/03/10 | P0-01/02, start L2-01 | P0-01/02, review P0-06, start L3-01 | **P0-04 first**, then P0-05, P0-06 |
+| Sat 19:15–22:30 | L1-01 → L1-02 → L1-03 → L1-04, L1-05 | L2-01, L2-02, L2-03 | L3-01, L3-02, L4-01 | APP-01, help D with `roles.yaml` |
+| Sat 22:30–01:30 | L1-06, set up and kick off L1-07, GOV-01 draft | L2-06, L2-04, L2-05, L2-07 | L3-08 v0, L4-02, L3-03, L3-04; kick off L3-05 batch | APP-02 → **Checkpoint A**, APP-08 |
+| Sun 01:30–05:30 | sleep (Splink running) | L2-08, L2-09, L2-11, L2-12 run 1 | sleep 01:30–05:00 (L3-05 batch running) | APP-03, **L3-06 notes** |
+| Sun 05:30–09:30 | **L3-07 first**, then L1-07 eval, L1-08, L1-09, L1-10, L1-11 | sleep | L3-05 eval, L3-08 full, L4-03, L4-04 | sleep |
+| Sun 09:30–15:00 | L1-13, L1-12, GOV-01 final, GOV-02, STORY-01, help L4-08 | L2-13, L2-12 runs 2–3, L2-10 | L4-05, L4-06, L4-08, L4-09, L4-10, L4-11, L3-09, L3-10 | APP-04 + L4-07 → **Checkpoint B**, APP-05, APP-06, APP-07, GOV-03 |
+| Sun 15:00–19:00 | GOV-04 README, STORY-03 deck | Bug fixes only; dry-run `make benchmark` | Bug fixes; model card polish | GOV-06 fresh-clone test, STORY-02 video, STORY-03 |
+| Sun 19:00–21:00 | SUB-02, SUB-03, SUB-04 | L2-14 → SUB-01 | Standby | Standby; check the video link |
+
+### Dependency graph
+
+Rendered by GitHub. Red = critical path, blue = checkpoints. Only the main links are drawn; every item's full "needs" list is written next to it in the sections below.
+
+```mermaid
+flowchart TD
+  classDef crit fill:#fde2e1,stroke:#c0392b,stroke-width:2px,color:#000
+  classDef gate fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px,color:#000
+
+  subgraph S0["Phase 0 · all"]
+    P001["P0-01 Download data"]
+    P002["P0-02 Read release README"]
+    P004["P0-04 Repo skeleton + make check"]
+    P005["P0-05 LLM gateway"]
+    P006["P0-06 Protected columns"]
+  end
+
+  subgraph S1["Layer 1 · Rohan"]
+    L101["L1-01 Ingest raw"]
+    L102["L1-02 Profile"]
+    L103["L1-03 AI field mapping"]
+    L104["L1-04 Curate"]
+    L105["L1-05 DQ checks"]
+    L106["L1-06 Exact-key golden_id v0"]
+    L107["L1-07 Splink matching"]
+    L108["L1-08 Clustering"]
+    L110["L1-10 Golden C360"]
+    L111["L1-11 Contract gate"]
+    L113["L1-13 Demo persona"]
+  end
+
+  subgraph S2["Layer 2 · Deepraj"]
+    L201["L2-01 Benchmark runner"]
+    L202["L2-02 Semantic layer"]
+    L204["L2-04 Router"]
+    L205["L2-05 Planner + compiler"]
+    L206["L2-06 SQL guard"]
+    L207["L2-07 Answerer"]
+    L212["L2-12 Benchmark runs"]
+    L214["L2-14 Final + extra questions"]
+  end
+
+  subgraph S3["Layers 3-4 · Aman"]
+    L301["L3-01 Labels + hold-out"]
+    L302["L3-02 Feature registry"]
+    L303["L3-03 Structured features"]
+    L305["L3-05 Transcript LLM features"]
+    L306["L3-06 Note features · V"]
+    L307["L3-07 Hardship radar + contradiction · R"]
+    L308["L3-08 Offline + online tables"]
+    L401["L4-01 Rules + guardrails"]
+    L402["L4-02 Baseline model v0"]
+    L403["L4-03 Real models"]
+    L404["L4-04 Optimiser"]
+    L405["L4-05 Explanations"]
+    L406["L4-06 Scoring jobs"]
+    L408["L4-08 Evaluation"]
+  end
+
+  subgraph S4["App + governance · Divyansh"]
+    A01["APP-01 Streamlit + roles"]
+    A02["APP-02 Case page v0"]
+    A04["APP-04 Queue + approve/override"]
+    G01["GOV-01 Contract YAML"]
+    G02["GOV-02 DQ report"]
+    ST2["STORY-02 Video"]
+  end
+
+  CPA{{"Checkpoint A · Sun 01:00"}}
+  CPB{{"Checkpoint B · Sun 10:30"}}
+  FRZ{{"Freeze · Sun 15:00"}}
+  SUB{{"Submit · Sun 20:50"}}
+
+  P001 --> P002
+  P001 --> L101
+  P004 --> L101
+  P004 --> P005
+  P004 --> A01
+  P002 --> P006
+  P002 --> L201
+  P002 --> L202
+
+  L101 --> L102 --> L103 --> L104
+  P005 --> L103
+  L104 --> L105 --> G02
+  L104 --> L106
+  L104 --> L107
+  L106 --> L108
+  L107 --> L108
+  L108 --> L110
+  L307 --> L110
+  L110 --> L111
+  G01 --> L111
+  L110 --> L113
+  L307 --> L113
+
+  P005 --> L204
+  L201 --> L204
+  L202 --> L205
+  L204 --> L205
+  P006 --> L206
+  A01 --> L206
+  L205 --> L207
+  L206 --> L207
+  L207 --> L212
+
+  P006 --> L302
+  L101 --> L301
+  L101 --> L305
+  L101 --> L306
+  P005 --> L305
+  P005 --> L306
+  L302 --> L303
+  L104 --> L303
+  L303 --> L308
+  L305 --> L307
+  L306 --> L307
+  L303 --> L307
+  L104 --> L401
+  L301 --> L402
+  L308 --> L402
+  L401 --> L402
+  L402 --> A02
+  L308 --> L403
+  L301 --> L403
+  L403 --> L404
+  L401 --> L404
+  L307 --> L404
+  L404 --> L405 --> L406
+  L406 --> A04
+  L406 --> L212
+  L403 --> L408
+
+  L106 --> CPA
+  L207 --> CPA
+  A02 --> CPA
+  A04 --> CPB
+  L111 --> CPB
+  L212 --> CPB
+  CPB --> FRZ
+  L408 --> FRZ
+  G02 --> FRZ
+  L113 --> FRZ
+  FRZ --> ST2 --> SUB
+  FRZ --> L214 --> SUB
+
+  class P001,L101,L102,L103,L104,L303,L308,L403,L404,L405,L406,A04,ST2 crit
+  class CPA,CPB,FRZ,SUB gate
+```
+
+<details>
+<summary><b>Same dependencies as a text tree</b> (for the terminal or the GitHub mobile app). Click to expand.</summary>
+
+Read it as: a child can start once its parent is done. `(also needs X)` means a second parent, and `──► X` means this item unblocks X in another branch. ★ = critical path.
+
+```
+START  Sat 18:15
+│
+├── ★ P0-01 Download dataset ............................................. all
+│   ├── P0-02 Read release README + benchmark section ..................... all
+│   │   ├── P0-03 Resolve TBC list .......................................... R
+│   │   ├── P0-06 Protected columns + proxies (also needs P0-04) ............ V
+│   │   │         ──► L2-03, L2-06, L3-02, APP-08
+│   │   ├── L2-01 Benchmark runner + dev scorer ............................. D
+│   │   │   └── L2-04 Router (also needs P0-05)
+│   │   │       └── L2-05 Planner + compiler (also needs L2-02)
+│   │   │           └── L2-07 Answerer (also needs L2-06 guard) ──► Checkpoint A
+│   │   │               ├── L2-10 Drivers tool
+│   │   │               ├── L2-11 Refusals (also needs L2-03)
+│   │   │               ├── L2-13 Ask page (also needs APP-01)
+│   │   │               └── L2-12 Benchmark runs 1-3 (run 2+ also needs L4-06)
+│   │   │                   └── [freeze] ── L2-14 Final + extra questions ── SUB-01
+│   │   ├── L2-02 Semantic layer from metric_definitions .................... D
+│   │   └── GOV-01 Contract draft from DC-COLL-001 .......................... R
+│   │             ──► L1-11
+│   │
+│   └── ★ L1-01 Ingest raw (also needs P0-04) .............................. R
+│       ├── L2-08 Policy RAG (also needs P0-05) ............................. D
+│       ├── L3-01 Labels + hold-out ──► L4-02, L4-03 ......................... A
+│       ├── L3-05 Transcript LLM features (also needs P0-05) ............... A
+│       ├── L3-06 Note features (also needs P0-05) .......................... V
+│       │     L3-05 + L3-06 ──► L3-07
+│       ├── L3-08 v0 features on raw (also needs L3-02) ──► L4-02 ........... A
+│       └── ★ L1-02 Profile
+│           └── ★ L1-03 AI field mapping (also needs P0-05)  [timebox 45 min]
+│               └── ★ L1-04 Curate
+│                   ├── L1-05 DQ checks ── GOV-02 DQ report ................. R
+│                   ├── L4-01 Rules + guardrails ──► L4-02, L4-04 ........... A
+│                   ├── L1-06 Exact-key golden_id v0 ──► L2-09, APP-03, Checkpoint A
+│                   ├── L1-07 Splink ── L1-09 Review queue ── APP-06
+│                   │   └── L1-08 Clustering (also needs L1-06)
+│                   │       ├── L1-12 Match report
+│                   │       └── L1-10 Golden C360 (also needs L3-07 for hardship fields)
+│                   │           ├── L1-11 Contract gate (also needs GOV-01) ──► Checkpoint B
+│                   │           └── L1-13 Demo persona (also needs L3-07) ── STORY-01
+│                   └── ★ L3-03 Structured features (also needs L3-02)
+│                       ├── L3-04 Point-in-time + leakage test
+│                       ├── L3-07 Hardship radar + contradiction (also needs L3-05, L3-06) .. R+A
+│                       │     ──► L4-04, L1-10, APP-06, L1-13
+│                       └── ★ L3-08 Offline + online tables, parity test
+│                           ├── L3-09 Drift (PSI)
+│                           ├── L3-10 Feature catalogue ── APP-07 Trust page
+│                           ├── L4-02 Baseline v0 (also needs L3-01, L4-01)
+│                           │   └── APP-02 Case page v0 ──► Checkpoint A
+│                           └── ★ L4-03 Real models (also needs L3-01)
+│                               ├── L4-08 Evaluation ── STORY-03 deck numbers
+│                               └── ★ L4-04 Optimiser (also needs L4-01, L3-07)
+│                                   └── ★ L4-05 Explanations
+│                                       └── ★ L4-06 Scoring jobs
+│                                           ├── ★ APP-04 + L4-07 Approve/override ──► Checkpoint B
+│                                           ├── L4-09 Fairness ── L4-10 Model card
+│                                           └── L4-11 Monitoring view
+│
+└── P0-04 Repo skeleton + make check ......................................... V
+    ├── P0-05 LLM gateway ──► L1-03, L2-04, L2-08, L3-05, L3-06, L4-05
+    └── APP-01 Streamlit + roles.yaml ──► L2-06, L2-13
+        └── APP-08 PII masking by role (also needs P0-06)
+
+Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
+                                    ├── ★ STORY-02 video ──┐
+                                    ├── STORY-03 deck ─────┼── ★ SUB-04 form  Sun 20:50
+                                    └── L2-14 (19:00) ─────┘
+```
+
+</details>
+
+---
+
+## Phase 0 — Setup and verify (Sat 18:15 – 19:15)
+
+- [ ] **P0-01** · All · Sat 18:45 — Dataset downloaded + unzipped into `data/maple_data/` on every laptop · *needs: —*
+- [ ] **P0-02** · All · Sat 19:00 — Read `maple_collections_release/README.md`, including "Benchmark questions" · *needs: P0-01*
+- [ ] **P0-03** · R · Sat 19:15 — TBC list (plan §13) resolved in `docs/tbc_resolved.md` · *needs: P0-02*
+- [ ] **P0-04** · V · Sat 18:45 — Repo skeleton, `requirements.txt`, `Makefile` with `setup` and `check`, `.env.example`, `config/settings.yaml` — *done when* `make setup && make check` is green on a fresh clone · *needs: —* · **blocks everyone, do first**
+- [ ] **P0-05** · V · Sat 19:30 — `llm/gateway.py` (PII mask → call → log to `ops.llm_calls`, budget cap) — *done when* a test call logs a row · *needs: P0-04*
+- [ ] **P0-06** · V · Sat 19:30 — `config/protected_columns.yaml` (protected columns + proxies), reviewed by A · *needs: P0-02, P0-04*
+- [ ] **P0-07** · All · Sat 19:00 — Integration names (plan §7) agreed · *needs: —*
+- [ ] **P0-08** · All · Sat 19:00 — Design changes C1–C12 (plan §4) confirmed or rejected · *needs: —*
+- [ ] **P0-09** · All · Sat 19:00 — `docs/ai_tools_log.md` started · *needs: —*
+- [ ] **P0-10** · R · Sat 19:00 — Repo confirmed private; collaborator instructions noted · *needs: —*
+
+## Layer 1 — Data Product Factory (R)
+
+- [ ] **L1-01** · Sat 20:00 — Ingest all 31 tables to `raw` (CSV as VARCHAR, Parquet `union_by_name`, JSON one row per turn) + `batch_id, record_hash, source_file, load_ts` — *done when* row counts are logged · *needs: P0-01, P0-04*
+- [ ] **L1-02** · Sat 20:30 — Profiling per table → `ops.profile` · *needs: L1-01*
+- [ ] **L1-03** · Sat 21:15 — LLM-drafted field mapping → `config/field_mapping.yaml`, every line human-approved; **timebox 45 min, identity fields first** · *needs: L1-02, P0-05*
+- [ ] **L1-04** · Sat 22:30 — Curate SQL: dates, phones E.164, postcodes + FSA, names, dedupe, latest CRM version, quarantine with reason · *needs: L1-03*
+- [ ] **L1-05** · Sat 22:30 — DQ checks as code → `ops.dq_results` with records affected per check · *needs: L1-02 (raw checks), L1-04 (curated checks)*
+- [ ] **L1-06** · Sat 23:00 — Match pass 1, exact keys → `gold.identity_links` v0, **published and announced in chat** · *needs: L1-04*
+- [ ] **L1-07** · kick off Sun 01:30, eval Sun 07:00 — Match pass 2, Splink (blocking, comparisons, EM, thresholds 0.95 / 0.80), evaluated on `duplicate_of_crm_id` · *needs: L1-04*
+- [ ] **L1-08** · Sun 07:30 — Match pass 3: clustering with strict-key validation and a size cap; joint holders linked, not merged → `golden_id` · *needs: L1-06, L1-07*
+- [ ] **L1-09** · Sun 08:00 — Review queue `gold.identity_review_queue` (0.80–0.95) + manual accept/reject · *needs: L1-07*
+- [ ] **L1-10** · Sun 09:00 — `gold.c360_customer` (contract schema, survivorship, lineage, hardship fields from L3-07) + `gold.collections_cases`, `gold.promises_to_pay` with golden_id; **announce "rebuild gold onward"** · *needs: L1-08, L3-07*
+- [ ] **L1-11** · Sun 09:30 — Contract gate runs Q1–Q9 from the YAML; a broken build is blocked (demo-able) · *needs: L1-10, GOV-01 draft*
+- [ ] **L1-12** · Sun 11:00 — `governance/identity_match_report.md` (precision ≥ 0.98 target, coverage, clusters, queue size) · *needs: L1-08, L1-09*
+- [ ] **L1-13** · Sun 10:00 — Demo persona chosen from real data (with A); golden_id in `docs/demo_script.md` · *needs: L1-10, L3-07*
+
+## Layer 2 — Insight and NLP (D)
+
+- [ ] **L2-01** · Sat 20:00 — `benchmark/run_benchmark.py` writes a template-valid CSV; `score_dev.py` scores against dev answers · *needs: P0-02*
+- [ ] **L2-02** · Sat 21:30 — Semantic layer from `metric_definitions` + join graph · *needs: P0-02*
+- [ ] **L2-03** · Sat 22:00 — Rule pre-check (protected attributes, bulk PII, action requests, other customers, off-domain) · *needs: P0-06*
+- [ ] **L2-06** · Sat 23:00 — sqlglot guard: SELECT only, role allow-lists, protected columns blocked, LIMIT, timeout, read-only · *needs: P0-06, APP-01 (`roles.yaml`)*
+- [ ] **L2-04** · Sat 23:30 — LLM router using the benchmark's question types + refuse · *needs: P0-05, L2-01*
+- [ ] **L2-05** · Sun 00:30 — Planner (JSON plan) → compiler (no AI) + few-shot long-tail SQL from the query bank · *needs: L2-02, L2-04*
+- [ ] **L2-07** · Sun 01:00 — Answerer with a numbers-must-match-rows check; returns answer, SQL, tables, as-of, caveats · *needs: L2-05, L2-06*
+- [ ] **L2-08** · Sun 03:00 — Policy RAG over current `reference_documents`; cites doc + section · *needs: L1-01, P0-05*
+- [ ] **L2-09** · Sun 04:00 — Customer search over notes/transcripts scoped to one golden_id, with citations · *needs: L1-06, P0-05*
+- [ ] **L2-11** · Sun 04:30 — Refusals: reason + safe alternative + `ops.audit_log`; own refusal test set · *needs: L2-03, L2-07*
+- [ ] **L2-12** · run 1 Sun 05:15 · run 2 Sun 11:00 · run 3 Sun 14:00 — Benchmark runs scored; error log by question type; from run 2, Ask can query our scores and recommendations · *needs: L2-07, L2-11; run 2+ also L4-06*
+- [ ] **L2-13** · Sun 10:30 — Ask page: understood-as chips, SQL panel, follow-ups, refusals (with V) · *needs: L2-07, APP-01*
+- [ ] **L2-10** · Sun 12:00 — Drivers tool (rate vs mix), roll rate first · *needs: L2-05*
+- [ ] **L2-14** · Sun 19:00–20:15 — Final run on full + extra questions via `make benchmark`; CSV validated and committed · *needs: freeze, extra questions released*
+
+## Layer 3 — Feature Store (A; L3-06 V; L3-07 R + A)
+
+- [ ] **L3-01** · Sat 21:00 — Labels (`cure_30d`, `promise_broken`, `rpc`), label maturity ≤ 29 Aug, hold-out = last 3 mature months, treatment → A0–A7 map, `test_cell` check · *needs: L1-01*
+- [ ] **L3-02** · Sat 21:30 — `features/registry.yaml` + a loader that refuses protected columns/proxies · *needs: P0-06*
+- [ ] **L3-08** · v0 Sat 23:00 · full Sun 06:00 — Offline + online tables from the same SQL; parity test passes (v0: ~5 features on `raw` with `TRY_CAST`) · *needs v0: L1-01, L3-02 · full: L3-03, L3-04*
+- [ ] **L3-03** · Sun 00:30 — Structured feature SQL (DPD path, bucket, payments, income, promises, contact, bureau) parameterised by `:as_of` · *needs: L3-02, L1-04*
+- [ ] **L3-04** · Sun 01:00 — Point-in-time on recorded time + leakage test · *needs: L3-03*
+- [ ] **L3-05** · kick off Sun 01:30, eval Sun 05:30 — Transcript LLM features with evidence turn + prompt version; scored on the 500 transcript labels · *needs: L1-01, P0-05*
+- [ ] **L3-06** · **V** · Sun 05:15 — Notes: LLM-labelled sample (~3–5K) → TF-IDF + logistic regression on all notes; macro-F1 + hardship recall on the 500 note labels (A reviews) · *needs: L1-01, P0-05*
+- [ ] **L3-07** · **R + A** · Sun 06:30 — Hardship radar (none / possible / clear + evidence) + **contradiction detector** → `features.hardship_radar`; R builds it first thing after waking, and L1-10 writes it into the C360 · *needs: L3-03, L3-05, L3-06*
+- [ ] **L3-09** · Sun 12:00 — PSI drift per feature · *needs: L3-08*
+- [ ] **L3-10** · Sun 13:00 — Feature catalogue content (feature, source, version, freshness; LLM features show prompt version + accuracy) for the Trust page · *needs: L3-05, L3-06, L3-08*
+- [ ] *Stretch* **L3-11** — Voice features for the persona's calls · *needs: L1-13*
+
+## Layer 4 — Models and Decisioning (A; R helps from Sun 09:30)
+
+- [ ] **L4-01** · Sat 23:00 — Rules: early exits (dispute, insolvency/deceased/legal hold, DNCL/cease), guardrails (consent, hours, 7-day cap), hardship eligibility, each with reason text · *needs: P0-02 (spec); L1-04 (wiring)*
+- [ ] **L4-02** · Sat 23:45 — Baseline LightGBM v0 wired end to end → `gold.nba_recommendations` · *needs: L3-01, L3-08 v0, L4-01*
+- [ ] **L4-03** · Sun 07:30 — Calibrated cure-by-action, promise-break and RPC-by-slot models; uplift or IPW depending on `test_cell` · *needs: L3-01, L3-08 full*
+- [ ] **L4-04** · Sun 08:30 — Optimiser: value formula, hardship forcing A4/A0, capacity fill → action + channel + slot · *needs: L4-03, L4-01, L3-07*
+- [ ] **L4-05** · Sun 09:30 — Explanations: SHAP top 3 → plain English, guardrails, evidence, programme, runner-up; LLM polish with fact-check + template fallback · *needs: L4-04, P0-05*
+- [ ] **L4-06** · Sun 10:00 — Batch scoring + on-open re-score (< 1 s) → `gold.nba_recommendations`, `gold.compass_model_scores` · *needs: L4-05*
+- [ ] **L4-07** · **V** · Sun 10:30 — Approve / modify / override with reason → `ops.decision_log`; approver levels enforced · *needs: L4-06 (build UI against the L4-02 v0 table before then)*
+- [ ] **L4-08** · Sun 12:00 — Hold-out evaluation vs incumbent `model_scores`; IPW policy value; business value in CAD (A + R) · *needs: L4-03*
+- [ ] **L4-09** · Sun 13:00 — Fairness: four-fifths ratio + proxy check (auditor only) · *needs: L4-06*
+- [ ] **L4-10** · Sun 14:00 — Model card(s), OSFI E-23 style · *needs: L4-08, L4-09*
+- [ ] **L4-11** · Sun 14:00 — Monitoring view: override rate, hardship routed, cap breaches, PSI · *needs: L4-07, L3-09*
+
+## App and platform (V)
+
+- [ ] **APP-01** · Sat 20:30 — Streamlit skeleton + role switcher driven by `config/roles.yaml` · *needs: P0-04*
+- [ ] **APP-02** · Sun 01:00 — Case page v0 with Approve → `ops.decision_log` · *needs: APP-01, L4-02*
+- [ ] **APP-08** · Sun 02:00 — PII masking by role everywhere; agents see only their own cases · *needs: APP-01, P0-06*
+- [ ] **APP-03** · Sun 03:30 — Customer 360 page (source IDs + confidence, lineage, consents, hardship evidence); refresh after L1-10 · *needs: L1-06*
+- [ ] **APP-04** · Sun 10:30 — Case queue with approve / modify / override + approver levels · *needs: L4-06 (build against L4-02 v0 first)*
+- [ ] **APP-05** · Sun 10:30 — Ask page (with D, same as L2-13) · *needs: L2-07*
+- [ ] **APP-06** · Sun 11:30 — Review queues: identity pairs, hardship, contradictions · *needs: L1-09, L3-07*
+- [ ] **APP-07** · Sun 14:30 — Trust page: contract run, DQ, match report, benchmark score, feature catalogue, model card, fairness, LLM cost (build the skeleton any time; sections fill in as items land) · *needs: GOV-01, GOV-02, L1-12, L2-12, L3-10, L4-10*
+
+## Governance deliverables
+
+- [ ] **GOV-01** · R · draft Sun 01:30 · final Sun 12:00 — `governance/data_contract_c360.yaml` from `DC-COLL-001`: draft = schema + rules Q1–Q9 (feeds the gate); final = uses, roles, refresh · *needs: P0-02*
+- [ ] **GOV-02** · R · Sun 13:00 — `governance/dq_report.md` (issue, table, records affected, handling) · *needs: L1-05*
+- [ ] **GOV-03** · V · Sun 14:00 — Final architecture diagram `docs/architecture.png` + `.pdf` · *needs: P0-08 (draft any time)*
+- [ ] **GOV-04** · R · draft Sun 14:00 · final Sun 18:30 — README: how to run, what changed + why, AI tools used, video link · *needs: P0-08, P0-09; final also needs the video link*
+- [ ] **GOV-05** · A · Sun 14:00 — Model cards in `governance/model_cards/` (same as L4-10) · *needs: L4-10*
+- [ ] **GOV-06** · V · Sun 15:30 — Fresh-clone test passes by following the README only · *needs: freeze, GOV-04 draft*
+
+## Story — demo, video, deck
+
+- [ ] **STORY-01** · R · Sun 12:00 — `docs/demo_script.md` (5-minute persona script) · *needs: L1-13*
+- [ ] **STORY-02** · V · Sun 17:30 — Video ≤ 5:00 recorded, uploaded unlisted, link tested in a private window · *needs: freeze, STORY-01, GOV-06*
+- [ ] **STORY-03** · V + R · Sun 18:00 — Deck ≤ 10 slides exported to `docs/deck.pdf` · *needs: L4-08, L2-12 run 3, L1-12 (numbers)*
+
+## Submission (R)
+
+- [ ] **SUB-01** · Sun 20:15 — Benchmark CSV (all released + extra questions) committed · *needs: L2-14*
+- [ ] **SUB-02** · Sun 20:30 — Final commit, tag `v1.0-submission`, pushed and visible on GitHub · *needs: SUB-01, GOV-04 final*
+- [ ] **SUB-03** · Sun 20:30 — Organisers added as collaborators · *needs: organiser instructions*
+- [ ] **SUB-04** · Sun 20:50 — Form submitted (repo, video link, deck PDF); confirmation screenshot saved · *needs: SUB-02, STORY-02, STORY-03* · fill the form with placeholders by Sun 18:00
+
+---
+
+## Final pre-submission audit (run Sun 18:30; tick everything before SUB-04)
+
+**Organiser rules**
+- [ ] Every action shown to an agent has a plain-English reason
+- [ ] Every customer-affecting action has a human approve/override step, and it is logged
+- [ ] No protected attribute or blocked proxy in any feature or model (registry check + grep)
+- [ ] Hardship is flagged and routed to a human / hardship programme
+- [ ] Benchmark CSV produced by running the system; no hand edits; every `question_id` present; `refused` is `true`/`false`
+
+**Layer "must show"**
+- [ ] L1: raw → curated → golden pipeline code; matching across all 5 source systems with match confidence; DQ checks
+- [ ] L2: plain-English answers over the C360; SQL or source on every answer; out-of-scope refused
+- [ ] L3: structured **and** text features; one definition used for training and live scoring (parity test green)
+- [ ] L4: working model; plain-English explanation per decision; human review/override point
+
+**Repo contents**
+- [ ] `README.md` has: how to run · what changed from design and why · AI tools used and for what · video link
+- [ ] `docs/architecture.png` / `.pdf` matches what we built
+- [ ] `governance/data_contract_c360.yaml` present and used by the gate
+- [ ] `governance/dq_report.md` lists each issue, records affected, handling
+- [ ] `benchmark/answers/*.csv` final
+- [ ] No data, `.duckdb`, `.env` or keys committed (`git ls-files | grep -E "data/|\.duckdb|\.env$"` returns nothing)
+- [ ] All four members have commits in the history
+
+**Story**
+- [ ] Video ≤ 5:00, shows the system on real dataset data, link opens logged-out
+- [ ] Deck ≤ 10 slides, PDF; every number traceable to a repo file
