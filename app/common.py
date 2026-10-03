@@ -78,10 +78,11 @@ def _load_agents() -> pd.DataFrame:
         / "data"
         / "agents.csv"
     )
+    cols = ["agent_id", "team_id", "role", "vulnerable_customer_certified"]
     if not path.exists():
-        return pd.DataFrame(columns=["agent_id", "team_id", "role", "status"])
+        return pd.DataFrame(columns=cols)
     df = pd.read_csv(path, dtype=str, keep_default_na=False, na_values=[""])
-    return df[df["status"] == "active"][["agent_id", "team_id", "role"]].reset_index(drop=True)
+    return df[df["status"] == "active"][cols].reset_index(drop=True)
 
 
 # agents.csv role -> approval ceiling (hardship_programs.approver_level values)
@@ -118,16 +119,21 @@ def _acting_as_picker(role: str) -> None:
 
 
 def current_user() -> dict:
-    """{'role', 'agent_id', 'team_id', 'approver_level'} for the signed-in
-    persona; ids are None for roles with portfolio scope."""
+    """{'role', 'agent_id', 'team_id', 'approver_level', 'vulnerable_certified'} for
+    the signed-in persona; ids are None for roles with portfolio scope."""
     role = st.session_state.get("role", "agent")
-    user = {"role": role, "agent_id": None, "team_id": None, "approver_level": None}
+    user = {"role": role, "agent_id": None, "team_id": None, "approver_level": None, "vulnerable_certified": False}
     acting_as = st.session_state.get("acting_as")
     if role in _PERSONA_ROSTER and acting_as:
         row = _load_agents().query("agent_id == @acting_as")
         if not row.empty:
             r = row.iloc[0]
-            user.update(agent_id=r["agent_id"], team_id=r["team_id"], approver_level=_APPROVER_LEVEL.get(r["role"]))
+            user.update(
+                agent_id=r["agent_id"],
+                team_id=r["team_id"],
+                approver_level=_APPROVER_LEVEL.get(r["role"]),
+                vulnerable_certified=str(r["vulnerable_customer_certified"]).lower() == "true",
+            )
     return user
 
 

@@ -1,18 +1,30 @@
-"""Case queue page — APP-02 (case v0) + APP-04 (full queue), owner: Divyansh.
+"""Case queue page — APP-02 (case view) + APP-04 (queue) + L4-07 (human review), owner: Divyansh.
 
-Today's NBA queue sorted by value; Approve / modify / override with a
-mandatory reason, writing to ops.decision_log; approver-level enforcement
-from config/roles.yaml `approver_levels` / hardship_programs.approver_level.
-v0 can build against gold.nba_recommendations as soon as L4-02 lands; this
-page targets that table directly so it needs no change when L4-06 replaces
-the v0 scores with the full model.
+Today's recommendations from gold.nba_recommendations, best value first. A
+person opens a case, reads why the system chose its action, and approves,
+modifies or overrides it with a mandatory reason; the decision is appended to
+ops.decision_log.
 
-APP-08: rows are scoped to the signed-in agent / team and columns are
-masked per role by app/masking.protect() BEFORE anything is displayed. The
-row limit is applied after scoping, never before — otherwise an agent would
-only ever see whichever of the portfolio's top-N cases happen to be theirs.
+APP-08: rows are scoped to the signed-in agent / team and columns are masked
+per role by masking.protect() BEFORE anything is shown. The row limit comes
+after scoping, never before — otherwise an agent would only ever see whichever
+of the portfolio's top-N cases happen to be theirs.
+
+The rules (who may decide what, blocked actions, hardship) live in
+app/decisions.py and are enforced again when the decision is saved; this page
+only renders them and shows the person what is wrong while they fill the form.
 """
 
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+import json
+
+import pandas as pd
 import streamlit as st
 from common import (
     current_user,
@@ -25,53 +37,276 @@ from common import (
 )
 from masking import protect
 
-MAX_ROWS_SHOWN = 200
+from app import decisions as dec
+
+MAX_ROWS_SHOWN = 500
+LIST_COLUMNS = [
+    "case_id", "action_name", "channel", "time_slot", "value_cad", "current_bucket", "total_overdue",
+    "hardship_level", "signal_conflict", "approver_level", "route_to",
+]
+DECIDED_COLUMNS = ["decision", "decided_by"]
+CHOICE_LABELS = {
+    "approve": "Approve as recommended",
+    "modify": "Modify — change the call slot or programme",
+    "override": "Override — choose a different action",
+}
 
 role = role_switcher()
 require_page_access(role, "CaseQueue")
 user = current_user()
+roles = load_roles()["roles"]
+can_decide = roles[role].get("can_approve_up_to") is not None
 
 st.title("📋 Case queue")
 
-con = get_connection()
-ready = con is not None and table_exists(con, "gold", "nba_recommendations")
+flash = st.session_state.pop("flash", None)
+if flash:
+    st.success(flash)
 
-if not ready:
+con = get_connection()
+if con is None or not table_exists(con, "gold", "nba_recommendations"):
     if con:
         con.close()
-    not_ready_notice("The case queue", "L4-02 gold.nba_recommendations (v0) exists")
-else:
-    nba_cols = {r[0] for r in con.execute("DESCRIBE gold.nba_recommendations").fetchall()}
-    extra = ""
-    if table_exists(con, "gold", "collections_cases"):
-        # Recommendations don't carry the assignment; take it from the case.
-        missing = [c for c in ("assigned_agent_id", "assigned_team") if c not in nba_cols]
-        extra = "".join(f", c.{c}" for c in missing)
-    join = "LEFT JOIN gold.collections_cases c USING (case_id)" if extra else ""
-    df = con.execute(f"SELECT n.*{extra} FROM gold.nba_recommendations n {join} ORDER BY n.value DESC").df()
-    con.close()
+    not_ready_notice("The case queue", "L4-06 has written gold.nba_recommendations (run `make score`)")
+    st.stop()
 
-    visible = protect(df, role, user)
+show_decided = st.toggle("Include cases that already have a decision", value=False)
+raw = dec.load_queue(con, include_decided=show_decided)
+con.close()
 
-    if len(visible) == 0 and len(df) > 0:
+visible = protect(raw, role, user)
+if visible.empty:
+    if raw.empty:
+        st.info("Nothing to review: every case has a decision.")
+    else:
         st.info(
             "No cases are assigned to you in the current queue."
             if user["agent_id"] or user["team_id"]
             else "Pick who you're acting as in the sidebar to see a queue."
         )
-    else:
-        st.caption(
-            f"Showing {min(len(visible), MAX_ROWS_SHOWN):,} of {len(visible):,} cases visible to this role"
-            + (f" · acting as {user['agent_id']} ({user['team_id']})" if user["agent_id"] else "")
-        )
-        st.dataframe(visible.head(MAX_ROWS_SHOWN), use_container_width=True)
+    st.stop()
 
-    roles = load_roles()["roles"]
-    ceiling = user["approver_level"] or roles[role].get("can_approve_up_to")
-    if roles[role].get("can_approve_up_to") is None:
-        st.caption("This role can view the queue but cannot approve/modify/override actions.")
-    else:
-        st.info(
-            f"Approve / modify / override UI pending (writes to ops.decision_log; "
-            f"you may approve up to '{ceiling}')."
+
+def _col(df, name, default=None):
+    return df[name] if name in df.columns else pd.Series(default, index=df.index)
+
+
+vulnerable = (
+    _col(visible, "hardship_level", "none").isin(["possible", "clear"])
+    | _col(visible, "signal_conflict", False).fillna(False).astype(bool)
+    | _col(visible, "route_to").isin(dec.SPECIALIST_ROUTES)
+)
+st.caption(
+    f"{len(visible):,} cases visible to this role"
+    + (f" · acting as {user['agent_id']} ({user['team_id']})" if user["agent_id"] else "")
+)
+queue = st.radio(
+    "Queue",
+    ["standard", "vulnerable"],
+    format_func=lambda q: (
+        f"Standard queue ({int((~vulnerable).sum()):,})"
+        if q == "standard"
+        else f"Hardship and conflicts — vulnerable-customer queue ({int(vulnerable.sum()):,})"
+    ),
+    horizontal=True,
+)
+queue_df = visible[vulnerable if queue == "vulnerable" else ~vulnerable]
+if queue_df.empty:
+    st.info("No cases in this queue.")
+    st.stop()
+
+shown = queue_df.head(MAX_ROWS_SHOWN)
+if len(queue_df) > len(shown):
+    st.caption(f"Showing the {len(shown):,} highest-value cases of {len(queue_df):,}.")
+columns = [c for c in LIST_COLUMNS + (DECIDED_COLUMNS if show_decided else []) if c in shown.columns]
+event = st.dataframe(
+    shown[columns],
+    hide_index=True,
+    use_container_width=True,
+    on_select="rerun",
+    selection_mode="single-row",
+    key=f"queue_table_{queue}_{show_decided}",
+    column_config={
+        "value_cad": st.column_config.NumberColumn("Value (CAD)", format="$%.2f"),
+        "total_overdue": st.column_config.NumberColumn("Overdue (CAD)", format="$%.2f"),
+        "action_name": "Recommended action",
+    },
+)
+selected = event.selection.rows
+if not selected or selected[0] >= len(shown):
+    st.caption("Select a case above to review it.")
+    st.stop()
+
+row = shown.iloc[selected[0]]
+rid = row["recommendation_id"]
+rec = dec.clean(raw.loc[raw["recommendation_id"] == rid].iloc[0].to_dict())  # unmasked, used only to apply the rules
+slots = list(dict.fromkeys([*dec.DEFAULT_SLOTS, *raw["time_slot"].dropna().tolist()]))
+
+# ---------------------------------------------------------------------------
+# the case
+# ---------------------------------------------------------------------------
+st.divider()
+action = row["action"]
+st.subheader(f"Case {row['case_id']}")
+facts = [
+    f"{row['current_bucket']} bucket" if "current_bucket" in row and pd.notna(row["current_bucket"]) else None,
+    row.get("primary_product"),
+    f"{int(row['current_dpd'])} days past due" if pd.notna(row.get("current_dpd")) else None,
+    f"${row['total_overdue']:,.2f} overdue" if pd.notna(row.get("total_overdue")) else None,
+]
+st.caption(" · ".join(f for f in facts if f))
+
+where = f"**{row['channel']}**" + (f" in the **{row['time_slot']}** slot" if pd.notna(row.get("time_slot")) else "")
+st.markdown(f"### Recommended: {action} — {dec.ACTIONS[action]}")
+st.markdown(f"Via {where} · expected value **${row['value_cad']:,.2f}**" if pd.notna(row.get("value_cad")) else f"Via {where}")
+st.write(row.get("reason_summary") or "")
+
+if (row.get("hardship_level") or "none") in ("possible", "clear"):
+    ev = row.get("hardship_evidence_ids")
+    st.warning(
+        f"**Financial hardship: {row['hardship_level']}.** "
+        + (f"Reason on file: {row['hardship_reason']}. " if pd.notna(row.get("hardship_reason")) else "")
+        + (f"Evidence: {ev}." if isinstance(ev, str) and ev else "")
+    )
+if pd.notna(row.get("signal_conflict")) and bool(row["signal_conflict"]):
+    st.warning(
+        "**The signals disagree.** What the customer said and what their income shows point different ways, "
+        "so a person has to decide which to trust. Both are in the reasons below."
+    )
+if pd.notna(row.get("route_to")):
+    st.info(f"Routed to: **{str(row['route_to']).replace('_', ' ')}**")
+
+with st.expander("Why this action", expanded=True):
+    if pd.notna(row.get("action_why")):
+        st.write(row["action_why"])
+    reasons = dec.parse_json(row.get("top_reasons_json"), [])
+    if reasons:
+        st.markdown("**What drove the score**")
+        for r in reasons:
+            st.markdown(f"- {r.get('text')}")
+    fired = dec.parse_json(row.get("guardrails_json"), [])
+    if fired:
+        st.markdown("**Guardrails that applied**")
+        for g in fired:
+            st.markdown(f"- {g.get('text')}")
+    if pd.notna(row.get("runner_up")):
+        st.markdown(f"**Runner-up:** {row['runner_up']} — {dec.ACTIONS.get(row['runner_up'], '')}. {row.get('runner_up_why') or ''}")
+    prog = dec.parse_json(row.get("programme_json"), None)
+    if prog:
+        st.markdown(
+            f"**Programme:** {prog.get('name')} ({prog.get('policy_section')}) · approved by "
+            f"{str(prog.get('approver_level')).replace('_', ' ')}"
+            + (" · needs income evidence" if prog.get("requires_income_evidence") else "")
         )
+    blocked = dec.parse_json(row.get("blocked_actions_json"), {})
+    if blocked:
+        st.caption("Blocked for this case: " + ", ".join(f"{a} ({c})" for a, c in blocked.items()))
+
+# ---------------------------------------------------------------------------
+# the decision
+# ---------------------------------------------------------------------------
+if pd.notna(row.get("decision")):
+    st.info(
+        f"**Already decided:** {row['decision']} by {row['decided_by']} → {row['final_action']}"
+        + (f" ({row['decision_reason']})" if pd.notna(row.get("decision_reason")) else "")
+    )
+    st.stop()
+
+if not can_decide:
+    st.caption("This role can read the queue but cannot approve, modify or override actions.")
+    st.stop()
+
+ceiling = dec.user_ceiling(user, role)
+need = dec.required_level(rec, action, dec.parse_json(rec.get("programme_json"), None))
+need = dec.max_level(need, rec.get("approver_level") or "agent")
+st.markdown(
+    f"**Approval needed:** {need.replace('_', ' ')} · **you are acting as:** {str(ceiling).replace('_', ' ')}"
+)
+if dec.rank(ceiling) < dec.rank(need):
+    st.warning(
+        f"A {need.replace('_', ' ')} has to decide this one, so you can read it but not record a decision."
+    )
+    st.stop()
+
+eligible = dec.programmes(rec)
+early_exit = bool(rec.get("skipped_model"))
+can_modify_slot = rec.get("channel") == "call" and not early_exit
+can_modify_programme = action == "A4" and len(eligible) > 1 and not early_exit
+overrides = [a for a in dec.allowed_actions(rec) if a != action]
+if dec.hardship_locked(rec):
+    overrides = [a for a in overrides if a in dec.HARDSHIP_LOCKED_ACTIONS]
+
+choices = ["approve"] + (["modify"] if can_modify_slot or can_modify_programme else []) + (["override"] if overrides else [])
+if early_exit:
+    st.caption("Policy fixed this action (deceased, insolvency, open dispute or legal hold), so it can only be approved.")
+choice = st.radio("Your decision", choices, format_func=CHOICE_LABELS.get, horizontal=True, key=f"choice_{rid}")
+
+
+def _programme_picker(label: str, default: str | None, key: str):
+    ids = list(eligible)
+    return st.selectbox(
+        label,
+        ids,
+        index=ids.index(default) if default in ids else 0,
+        format_func=lambda i: f"{eligible[i]['name']} · approved by {eligible[i]['approver_level'].replace('_', ' ')}",
+        key=key,
+    )
+
+
+final_action = final_slot = final_programme = None
+if choice == "modify":
+    if can_modify_slot:
+        final_slot = st.selectbox(
+            "Call time slot",
+            slots,
+            index=slots.index(rec["time_slot"]) if rec.get("time_slot") in slots else 0,
+            key=f"slot_{rid}",
+        )
+        st.caption("Check the customer's permitted contact window before moving a call.")
+    if can_modify_programme:
+        final_programme = _programme_picker("Hardship programme", rec.get("programme_id"), f"prog_{rid}")
+elif choice == "override":
+    final_action = st.selectbox(
+        "Choose the action", overrides, format_func=lambda a: f"{a} — {dec.ACTIONS[a]}", key=f"override_{rid}"
+    )
+    if final_action == "A4":
+        final_programme = _programme_picker("Hardship programme", None, f"oprog_{rid}")
+    st.caption(
+        "You choose the channel when you make contact: use only channels this customer has consented to "
+        "(see the Customer 360 page)."
+    )
+
+reason = st.text_area(
+    "Reason (required — recorded in the audit log)",
+    key=f"reason_{rid}",
+    placeholder="Why are you approving, changing or overriding this action?",
+)
+
+try:
+    preview = dec.resolve(user, role, rec, choice, reason, final_action, final_slot, final_programme, tuple(slots))
+    problems = []
+except dec.DecisionError as e:
+    preview, problems = None, e.problems
+
+for p in problems:
+    (st.caption if p.startswith("a reason") else st.warning)(("• " if p.startswith("a reason") else "") + p)
+if preview:
+    st.info(
+        f"Will record: **{choice}** → **{preview.final_action} — {dec.ACTIONS[preview.final_action]}**"
+        + (f" · slot {preview.final_time_slot}" if preview.final_time_slot else "")
+        + (f" · programme {preview.final_programme_id}" if preview.final_programme_id else "")
+    )
+
+if st.button("Record decision", type="primary", disabled=preview is None, key=f"go_{rid}"):
+    try:
+        done = dec.record_decision(
+            user, role, rid, choice, reason, final_action, final_slot, final_programme
+        )
+    except dec.DecisionError as e:
+        st.error("Not saved:\n\n" + "\n".join(f"- {p}" for p in e.problems))
+    else:
+        st.session_state["flash"] = (
+            f"Recorded: {done['decision']} on case {done['case_id']} → {done['final_action']} "
+            f"({dec.ACTIONS[done['final_action']]}). Logged to ops.decision_log."
+        )
+        st.rerun()
