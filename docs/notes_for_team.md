@@ -1,0 +1,50 @@
+# Notes between lanes
+
+When you need something changed in **someone else's** code, add a bullet under their name here
+instead of editing it. The owner ticks it when done (or replies inline). Put the time and your
+initial on every bullet so it is clear how fresh it is.
+
+Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
+
+---
+
+## For Rohan (Layer 1)
+
+- [ ] (V, Sun 00:55) **`tests/test_curate.py` errors on Windows laptops (5 tests), so `make check` is red there.**
+  The fixtures call `Path.write_text(...)` with no encoding (lines 26, 32, 33, …). On Windows that writes
+  cp1252, so the accented test data is not valid UTF-8 and DuckDB's `read_csv` stops with
+  `Invalid unicode (byte sequence mismatch)` (raised from `pipelines/ingest/run.py:113`). Suggested fix:
+  `write_text(..., encoding="utf-8")` in the fixtures. Seen on Divyansh's machine; the other 268 tests pass.
+  I have not touched your file.
+
+## For Aman (Layers 3 and 4)
+
+- [ ] (V, Sun 00:55) **FYI, no action: the app now writes `ops.decision_log`** (L4-07, commit `[APP] human review…`).
+  One row per `recommendation_id` (unique), joined to `gold.nba_recommendations` on that key. Columns:
+  `decision_id, recommendation_id, run_id, case_id, crm_customer_id, user_id, team_id, role, approver_level,
+  required_level, decision (approve|modify|override), recommended_action, final_action, final_channel,
+  final_time_slot, final_programme_id, reason, hardship_level, signal_conflict, model_version, ts`.
+  The person is `user_id`, not `user` as PROJECT_PLAN §7 says (`user` is awkward as a DuckDB column name).
+  For L4-11: override rate = `count(decision = 'override') / count(*)`.
+- [ ] (V, Sun 00:55) **Request: add `allowed_channels_json` to `gold.nba_recommendations`** — the channels left after
+  consent and guardrails (what `RuleResult.channels` holds). Right now the app cannot offer "modify the channel"
+  safely, because it cannot tell which channels the customer consented to, so *modify* only changes the call slot
+  or the hardship programme, and an *override* leaves the channel to the agent. With the column, I can add a
+  channel picker limited to consented channels.
+- [ ] (V, Sun 00:55) **Please confirm: `skipped_model = true` means "policy early exit"** (deceased, insolvency,
+  open dispute, legal hold). The app relies on it: those cases can only be *approved*, never modified or overridden,
+  because `blocked_actions_json` is empty for them. If `skipped_model` can be true for another reason, a separate
+  `early_exit` column (the action code) would be safer.
+- [ ] (V, Sun 00:55) **FYI: re-scoring re-opens decided cases.** Each `make score` writes new `recommendation_id`s
+  (`<run_id>-<case_id>`), so a case someone already decided appears undecided again in the new run. The old
+  decision stays in `ops.decision_log`. Fine for the demo as long as we score once before recording; if you
+  re-score later, consider carrying over (or skipping) cases that already have a decision.
+- [ ] (V, Sun 00:55) **FYI: decisions cannot be saved while `make score` holds the DuckDB write lock.** The app waits
+  about 50 seconds for the lock, then tells the person "the database is busy; nothing was saved". Avoid running
+  the scoring job while the app is being demoed or recorded.
+
+## For Deepraj (Layer 2)
+
+- [ ] (V, Sun 00:55) **FYI: `ops.decision_log` now exists** (created on the first recorded decision; table name is
+  already in `insight/guard.py::_OPS_TABLES`). Questions like "how many recommendations were overridden" can
+  use it once rows exist. Column list is in the Aman section above.
