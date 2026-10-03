@@ -4,8 +4,8 @@ Every registered feature group is a SQL file run over a spine
 (case_id, crm_customer_id, as_of_date). Point-in-time is inside the SQL: each
 source row is only used if it was recorded before the row's as_of_date.
 
-    offline  spine = every case at its open date      → features.offline_case
-             (training rows; labels joined from features.labels_case)
+    offline  spine = every labelled decision snapshot  → features.offline_case
+             (case at 0/7/14/30/45/60 days; labels in features.labels_decision)
     online   spine = every open case at snapshot + 1d → features.online_case
              (live scoring; latest values)
 
@@ -77,13 +77,14 @@ def online_as_of() -> str:
 
 
 def build_offline_spine(con: duckdb.DuckDBPyConnection) -> str:
+    """Training rows: every labelled decision snapshot (features.labels_decision,
+    the case at ages 0/7/14/30/45/60 days while still delinquent)."""
     con.execute(
         """
         CREATE OR REPLACE TABLE features.spine_offline AS
-        SELECT case_id, coll_customer_ref AS crm_customer_id,
-               TRY_CAST(case_open_date AS DATE) AS as_of_date
-        FROM src.collections_cases
-        WHERE TRY_CAST(case_open_date AS DATE) IS NOT NULL
+        SELECT case_id, crm_customer_id, as_of_date
+        FROM features.labels_decision
+        WHERE split IN ('train', 'holdout')
         """
     )
     return "features.spine_offline"

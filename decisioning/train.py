@@ -1,7 +1,7 @@
 """L4-02 / L4-03 — train the cure-in-30-days model on the offline feature store.
 
-Training rows = features.offline_case (each case at its open date) joined to
-features.labels_case, split = 'train'. Evaluated on split = 'holdout'
+Training rows = features.offline_case (each case at ages 0/7/14/30/45/60 days
+while still delinquent) joined to features.labels_decision, split = 'train'. Evaluated on split = 'holdout'
 (last 3 mature months). The feature list comes from the registry, so a
 protected column can never reach the model (the registry refuses it first).
 
@@ -65,12 +65,13 @@ def to_matrix(df: pd.DataFrame, cols: list[str], cats: list[str], categories: di
 
 
 def load_training(con) -> pd.DataFrame:
+    """Decision snapshots (case at 0/7/14/30/45/60 days) with their 30-day labels."""
     return con.execute(
         """
-        SELECT o.*, l.cure_30d, l.split, l.open_month, l.randomised, l.test_cell, l.hist_action
+        SELECT o.*, d.cure_30d, d.split, d.age, d.randomised, d.test_cell, d.hist_action
         FROM features.offline_case o
-        JOIN features.labels_case l USING (case_id)
-        WHERE l.split IN ('train', 'holdout')
+        JOIN features.labels_decision d USING (case_id, as_of_date)
+        WHERE d.split IN ('train', 'holdout')
         ORDER BY o.as_of_date
         """
     ).fetchdf()
@@ -138,7 +139,7 @@ def train(con) -> dict:
     ARTIFACTS.mkdir(exist_ok=True)
     with open(ARTIFACTS / f"{MODEL_NAME}_eval.pkl", "wb") as f:
         pickle.dump(_bundle(booster, iso, cols, cats, categories, metrics, "evaluation"), f)
-    ho_pred = ho[["case_id"]].assign(p_cure_30d=p_ho)
+    ho_pred = ho[["case_id", "as_of_date", "age", "cure_30d"]].assign(p_cure_30d=p_ho)
     con.register("ho_df", ho_pred)
     con.execute("CREATE OR REPLACE TABLE features.holdout_predictions AS SELECT * FROM ho_df")
     con.unregister("ho_df")

@@ -25,7 +25,7 @@ groups:
     entity: case
     sql: features/sql/case_entry.sql
     owner: aman
-    logic_version: 1
+    logic_version: 2
     freshness: on case open
     type: structured
     sources:
@@ -35,6 +35,22 @@ groups:
       - collections_cases.entry_overdue
       - collections_cases.case_open_reason
       - collections_cases.prior_cases_12m
+      - collections_cases.case_open_date
+      - collections_cases.entry_dpd
+      - collections_cases.dpd_at_day_7
+      - collections_cases.dpd_at_day_14
+      - collections_cases.dpd_at_day_21
+      - collections_cases.dpd_at_day_30
+      - collections_cases.dpd_at_day_45
+      - collections_cases.dpd_at_day_60
+      - collections_cases.dpd_at_day_90
+      - collections_cases.overdue_at_day_7
+      - collections_cases.overdue_at_day_14
+      - collections_cases.overdue_at_day_21
+      - collections_cases.overdue_at_day_30
+      - collections_cases.overdue_at_day_45
+      - collections_cases.overdue_at_day_60
+      - collections_cases.overdue_at_day_90
     features:
       - {name: primary_product, dtype: category, description: Product of the worst account in the case, reason: "The case is on the {value} product"}
       - {name: accounts_in_case_count, dtype: int, description: Accounts in the case, reason: "{value} accounts are past due in this case"}
@@ -42,6 +58,9 @@ groups:
       - {name: case_open_reason, dtype: category, description: Trigger that opened the case, reason: "The case opened because of {value}"}
       - {name: prior_cases_12m, dtype: int, description: Collections cases in the prior 12 months, reason: "{value} earlier collections cases in the last 12 months"}
       - {name: returned_pad_flag, dtype: int, description: Case opened by a returned pre-authorised debit, reason: "The case opened after a returned pre-authorised debit"}
+      - {name: days_in_collections, dtype: int, description: Days since the case opened, reason: "The case has been open {value} days"}
+      - {name: case_dpd_latest, dtype: int, description: "Days past due at the latest point-in-time case snapshot (day 0/7/14/21/30/45/60/90)", reason: "The account is {value} days past due"}
+      - {name: overdue_vs_entry, dtype: double, description: Overdue now as a share of overdue at opening, reason: "The overdue amount is {value_pct} of what it was at opening"}
 
   - name: promise_history
     entity: case

@@ -41,15 +41,22 @@ def prediction_quality(con) -> dict:
                    min(TRY_CAST(score_date AS DATE)) AS inc_date
             FROM src.model_scores WHERE model_name = 'cure_30d' GROUP BY case_id
         )
-        SELECT h.case_id, h.p_cure_30d, l.cure_30d, l.case_open_date, i.inc_score,
+        SELECT h.case_id, h.age, h.p_cure_30d, h.cure_30d, l.case_open_date, i.inc_score,
                date_diff('day', l.case_open_date, i.inc_date) AS inc_days_after_open
         FROM features.holdout_predictions h
         JOIN features.labels_case l USING (case_id)
         LEFT JOIN inc i USING (case_id)
         """
     ).fetchdf()
+    all_rows = df
+    df = df[df.age == 0].copy()  # incumbent comparison: the decision at case open
     both = df.dropna(subset=["inc_score"])
     out = {
+        "holdout_decisions_all_ages": int(len(all_rows)),
+        "ours_auc_all_ages": float(roc_auc_score(all_rows.cure_30d, all_rows.p_cure_30d)),
+        "ours_brier_all_ages": float(brier_score_loss(all_rows.cure_30d, all_rows.p_cure_30d)),
+        "auc_by_age": {int(a): float(roc_auc_score(g.cure_30d, g.p_cure_30d))
+                       for a, g in all_rows.groupby("age") if g.cure_30d.nunique() > 1},
         "holdout_cases": int(len(df)),
         "ours_auc_all": float(roc_auc_score(df.cure_30d, df.p_cure_30d)),
         "ours_brier_all": float(brier_score_loss(df.cure_30d, df.p_cure_30d)),
@@ -119,11 +126,11 @@ def policy_value(con, bundle: dict, cost_per_contacted_case: float) -> dict:
     (no_contact_holdout); P(A) is the design probability, constant on this subset."""
     df = con.execute(
         """
-        SELECT o.*, l.cure_30d, l.test_cell, c.total_overdue AS overdue_case, l.entry_overdue
+        SELECT o.*, d.cure_30d, d.test_cell, c.total_overdue AS overdue_case
         FROM features.offline_case o
-        JOIN features.labels_case l USING (case_id)
+        JOIN features.labels_decision d USING (case_id, as_of_date)
         LEFT JOIN (SELECT case_id, TRY_CAST(entry_overdue AS DOUBLE) AS total_overdue FROM src.collections_cases) c USING (case_id)
-        WHERE l.randomised AND l.label_mature AND l.split = 'holdout'
+        WHERE d.randomised AND d.label_mature AND d.split = 'holdout' AND d.age = 0
         """
     ).fetchdf()
     df["p_cure"] = predict_p(bundle, df)
@@ -207,7 +214,10 @@ def write_markdown(res: dict) -> str:
                      f"{pq['ours_auc_incumbent_within_7d']:.3f} | {pq['incumbent_auc_within_7d']:.3f} |")
     lines += [
         "",
-        f"All {pq['holdout_cases']:,} hold-out cases: AUC {pq['ours_auc_all']:.3f}, Brier {pq['ours_brier_all']:.3f}. "
+        f"All {pq['holdout_decisions_all_ages']:,} hold-out decisions (cases at 0–60 days): AUC {pq['ours_auc_all_ages']:.3f}, "
+        f"Brier {pq['ours_brier_all_ages']:.3f}; by case age: "
+        + ", ".join(f"day {a}: {v:.3f}" for a, v in pq["auc_by_age"].items()) + ". "
+        f"At case open ({pq['holdout_cases']:,} cases): AUC {pq['ours_auc_all']:.3f}, Brier {pq['ours_brier_all']:.3f}. "
         f"The incumbent's first score comes a median {pq['incumbent_median_days_after_open']:.0f} days after the case opens, "
         "so it has seen more of the case than we have — the comparison favours the incumbent.",
         "",

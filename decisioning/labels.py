@@ -17,6 +17,9 @@ features.labels_case   one row per collections case
     randomised      assignment_method = 'random' — the subset where test_cell
                     is a real experiment (TBC #5).
 
+features.labels_decision  one row per case per decision age (0, 7, 14, 30, 45,
+                       60 days) while the case is still delinquent: cure in the
+                       next 30 days — the training rows for the cure model
 features.labels_ptp    one row per resolved promise: promise_broken (1/0)
 features.labels_rpc    one row per outbound call attempt: rpc (1/0) + local slot
 
@@ -31,6 +34,8 @@ from features.db import connect, load_settings, snapshot_date
 
 # Our action families (design §2.6). The plain-English names are reused by the
 # optimiser, the explanations and the app.
+DECISION_AGES = (0, 7, 14, 30, 45, 60)
+
 ACTION_FAMILIES = {
     "A0": "Wait / no contact (monitor for self-cure)",
     "A1": "Digital reminder with payment link",
@@ -112,6 +117,40 @@ def build_labels(con) -> dict:
         """
     )
 
+    # Decision snapshots: a case is re-decided as it ages (the nightly batch
+    # scores open cases of every age), so training rows are the case at ages
+    # 0, 7, 14, 30, 45 and 60 days while still uncured, labelled "cures within
+    # the next 30 days". Same spine shape the online table uses (case at today).
+    ages = ", ".join(f"({a})" for a in DECISION_AGES)
+    con.execute(
+        f"""
+        CREATE OR REPLACE TABLE features.labels_decision AS
+        WITH a AS (SELECT * FROM (VALUES {ages}) t(age)),
+        c AS (
+            SELECT l.case_id, l.crm_customer_id, l.case_open_date, l.cure_flag, l.days_to_cure,
+                   l.randomised, l.test_cell, l.hist_action,
+                   TRY_CAST(cc.outcome_date AS DATE) AS outcome_date
+            FROM features.labels_case l JOIN src.collections_cases cc USING (case_id)
+        )
+        SELECT c.case_id, c.crm_customer_id, a.age,
+               (c.case_open_date + to_days(a.age))::DATE                     AS as_of_date,
+               c.case_open_date, c.randomised, c.test_cell, c.hist_action,
+               (c.case_open_date + to_days(a.age + 30))::DATE <= DATE '{snap}' AS label_mature,
+               CASE WHEN (c.case_open_date + to_days(a.age + 30))::DATE <= DATE '{snap}'
+                    THEN (coalesce(c.cure_flag, false) AND c.days_to_cure > a.age
+                          AND c.days_to_cure <= a.age + 30)::INTEGER END     AS cure_30d,
+               CASE
+                   WHEN (c.case_open_date + to_days(a.age + 30))::DATE > DATE '{snap}' THEN 'immature'
+                   WHEN (c.case_open_date + to_days(a.age))::DATE >= DATE '{holdout_start}' THEN 'holdout'
+                   ELSE 'train'
+               END                                                           AS split
+        FROM c CROSS JOIN a
+        WHERE (c.case_open_date + to_days(a.age))::DATE <= DATE '{snap}'
+          AND NOT (coalesce(c.cure_flag, false) AND c.days_to_cure <= a.age)  -- still delinquent
+          AND (c.outcome_date IS NULL OR c.outcome_date > c.case_open_date + to_days(a.age))
+        """
+    )
+
     con.execute(
         f"""
         CREATE OR REPLACE TABLE features.labels_ptp AS
@@ -165,6 +204,9 @@ def build_labels(con) -> dict:
         "splits": summary,
         "ptp_labels": con.execute("SELECT count(*), avg(promise_broken) FROM features.labels_ptp").fetchone(),
         "rpc_labels": con.execute("SELECT count(*), avg(rpc) FROM features.labels_rpc").fetchone(),
+        "decisions": con.execute(
+            "SELECT split, count(*), avg(cure_30d) FROM features.labels_decision GROUP BY 1 ORDER BY 1"
+        ).fetchall(),
     }
 
 
@@ -191,6 +233,8 @@ def main() -> None:
         print(f"  {split:9s} {n:>8,} cases  cure_30d={rate_txt}  opened {first} → {last}")
     print(f"  promise labels: {out['ptp_labels'][0]:,} (broken rate {out['ptp_labels'][1]:.4f})")
     print(f"  RPC labels:     {out['rpc_labels'][0]:,} outbound calls (RPC rate {out['rpc_labels'][1]:.4f})")
+    for split, n, rate in out["decisions"]:
+        print(f"  decision rows {split:9s} {n:>8,}  cure_30d={'n/a' if rate is None else f'{rate:.4f}'}")
     print("randomised subset, cure_30d by test_cell:")
     for cell, n, rate in randomisation_check(con):
         print(f"  {cell:20s} {n:>7,}  {rate}")

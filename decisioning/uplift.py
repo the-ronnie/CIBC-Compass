@@ -35,9 +35,9 @@ def estimate(con, bundle: dict | None = None) -> pd.DataFrame:
     bundle = bundle or load_model()
     df = con.execute(
         """
-        SELECT o.*, l.cure_30d, l.test_cell
-        FROM features.offline_case o JOIN features.labels_case l USING (case_id)
-        WHERE l.randomised AND l.label_mature
+        SELECT o.*, d.cure_30d, d.test_cell
+        FROM features.offline_case o JOIN features.labels_decision d USING (case_id, as_of_date)
+        WHERE d.randomised AND d.label_mature AND d.age = 0   -- cells are assigned at case open
         """
     ).fetchdf()
     df["p_cure"] = predict_p(bundle, df)
