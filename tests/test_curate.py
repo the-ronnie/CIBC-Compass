@@ -105,3 +105,24 @@ def test_two_sources_for_one_field_become_a_list():
     cols = std_columns(lines)
     assert list(cols) == ["std_alt_phone_e164"]
     assert cols["std_alt_phone_e164"].startswith("list_filter([")
+
+
+def test_channel_renamed_upstream_is_repaired_and_flagged(tmp_path):
+    (tmp_path / "contact_history.csv").write_text(
+        "contact_id,case_id,crm_customer_id,channel,channel_v2\n"
+        "CT-1,,,call,\n"
+        "CT-2,,,,call\n",   # after REL-0926 the value arrives in channel_v2 only
+        encoding="utf-8",
+    )
+    (tmp_path / "customers.csv").write_text("crm_customer_id,cdc_operation,is_deleted\n", encoding="utf-8")
+    (tmp_path / "collections_cases.csv").write_text("case_id,coll_customer_ref\n", encoding="utf-8")
+    c = duckdb.connect()
+    c.execute("CREATE SCHEMA raw")
+    for t in ("customers", "collections_cases", "contact_history"):
+        ingest_csv(c, t, data_dir=tmp_path, batch_id="ING_TEST")
+    prepare(c)
+    curate_table(c, "contact_history", {}, [])
+    rows = dict(c.execute("SELECT contact_id, channel FROM curated.contact_history").fetchall())
+    assert rows == {"CT-1": "call", "CT-2": "call"}
+    flags = dict(c.execute("SELECT contact_id, dq_flags FROM curated.contact_history").fetchall())
+    assert flags["CT-2"] == ["channel_from_channel_v2"] and flags["CT-1"] == []

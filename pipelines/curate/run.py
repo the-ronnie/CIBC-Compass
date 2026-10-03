@@ -11,6 +11,7 @@ Layers 3-4 read `curated.<table>` in place of `raw.<table>` as soon as it exists
 - foreign keys that point nowhere are kept but flagged in `dq_flags` (and a case_id that
   matches no case is nulled), because dropping contacts would undercount the 7-day
   contact cap and dropping open cases would hide them from agents;
+- known upstream changes are repaired in place and flagged (REL-0926: contact channel -> channel_v2);
 - identity tables gain `std_*` columns built from the APPROVED config/field_mapping.yaml
   (L1-03), with the same SQL that was verified there, plus `std_fsa`.
 
@@ -62,6 +63,16 @@ CUSTOMER_REFS = {
     "salary_credit_history": "crm_customer_id",
 }
 CRM_DELETED = "(cdc_operation = 'D' OR lower(is_deleted) = 'true')"
+# Known upstream changes repaired in place: (table, column) -> (value SQL, flag, condition SQL).
+# REL-0926 renamed contact_history.channel to channel_v2 on 26 Sep; the newest contacts would
+# otherwise have no channel and the 7-day contact cap would undercount calls.
+REPAIRS = {
+    ("contact_history", "channel"): (
+        "coalesce(nullif(trim(r.channel), ''), nullif(trim(r.channel_v2), ''))",
+        "channel_from_channel_v2",
+        "(nullif(trim(r.channel), '') IS NULL AND nullif(trim(r.channel_v2), '') IS NOT NULL)",
+    ),
+}
 
 
 def _q(name: str) -> str:
@@ -174,6 +185,10 @@ def curate_table(
         flags.append(("customer_not_in_crm", f"(r.{col} IS NOT NULL AND crm.crm_customer_id IS NULL)"))
         flags.append(("customer_deleted_in_crm", "coalesce(crm.deleted, false)"))
 
+    for (t, col), (_, flag, cond) in REPAIRS.items():
+        if t == table and col in raw_type:
+            flags.append((flag, cond))
+
     drops = [("exact_duplicate", "_dup_rank > 1")]
     if table == "customers":
         drops.append(("superseded_crm_version", "_version_rank > 1"))
@@ -194,6 +209,8 @@ def curate_table(
         expr = typed_expr(col, raw_type[col], target)
         if col in nulled:
             expr = f"CASE WHEN {nulled[col][1]} THEN NULL ELSE {expr} END"
+        if (table, col) in REPAIRS and col in raw_type:
+            expr = REPAIRS[(table, col)][0]
         select.append(f"{expr} AS {_q(col)}")
     std = std_columns(mapping_lines)
     select += [f"{e} AS {_q(c)}" for c, e in std.items()]

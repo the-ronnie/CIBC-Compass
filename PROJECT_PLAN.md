@@ -177,7 +177,7 @@ Agree on these names in Phase 0 (P0-07) so four people can build in parallel. Ev
 | `raw.<source_table>` | as delivered + `batch_id, record_hash, source_file, load_ts` | L1 ingest | L1 curate |
 | `curated.<table>` | cleaned, typed, deduped | L1 curate | L1, L2, L3 |
 | `curated._quarantine` | rejected row + `reason` | L1 curate | DQ report |
-| `ops.dq_results` | `check_id, table, rule, records_affected, action, run_ts` | L1 dq | DQ report, Trust page |
+| `ops.dq_results` | `run_ts, check_id, category, severity, table_name, rule, records_affected, records_checked, pct_affected, action, detail` (`table_name`, not `table`: reserved word in SQL) | L1 dq | DQ report, Trust page |
 | `gold.identity_links` | `source_system, source_key → golden_id, match_method (exact/probabilistic/manual), match_probability, evidence` | L1 identity | everyone |
 | `gold.identity_review_queue` | candidate pair 0.80–0.95 | L1 identity | App Reviews page |
 | `gold.c360_customer` | one row per `golden_id` (schema = our data contract) | L1 gold | L2, L3, L4, App |

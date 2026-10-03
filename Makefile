@@ -1,4 +1,4 @@
-.PHONY: setup ingest profile curate match gold features train score app benchmark test check all l2store evaluate
+.PHONY: setup ingest profile curate match dq gold features train score app benchmark test check all l2store evaluate
 
 setup:
 	pip install -r requirements.txt
@@ -15,6 +15,9 @@ curate:
 
 match:
 	python3 -m pipelines.identity.run
+
+dq:
+	python3 -m pipelines.dq.checks
 
 gold:
 	python3 -m pipelines.gold.run
@@ -57,4 +60,4 @@ test:
 check: test
 	@echo "make check: OK"
 
-all: ingest profile curate match gold features train score benchmark
+all: ingest profile curate match dq gold features train score benchmark
