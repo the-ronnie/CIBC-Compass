@@ -66,7 +66,7 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 
 | Section | Done / Total | Owner |
 |---|---|---|
-| Phase 0 — Setup | 3 / 10 | All |
+| Phase 0 — Setup | 5 / 10 | All |
 | Layer 1 — Data Product Factory | 0 / 13 | R |
 | Layer 2 — Insight and NLP | 0 / 14 | D |
 | Layer 3 — Feature Store | 0 / 10 (+1 stretch) | A (L3-06 V, L3-07 R) |
@@ -75,7 +75,7 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 | Governance deliverables | 0 / 6 | R, V, A |
 | Story (demo, video, deck) | 0 / 3 | V, R |
 | Submission | 0 / 4 | R |
-| **Total** | **3 / 79** | |
+| **Total** | **5 / 79** | |
 
 ## Checkpoints
 
@@ -380,13 +380,13 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 - [ ] **P0-01** · All · Sat 18:45 — Dataset downloaded + unzipped into `data/maple_data/` on every laptop · *needs: —*
 - [ ] **P0-02** · All · Sat 19:00 — Read `maple_collections_release/README.md`, including "Benchmark questions" · *needs: P0-01*
 - [ ] **P0-03** · R · Sat 19:15 — TBC list (plan §13) resolved in `docs/tbc_resolved.md` · *needs: P0-02*
-- [x] **P0-04** · V (R bootstrapped) · Sat 18:45 — Repo skeleton, `requirements.txt`, `Makefile` with `setup` and `check`, `.env.example`, `config/settings.yaml` — *done when* `make setup && make check` is green on a fresh clone · *needs: —* · **blocks everyone, do first** — done: skeleton dirs for all layers created, `make check` green (smoke test only; V still owns `llm/gateway.py` P0-05 and may extend the Makefile/requirements as real pipelines land)
-- [ ] **P0-05** · V · Sat 19:30 — `llm/gateway.py` (PII mask → call → log to `ops.llm_calls`, budget cap) — *done when* a test call logs a row · *needs: P0-04*
-- [ ] **P0-06** · V · Sat 19:30 — `config/protected_columns.yaml` (protected columns + proxies), reviewed by A · *needs: P0-02, P0-04*
-- [ ] **P0-07** · All · Sat 19:00 — Integration names (plan §7) agreed · *needs: —*
-- [ ] **P0-08** · All · Sat 19:00 — Design changes C1–C12 (plan §4) confirmed or rejected · *needs: —*
+- [x] **P0-04** · V (R bootstrapped) · Sat 18:45 — Repo skeleton, `requirements.txt`, `Makefile` with `setup` and `check`, `.env.example`, `config/settings.yaml` — *done when* `make setup && make check` is green on a fresh clone · *needs: —* · **blocks everyone, do first** — done: skeleton dirs for all layers created, `make check` green (smoke test only; V still owns `llm/gateway.py` P0-05 and may extend the Makefile/requirements as real pipelines land) — **fix (V, Sat 20:20): the Sat 18:45 skeleton dirs were empty, so git silently dropped them from the commit (git doesn't track empty directories) — `make check` was actually red on a fresh clone (`missing pipelines/`). Added `.gitkeep`/`__init__.py` placeholders to every skeleton dir so they're tracked; `make check` verified green again on this clone.**
+- [x] **P0-05** · V · Sat 19:30 — `llm/gateway.py` (PII mask → call → log to `ops.llm_calls`, budget cap) — *done when* a test call logs a row · *needs: P0-04* — done: regex PII masking (+ Presidio if installed) → Anthropic call → logs to `ops.llm_calls` with cost/latency, budget cap enforced via `BudgetExceeded`; `tests/test_gateway.py` mocks the provider call so `make check` needs no API key; **a real smoke-test call still needs `LLM_API_KEY` in `.env` (not yet set on this machine — waiting on the key)**
+- [x] **P0-06** · V · Sat 19:30 — `config/protected_columns.yaml` (protected columns + proxies), reviewed by A · *needs: P0-02, P0-04* — done: generated straight from the released `schema/schema.json` `sensitivity` tags (not hand-curated) — 12 `protected_attributes` (matches TBC #7's expected count exactly), 25 `proxies`, 32 `direct_pii`; flagged `vulnerability_flag`/`_source`/`_recorded_date`/`_review_date` and `military_or_reserve_flag` as intentionally unblocked (needed for hardship routing) for Aman to confirm — **(WIP: review) still needs Aman's sign-off**
+- [ ] **P0-07** · All · Sat 19:00 — Integration names (plan §7) agreed · *needs: —* — **decision authority delegated to Rohan (per Divyansh, Sat 20:20)**: no live call required; Rohan confirms or amends §7 directly and ticks this when done
+- [ ] **P0-08** · All · Sat 19:00 — Design changes C1–C12 (plan §4) confirmed or rejected · *needs: —* — **decision authority delegated to Rohan (per Divyansh, Sat 20:20)**: no live call required; Rohan confirms or amends §4 directly and ticks this when done
 - [x] **P0-09** · All · Sat 19:00 — `docs/ai_tools_log.md` started · *needs: —* — done: template + first entry added
-- [x] **P0-10** · R · Sat 19:00 — Repo confirmed private; collaborator instructions noted · *needs: —* — done: repo is private, only Rohan has access so far; **need Deepraj/Aman/Divyansh's GitHub usernames to add as collaborators**
+- [x] **P0-10** · R · Sat 19:00 — Repo confirmed private; collaborator instructions noted · *needs: —* — done: repo is private; **update (Sat 20:20): all four members now have GitHub collaborator access (confirmed by Divyansh)**
 
 ## Layer 1 — Data Product Factory (R)
 

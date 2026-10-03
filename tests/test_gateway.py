@@ -1,0 +1,114 @@
+"""Unit tests for llm/gateway.py — P0-05.
+
+None of these call a real LLM: `_call_anthropic` is monkeypatched so `make
+check` stays fast, free, and runnable without an API key. A live smoke test
+(a real call that logs a row against a real key) is a manual, one-off check —
+see the README's "verify the gateway" section.
+"""
+import importlib
+import os
+
+import pytest
+
+
+@pytest.fixture
+def gateway(monkeypatch, tmp_path):
+    """A gateway module reloaded against an isolated DuckDB file and a fake
+    (but present) API key, with the real provider call swapped for a stub."""
+    db_path = tmp_path / "test_compass.duckdb"
+    monkeypatch.setenv("DUCKDB_PATH", str(db_path))
+    monkeypatch.setenv("LLM_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("LLM_BUDGET_CAP_USD", "20.00")
+
+    import llm.gateway as gw_module
+
+    importlib.reload(gw_module)  # pick up the monkeypatched env vars
+    monkeypatch.setattr(
+        gw_module,
+        "_call_anthropic",
+        lambda model, system, user_content, max_tokens: ("mocked response", 10, 5),
+    )
+    return gw_module
+
+
+def test_mask_pii_redacts_email_and_phone():
+    import llm.gateway as gw
+
+    masked = gw.mask_pii("Contact Jane at jane.doe@example.com or 416-555-0199.")
+    assert "jane.doe@example.com" not in masked
+    assert "416-555-0199" not in masked
+    assert "[EMAIL]" in masked
+    assert "[PHONE]" in masked
+
+
+def test_mask_pii_is_a_noop_on_empty_text():
+    import llm.gateway as gw
+
+    assert gw.mask_pii("") == ""
+    assert gw.mask_pii(None) is None
+
+
+def test_call_logs_a_row_to_ops_llm_calls(gateway):
+    result = gateway.call(
+        purpose="test_purpose",
+        prompt_name="test_prompt",
+        version="v1",
+        inputs={"note": "call jane.doe@example.com about her account"},
+        model_tier="light",
+    )
+    assert result["text"] == "mocked response"
+    assert result["tokens_in"] == 10
+    assert result["tokens_out"] == 5
+
+    con = gateway._connect()
+    rows = con.execute(
+        "SELECT purpose, prompt_name, prompt_version, model FROM ops.llm_calls"
+    ).fetchall()
+    con.close()
+
+    assert len(rows) == 1
+    assert rows[0] == ("test_purpose", "test_prompt", "v1", gateway.LLM_MODEL_LIGHT)
+
+
+def test_call_masks_pii_before_it_reaches_the_provider(gateway, monkeypatch):
+    captured = {}
+
+    def fake_call(model, system, user_content, max_tokens):
+        captured["user_content"] = user_content
+        return "ok", 1, 1
+
+    monkeypatch.setattr(gateway, "_call_anthropic", fake_call)
+    gateway.call(
+        purpose="p",
+        prompt_name="n",
+        version="v1",
+        inputs={"note": "reach jane.doe@example.com"},
+        model_tier="light",
+    )
+    assert "jane.doe@example.com" not in captured["user_content"]
+
+
+def test_call_without_api_key_raises(monkeypatch, tmp_path):
+    monkeypatch.setenv("DUCKDB_PATH", str(tmp_path / "x.duckdb"))
+    monkeypatch.setenv("LLM_API_KEY", "")
+    import llm.gateway as gw_module
+
+    importlib.reload(gw_module)
+    with pytest.raises(RuntimeError, match="LLM_API_KEY"):
+        gw_module.call(purpose="p", prompt_name="n", version="v1", inputs={})
+
+
+def test_budget_cap_blocks_further_calls(gateway, monkeypatch):
+    monkeypatch.setenv("LLM_BUDGET_CAP_USD", "0.0000001")
+    import llm.gateway as gw_module
+
+    importlib.reload(gw_module)
+    monkeypatch.setattr(
+        gw_module,
+        "_call_anthropic",
+        lambda model, system, user_content, max_tokens: ("x", 10, 5),
+    )
+
+    gw_module.call(purpose="p", prompt_name="n", version="v1", inputs={}, model_tier="light")
+    with pytest.raises(gw_module.BudgetExceeded):
+        gw_module.call(purpose="p", prompt_name="n", version="v1", inputs={}, model_tier="light")

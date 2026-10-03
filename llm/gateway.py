@@ -1,0 +1,255 @@
+"""LLM gateway — P0-05. Every LLM call in this project goes through `call()`.
+
+`call(purpose, prompt_name, version, inputs, model_tier)`:
+    1. masks PII in `inputs` (regex always on; Microsoft Presidio layered on
+       top if it's installed) before anything leaves this process,
+    2. calls the configured provider/model for the requested tier,
+    3. logs purpose, model, prompt version, tokens, latency and cost to
+       `ops.llm_calls` in the shared DuckDB file,
+    4. enforces a running budget cap (`LLM_BUDGET_CAP_USD` in .env); once the
+       cumulative logged cost reaches the cap, further calls raise instead of
+       spending more.
+
+Two tiers, mapped to model names in .env:
+    "frontier" — field mapping (L1-03), router/planner (L2-04/05) — accuracy matters most
+    "light"    — answerer, note/transcript scoring, explanation polish — volume matters most
+
+Note the distinction from docs/ai_tools_log.md: that file logs AI tools used
+to *write* this repo (build-time, one line per human use). `ops.llm_calls`
+logs calls the *built system* makes at runtime. Both are required; they are
+not the same log.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Literal
+
+import duckdb
+from dotenv import load_dotenv
+
+load_dotenv()
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+DUCKDB_PATH = os.environ.get("DUCKDB_PATH", "data/compass.duckdb")
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "anthropic")
+LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
+LLM_MODEL_FRONTIER = os.environ.get("LLM_MODEL_FRONTIER") or os.environ.get("LLM_MODEL", "claude-opus-4-5")
+LLM_MODEL_LIGHT = os.environ.get("LLM_MODEL_LIGHT") or os.environ.get("LLM_MODEL", "claude-haiku-4-5")
+BUDGET_CAP_USD = float(os.environ.get("LLM_BUDGET_CAP_USD", "20.00"))
+
+ModelTier = Literal["frontier", "light"]
+
+# Rough per-1K-token USD prices, good enough to drive a budget cap (not an
+# invoice). Update if the team changes models in .env.
+_PRICE_PER_1K: dict[str, dict[str, float]] = {
+    LLM_MODEL_FRONTIER: {"in": 0.015, "out": 0.075},
+    LLM_MODEL_LIGHT: {"in": 0.0008, "out": 0.004},
+}
+_DEFAULT_PRICE = {"in": 0.01, "out": 0.03}
+
+
+class BudgetExceeded(RuntimeError):
+    """Raised by call() once cumulative logged cost reaches LLM_BUDGET_CAP_USD."""
+
+
+# ---------------------------------------------------------------------------
+# PII masking — regex first (always on, zero extra dependencies), Presidio
+# layered on top when it's installed. See config/protected_columns.yaml for
+# the structured-column blocklist this module does not handle (this module
+# only masks free text going into LLM prompts).
+# ---------------------------------------------------------------------------
+
+_REGEX_PATTERNS: dict[str, re.Pattern] = {
+    "EMAIL": re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"),
+    "PHONE": re.compile(r"(?<!\d)(\+?1?[\s.-]?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})(?!\d)"),
+    "SIN_OR_SSN": re.compile(r"\b\d{3}[\s-]\d{3}[\s-]\d{3}\b"),
+    "POSTAL_CODE": re.compile(r"\b[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d\b"),
+    "LONG_ID_NUMBER": re.compile(r"\b\d{9,19}\b"),
+}
+
+# Lazy-loaded so this module stays importable without the (heavier,
+# spacy-model-dependent) Presidio stack during early build hours.
+_presidio_analyzer: Any = None
+_presidio_anonymizer: Any = None
+_presidio_load_attempted = False
+
+
+def _load_presidio():
+    global _presidio_analyzer, _presidio_anonymizer, _presidio_load_attempted
+    if _presidio_load_attempted:
+        return _presidio_analyzer, _presidio_anonymizer
+    _presidio_load_attempted = True
+    try:
+        from presidio_analyzer import AnalyzerEngine
+        from presidio_anonymizer import AnonymizerEngine
+
+        _presidio_analyzer = AnalyzerEngine()
+        _presidio_anonymizer = AnonymizerEngine()
+    except Exception:
+        _presidio_analyzer, _presidio_anonymizer = None, None
+    return _presidio_analyzer, _presidio_anonymizer
+
+
+def mask_pii(text: str) -> str:
+    """Regex-mask common PII, then run Presidio over what's left if installed."""
+    if not text:
+        return text
+
+    masked = text
+    for label, pattern in _REGEX_PATTERNS.items():
+        masked = pattern.sub(f"[{label}]", masked)
+
+    analyzer, anonymizer = _load_presidio()
+    if analyzer and anonymizer:
+        results = analyzer.analyze(text=masked, language="en")
+        if results:
+            masked = anonymizer.anonymize(text=masked, analyzer_results=results).text
+    return masked
+
+
+def _mask_inputs(inputs: Any) -> Any:
+    if isinstance(inputs, str):
+        return mask_pii(inputs)
+    if isinstance(inputs, dict):
+        return {k: _mask_inputs(v) for k, v in inputs.items()}
+    if isinstance(inputs, list):
+        return [_mask_inputs(v) for v in inputs]
+    return inputs
+
+
+# ---------------------------------------------------------------------------
+# ops.llm_calls logging + budget cap
+# ---------------------------------------------------------------------------
+
+def _connect() -> duckdb.DuckDBPyConnection:
+    con = duckdb.connect(DUCKDB_PATH)
+    con.execute("CREATE SCHEMA IF NOT EXISTS ops")
+    con.execute(
+        """
+        CREATE TABLE IF NOT EXISTS ops.llm_calls (
+            call_id         VARCHAR,
+            purpose         VARCHAR,
+            model           VARCHAR,
+            prompt_name     VARCHAR,
+            prompt_version  VARCHAR,
+            tokens_in       BIGINT,
+            tokens_out      BIGINT,
+            cost_usd        DOUBLE,
+            latency_ms      DOUBLE,
+            ts              TIMESTAMP
+        )
+        """
+    )
+    return con
+
+
+def _spent_so_far(con: duckdb.DuckDBPyConnection) -> float:
+    row = con.execute("SELECT COALESCE(SUM(cost_usd), 0.0) FROM ops.llm_calls").fetchone()
+    return float(row[0]) if row else 0.0
+
+
+def _estimate_cost(model: str, tokens_in: int, tokens_out: int) -> float:
+    price = _PRICE_PER_1K.get(model, _DEFAULT_PRICE)
+    return (tokens_in / 1000) * price["in"] + (tokens_out / 1000) * price["out"]
+
+
+# ---------------------------------------------------------------------------
+# Provider call. Anthropic only for now (LLM_PROVIDER in .env); add a branch
+# here if the team picks a second provider.
+# ---------------------------------------------------------------------------
+
+def _call_anthropic(model: str, system: str, user_content: str, max_tokens: int) -> tuple[str, int, int]:
+    import anthropic
+
+    client = anthropic.Anthropic(api_key=LLM_API_KEY)
+    resp = client.messages.create(
+        model=model,
+        max_tokens=max_tokens,
+        system=system or "You are a helpful assistant.",
+        messages=[{"role": "user", "content": user_content}],
+    )
+    text = "".join(block.text for block in resp.content if getattr(block, "type", None) == "text")
+    return text, resp.usage.input_tokens, resp.usage.output_tokens
+
+
+def call(
+    purpose: str,
+    prompt_name: str,
+    version: str,
+    inputs: dict,
+    model_tier: ModelTier = "light",
+    system: str = "",
+    max_tokens: int = 1024,
+) -> dict:
+    """The one function every layer uses to talk to an LLM.
+
+    purpose     short tag, e.g. "field_mapping", "router", "note_label" — shown
+                in ops.llm_calls and the Trust page's cost breakdown
+    prompt_name name of the prompt template (lives in llm/prompts/<prompt_name>_v<N>.md)
+    version     the prompt version string (keep in sync with the file's <N>)
+    inputs      dict merged into the prompt; every string value is PII-masked
+                before it is sent anywhere
+    model_tier  "frontier" for field mapping / routing / planning, "light" for
+                high-volume calls (answerer, note/transcript scoring, polish)
+    system      system prompt / instructions — not masked, so it must never
+                contain customer data itself
+    """
+    if not LLM_API_KEY:
+        raise RuntimeError(
+            "LLM_API_KEY is not set. Copy .env.example to .env and fill it in "
+            "before any code path calls llm.gateway.call()."
+        )
+
+    model = LLM_MODEL_FRONTIER if model_tier == "frontier" else LLM_MODEL_LIGHT
+    masked_inputs = _mask_inputs(inputs)
+    user_content = json.dumps(masked_inputs, default=str)
+
+    con = _connect()
+    try:
+        spent = _spent_so_far(con)
+        if spent >= BUDGET_CAP_USD:
+            raise BudgetExceeded(
+                f"LLM budget cap (${BUDGET_CAP_USD:.2f}) reached (${spent:.2f} logged so far). "
+                "Raise LLM_BUDGET_CAP_USD in .env if this is expected."
+            )
+
+        started = time.perf_counter()
+        if LLM_PROVIDER == "anthropic":
+            text, tokens_in, tokens_out = _call_anthropic(model, system, user_content, max_tokens)
+        else:
+            raise NotImplementedError(f"LLM_PROVIDER={LLM_PROVIDER!r} is not wired up yet")
+        latency_ms = (time.perf_counter() - started) * 1000
+
+        cost = _estimate_cost(model, tokens_in, tokens_out)
+        con.execute(
+            "INSERT INTO ops.llm_calls VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, now())",
+            [
+                str(uuid.uuid4()),
+                purpose,
+                model,
+                prompt_name,
+                version,
+                tokens_in,
+                tokens_out,
+                cost,
+                latency_ms,
+            ],
+        )
+
+        return {
+            "text": text,
+            "model": model,
+            "tokens_in": tokens_in,
+            "tokens_out": tokens_out,
+            "cost_usd": cost,
+            "latency_ms": latency_ms,
+        }
+    finally:
+        con.close()

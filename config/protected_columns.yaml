@@ -1,0 +1,208 @@
+# Protected columns and proxies — P0-06 (owner: Divyansh; reviewed by: Aman — pending)
+#
+# Source of truth: data/maple_data/maple_collections_release/schema/schema.json,
+# which tags every column with a `sensitivity` of "Protected attribute",
+# "Quasi-identifier", "Direct PII" or null. The three lists below are a direct
+# extraction of that tagging (see the one-liner at the bottom of this file to
+# regenerate), not a hand-curated guess — so they stay in sync if the released
+# schema changes.
+#
+# Counts match TBC #7 (PROJECT_PLAN.md §13): organisers describe 8 protected
+# categories; the data dictionary realises them as exactly 12 columns.
+#
+# Hard rule (PROJECT_PLAN.md §2): no protected attribute or proxy may be used
+# as a model feature, in a rule, or in a decision, under any name or encoding.
+#
+# Consumers:
+#   - features/registry.yaml loader (L3-02): refuses any feature whose source
+#     columns intersect `protected_attributes` or `proxies` below.
+#   - insight/guard.py SQL guard (L2-06): blocks `protected_attributes` and
+#     `direct_pii` for every role except the auditor's fairness check (L4-09),
+#     which may read `protected_attributes` read-only, for that check alone.
+#   - llm/gateway.py + app PII masking (APP-08): masks every `direct_pii`
+#     column before it reaches an LLM prompt or a non-owning role's screen.
+
+protected_attributes: # the organisers' 8 categories, 12 columns — never a feature, never a reason code
+  - table: customers
+    column: gender_code
+    category: gender
+  - table: customers
+    column: marital_status
+    category: marital_status
+  - table: customers
+    column: citizenship_status
+    category: citizenship
+  - table: customers
+    column: household_size
+    category: household
+  - table: customers
+    column: dependants_count
+    category: household
+  - table: customers
+    column: newcomer_program_flag
+    category: newcomer
+  - table: customers
+    column: newcomer_arrival_date
+    category: newcomer
+  - table: customers
+    column: accessibility_needs_flag
+    category: accessibility
+  - table: customers
+    column: accessibility_type
+    category: accessibility
+  - table: customers
+    column: vulnerability_type
+    category: vulnerability
+  - table: deposit_accounts
+    column: ccb_deposit_flag # Canada Child Benefit deposit — proxy for dependent children; schema.json tags it "Protected attribute" directly
+    category: household
+  - table: voice_samples
+    column: customer_accent_region
+    category: accent
+
+proxies: # quasi-identifiers (schema.json) + name fields — correlate with a protected category; blocked from model features, same rule as above
+  - table: customers
+    column: salutation
+  - table: customers
+    column: age
+  - table: customers
+    column: age_band
+  - table: customers
+    column: id_document_type
+  - table: customers
+    column: city
+  - table: customers
+    column: province_code
+  - table: customers
+    column: postal_code
+  - table: customers
+    column: postal_code_raw
+  - table: customers
+    column: fsa
+  - table: customers
+    column: urban_rural
+  - table: customers
+    column: geo_lat
+  - table: customers
+    column: geo_lon
+  - table: customers
+    column: employer_name
+  - table: card_accounts
+    column: cardholder_postal_raw
+  - table: loan_accounts
+    column: borrower_postal_raw
+  - table: deposit_accounts
+    column: holder_postal_raw
+  - table: deposit_accounts
+    column: payroll_descriptor_raw
+  - table: collections_cases
+    column: province_code
+  - table: transactions
+    column: raw_description
+  - table: geo_reference
+    column: fsa_income_index
+  # Names: schema.json tags these "Direct PII" rather than "Quasi-identifier",
+  # but PROJECT_PLAN.md §9 (P0-06) calls names a proxy in their own right
+  # (cultural/ethnic signal) — block from model features on top of masking
+  # them everywhere else as direct_pii below.
+  - table: customers
+    column: first_name
+  - table: customers
+    column: middle_name
+  - table: customers
+    column: last_name
+  - table: customers
+    column: preferred_name
+  - table: customers
+    column: full_name_raw
+
+direct_pii: # masked by role (APP-08) and before any LLM call (llm/gateway.py); not used as model features
+  - table: customers
+    column: middle_name
+  - table: customers
+    column: name_suffix
+  - table: customers
+    column: date_of_birth
+  - table: customers
+    column: dob_raw
+  - table: customers
+    column: national_id_hash
+  - table: customers
+    column: primary_phone_raw
+  - table: customers
+    column: primary_phone_e164
+  - table: customers
+    column: secondary_phone_raw
+  - table: customers
+    column: work_phone_raw
+  - table: customers
+    column: email
+  - table: customers
+    column: address_line1
+  - table: customers
+    column: address_line2
+  - table: card_accounts
+    column: card_number_masked
+  - table: card_accounts
+    column: cardholder_name_raw
+  - table: card_accounts
+    column: cardholder_dob_raw
+  - table: card_accounts
+    column: cardholder_phone_raw
+  - table: loan_accounts
+    column: borrower_name_raw
+  - table: loan_accounts
+    column: borrower_dob_raw
+  - table: loan_accounts
+    column: borrower_phone_raw
+  - table: loan_accounts
+    column: co_borrower_ref
+  - table: loan_accounts
+    column: vehicle_vin_hash
+  - table: deposit_accounts
+    column: holder_name_raw
+  - table: deposit_accounts
+    column: holder_dob_raw
+  - table: deposit_accounts
+    column: holder_phone_raw
+  - table: deposit_accounts
+    column: joint_holder_ref
+  - table: contact_history
+    column: phone_number_hash
+  - table: contact_history
+    column: sms_reply_text
+  - table: agent_notes
+    column: note_text # masked before any LLM call (L3-06, L3-07); displayed only to the owning agent's role (APP-08)
+  - table: external
+    column: subject_name_reported
+  - table: external
+    column: subject_dob_reported
+  - table: external
+    column: subject_address_reported
+  - table: agents
+    column: agent_display_name
+  # Plus the five name columns already listed under proxies (first_name,
+  # last_name, preferred_name, full_name_raw) — a column appearing in both
+  # lists is correct: it is both masked everywhere (direct_pii) and barred
+  # from model features (proxies).
+
+# Noted but intentionally NOT blocked — flag for Aman's review (P0-06 sign-off):
+#   customers.vulnerability_flag, vulnerability_source, vulnerability_recorded_date,
+#   vulnerability_review_date, military_or_reserve_flag
+# schema.json does not tag these "Protected attribute" (only vulnerability_type
+# is tagged). They look like they should stay USABLE for hardship routing
+# (L3-07 contradiction detector, L4-01 hardship eligibility, the vulnerable-
+# customer queue) rather than being blocked outright — but they must never be
+# used as a scoring/ranking model feature on their own. Confirm this reading
+# before L3-02's loader goes live.
+
+# Regenerate the three lists above (not the header comments) from the released
+# schema, if it changes:
+#   python -c "
+#   import json
+#   schema = json.load(open('data/maple_data/maple_collections_release/schema/schema.json', encoding='utf-8'))
+#   for table, tdef in schema.items():
+#       for col in tdef.get('columns', []):
+#           if col.get('sensitivity'):
+#               print(col['sensitivity'], table, col['name'])
+#   "
