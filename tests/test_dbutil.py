@@ -3,7 +3,6 @@
 The platform difference is the point: on Windows DuckDB's message is "File is already open in <exe> (PID n)",
 which has no word "lock" in it, so a retry loop that only looks for "lock" never retries there.
 """
-import os
 import subprocess
 import sys
 import time

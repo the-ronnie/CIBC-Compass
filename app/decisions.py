@@ -461,6 +461,9 @@ def _open_rw(path: str) -> duckdb.DuckDBPyConnection:
     ) from last
 
 
+open_rw = _open_rw  # public name for the other write paths (identity review)
+
+
 def table_exists(con: duckdb.DuckDBPyConnection, schema: str, table: str) -> bool:
     row = con.execute(
         "SELECT count(*) FROM information_schema.tables WHERE table_schema = ? AND table_name = ?",
