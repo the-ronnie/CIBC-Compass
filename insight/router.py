@@ -1,0 +1,86 @@
+"""Router — L2-04. Classifies a question into the route that answers it.
+
+Routes: metric | sql | policy | call_summary | refuse. The LLM (frontier tier, structured JSON) decides;
+if it is unavailable or returns something unusable, a deterministic keyword fallback keeps Ask working
+(the answer then says the router fell back). `precheck.py` has already run before this.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from insight import llm_util
+from insight.compiler import metric_catalogue
+from insight.schema_digest import table_blurbs
+from insight.search import CASE_ID
+
+ROUTES = {"metric", "sql", "policy", "call_summary", "refuse"}
+
+
+@dataclass
+class Route:
+    route: str
+    reason: str = ""
+    tables: list[str] = field(default_factory=list)
+    needs_docs: bool = False
+    refusal_reason: str = ""
+    safe_alternative: str = ""
+    via: str = "llm"
+
+
+_POLICY = re.compile(
+    r"\b(policy|procedure|must|should (?:the )?agent|what should|what does|required|allowed|permitted|consent|"
+    r"grace period|how long does|programme|program\b|script|regulation|rules?|do not call|dncl|casl|"
+    r"eligible|eligibility|what happens|can we|may we|is it ok)\b",
+    re.I,
+)
+_DATA = re.compile(
+    r"\b(how many|rate|average|share|count|percent|%|total|sum|by (?:queue|product|province|site|bucket|channel|hour|team)|"
+    r"compare|compared|trend|rank|top|number of|volume|why did)\b",
+    re.I,
+)
+
+
+def heuristic_route(question: str) -> Route:
+    if CASE_ID.search(question):
+        return Route("call_summary", "case id in question", via="rules")
+    if _POLICY.search(question) and not _DATA.search(question):
+        return Route("policy", "policy-style wording", via="rules")
+    if _DATA.search(question):
+        return Route("metric", "data-style wording", via="rules")
+    return Route("policy", "default to policy search", via="rules")
+
+
+def route(question: str, role: str) -> Route:
+    if CASE_ID.search(question):
+        return Route("call_summary", "the question names a case id", via="rules")
+    try:
+        out = llm_util.ask_json(
+            "router",
+            "router",
+            1,
+            {
+                "question": question,
+                "role": role,
+                "metrics": [{k: m[k] for k in ("metric", "name", "definition", "synonyms")} for m in metric_catalogue()],
+                "tables": table_blurbs(),
+            },
+            tier="frontier",
+            max_tokens=1500,
+        )
+        r = out.get("route")
+        if r not in ROUTES:
+            raise ValueError(f"bad route {r!r}")
+        return Route(
+            r,
+            out.get("reason", ""),
+            [t for t in out.get("tables", []) if t in table_blurbs()],
+            bool(out.get("needs_docs")),
+            out.get("refusal_reason", ""),
+            out.get("safe_alternative", ""),
+        )
+    except Exception as e:  # LLM down, quota, bad JSON: keep answering with rules
+        fb = heuristic_route(question)
+        fb.reason += f" (router fell back to rules: {str(e)[:80]})"
+        return fb

@@ -1,0 +1,379 @@
+# Certified metrics — the ONLY source for metric questions (L2-02).
+#
+# Business definitions, formulas, synonyms and default filters come from the released
+# `metric_definitions` table (all 15 are certified). On top of that each metric lists how
+# the compiler (insight/compiler.py) turns a plan into SQL *without AI*:
+#   from / measure / count / default_where / time_col / dims / filters
+# `dims` are the group-by dimensions a plan may use; `filters` are named boolean filters.
+# `special: <name>` metrics are compiled by a dedicated function (roll rate, delinquency,
+# write-offs) because they need two snapshots or two source tables.
+#
+# Data quirks baked in here (all found in the dev answers' trap notes and the release notes):
+#   - contact_history.channel was renamed channel_v2 on 26-Sep-2026 -> always COALESCE(channel_v2, channel)
+#   - collections_cases.current_bucket disagrees with current_dpd in ~4% of rows -> `bucket_recomputed` dim
+#   - account_monthly_snapshot.month_end_date has mixed formats; dpd missing in ~8%
+#   - only assignment_method='random' cases give unbiased test_cell comparisons -> filter `randomised`
+#   - agent-coded hardship under-records true hardship (~60% recall)
+
+join_graph:
+  # Relationships the compiler may use (case_id is the spine; from the dictionary's Relationships sheet).
+  - promises_to_pay.case_id = collections_cases.case_id
+  - contact_history.case_id = collections_cases.case_id
+  - contact_history.agent_id = agents.agent_id
+  - promises_to_pay.agent_id = agents.agent_id
+  - collections_cases.assigned_agent_id = agents.agent_id
+  - collections_cases.coll_customer_ref = customers.crm_customer_id
+  - model_scores.case_id = collections_cases.case_id
+
+common_dims:
+  case_bucket_recomputed: >-
+    CASE WHEN c.current_dpd IS NULL THEN NULL WHEN c.current_dpd <= 0 THEN 'current'
+    WHEN c.current_dpd <= 30 THEN '1-30' WHEN c.current_dpd <= 60 THEN '31-60'
+    WHEN c.current_dpd <= 90 THEN '61-90' WHEN c.current_dpd <= 120 THEN '91-120'
+    WHEN c.current_dpd <= 150 THEN '121-150' WHEN c.current_dpd <= 180 THEN '151-180' ELSE '180+' END
+
+metrics:
+
+  cure_rate:
+    name: Cure rate
+    unit: pct
+    synonyms: [self-cure, back to current, cured, cure within 30 days]
+    definition: Share of cases opened in the period that cured within 30 days of opening.
+    from: collections_cases c
+    measure: "round(100.0 * avg(CASE WHEN c.cure_flag AND c.days_to_cure <= 30 THEN 1 ELSE 0 END), 2)"
+    measure_alias: cure_rate_pct
+    count: "count(*)"
+    count_alias: cases
+    default_where:
+      - "NOT coalesce(c.insolvency_hold_flag, false)"
+      - "NOT coalesce(c.deceased_hold_flag, false)"
+    soft_default_where: true   # also report the figure without these filters as a caveat
+    time_col: c.case_open_date
+    time_label: case open date
+    dims:
+      product: c.primary_product
+      queue: c.queue
+      province: c.province_code
+      bucket: c.current_bucket
+      test_cell: c.test_cell
+      assignment_method: c.assignment_method
+      strategy: c.strategy_code
+      team: c.assigned_team
+      hardship: c.hardship_flag
+      month: "strftime(c.case_open_date, '%Y-%m')"
+    filters:
+      randomised: "c.assignment_method = 'random'"
+      hardship_cases: "c.hardship_flag"
+    caveats:
+      - "30-day cure only counts cases opened at least 30 days before the 28 Sep 2026 snapshot; later cohorts are not yet mature."
+
+  promise_kept_rate:
+    name: Promise-kept rate
+    unit: pct
+    synonyms: [PTP kept rate, promise kept, kept promises]
+    definition: Share of resolved promises (kept, partially kept, broken) that were kept in full.
+    from: >-
+      promises_to_pay p LEFT JOIN agents a ON a.agent_id = p.agent_id
+      LEFT JOIN collections_cases c ON c.case_id = p.case_id
+    measure: "round(100.0 * avg(CASE WHEN p.ptp_status = 'kept' THEN 1 ELSE 0 END), 1)"
+    measure_alias: promise_kept_rate_pct
+    count: "count(*)"
+    count_alias: promises
+    default_where:
+      - "p.ptp_status IN ('kept', 'partially_kept', 'broken')"
+    time_col: p.ptp_due_date
+    time_label: promise due date
+    dims: &ptp_dims
+      site: "coalesce(a.site, 'self_serve')"
+      prior_broken: "least(p.prior_broken_ptp_count, 3)"
+      queue: c.queue
+      product: p.product
+      channel: p.ptp_channel
+      ptp_type: p.ptp_type
+      test_cell: c.test_cell
+      assignment_method: c.assignment_method
+      province: c.province_code
+      team: a.team_id
+      month: "strftime(p.ptp_due_date, '%Y-%m')"
+    filters: &ptp_filters
+      randomised: "c.assignment_method = 'random'"
+    caveats:
+      - "Open and cancelled promises are excluded from the denominator (PRC-COLL-010 §3.3); grace period is 2 business days."
+
+  broken_promise_rate:
+    name: Broken promise rate
+    unit: pct
+    synonyms: [broken PTP rate, PTP break rate, promises broken]
+    definition: Share of resolved promises that were broken.
+    from: >-
+      promises_to_pay p LEFT JOIN agents a ON a.agent_id = p.agent_id
+      LEFT JOIN collections_cases c ON c.case_id = p.case_id
+    measure: "round(100.0 * avg(CASE WHEN p.ptp_status = 'broken' THEN 1 ELSE 0 END), 1)"
+    measure_alias: broken_rate_pct
+    count: "count(*)"
+    count_alias: promises
+    default_where:
+      - "p.ptp_status IN ('kept', 'partially_kept', 'broken')"
+    time_col: p.ptp_due_date
+    time_label: promise due date
+    dims: *ptp_dims
+    filters: *ptp_filters
+    caveats:
+      - "Open and cancelled promises are excluded from the denominator. Agent site 'self_serve' = promises with no agent."
+
+  rpc_rate:
+    name: Right-party contact rate
+    unit: pct
+    synonyms: [RPC rate, contact rate, reach rate]
+    definition: Share of outbound call attempts that reached the customer.
+    from: >-
+      contact_history h LEFT JOIN agents a ON a.agent_id = h.agent_id
+      LEFT JOIN collections_cases c ON c.case_id = h.case_id
+    measure: "round(100.0 * avg(CASE WHEN h.rpc_flag THEN 1 ELSE 0 END), 1)"
+    measure_alias: rpc_rate_pct
+    count: "count(*)"
+    count_alias: attempts
+    default_where:
+      - "coalesce(h.channel_v2, h.channel) = 'call'"
+      - "h.direction = 'outbound'"
+    time_col: h.contact_ts_local
+    time_type: timestamp
+    time_label: contact time (customer local)
+    dims: &contact_dims
+      hour: h.contact_hour_local
+      contact_hour_local: h.contact_hour_local
+      channel: "coalesce(h.channel_v2, h.channel)"
+      site: "coalesce(a.site, h.agent_site)"
+      province: c.province_code
+      day_of_week: h.day_of_week
+      test_cell: h.test_cell
+      strategy: h.strategy_code
+      dialer_mode: h.dialer_mode
+      language: h.language_used
+      month: "strftime(h.contact_ts_local, '%Y-%m')"
+      day: "CAST(h.contact_ts_local AS DATE)"
+    filters: {}
+    caveats:
+      - "From 26 Sep 2026 `channel` was renamed `channel_v2`; the query uses COALESCE(channel_v2, channel) so late-September rows are kept (REL-0926)."
+
+  ptp_rate:
+    name: PTP rate
+    unit: pct
+    synonyms: [promise rate, PTP per RPC, promises per right-party contact]
+    definition: Promises taken per right-party contact.
+    from: >-
+      contact_history h LEFT JOIN agents a ON a.agent_id = h.agent_id
+      LEFT JOIN collections_cases c ON c.case_id = h.case_id
+    measure: "round(100.0 * avg(CASE WHEN h.ptp_made_flag THEN 1 ELSE 0 END), 1)"
+    measure_alias: ptp_rate_pct
+    count: "count(*)"
+    count_alias: right_party_contacts
+    default_where:
+      - "h.rpc_flag"
+    time_col: h.contact_ts_local
+    time_type: timestamp
+    time_label: contact time (customer local)
+    dims: *contact_dims
+    filters: {}
+    caveats:
+      - "Right-party contacts only (rpc_flag); all channels with a human conversation are included."
+
+  cost_per_contact:
+    name: Cost per contact
+    unit: cad
+    synonyms: [contact cost, cost per attempt]
+    definition: Average contact cost in CAD, excluding system events.
+    from: >-
+      contact_history h LEFT JOIN agents a ON a.agent_id = h.agent_id
+      LEFT JOIN collections_cases c ON c.case_id = h.case_id
+    measure: "round(sum(h.contact_cost_cad) / nullif(count(h.contact_id), 0), 4)"
+    measure_alias: cost_per_contact_cad
+    count: "count(*)"
+    count_alias: contacts
+    default_where:
+      - "coalesce(h.channel_v2, h.channel) <> 'system'"
+    time_col: h.contact_ts_local
+    time_type: timestamp
+    time_label: contact time (customer local)
+    dims: *contact_dims
+    filters: {}
+    caveats:
+      - "System events (channel = system) are excluded; channel uses COALESCE(channel_v2, channel)."
+
+  cost_per_rpc:
+    name: Cost per right-party contact
+    unit: cad
+    synonyms: [cost per RPC]
+    definition: Total contact cost divided by right-party contacts.
+    from: >-
+      contact_history h LEFT JOIN agents a ON a.agent_id = h.agent_id
+      LEFT JOIN collections_cases c ON c.case_id = h.case_id
+    measure: "round(sum(h.contact_cost_cad) / nullif(sum(CASE WHEN h.rpc_flag THEN 1 ELSE 0 END), 0), 4)"
+    measure_alias: cost_per_rpc_cad
+    count: "sum(CASE WHEN h.rpc_flag THEN 1 ELSE 0 END)"
+    count_alias: right_party_contacts
+    default_where:
+      - "coalesce(h.channel_v2, h.channel) <> 'system'"
+    time_col: h.contact_ts_local
+    time_type: timestamp
+    time_label: contact time (customer local)
+    dims: *contact_dims
+    filters: {}
+    caveats:
+      - "Total contact cost (all non-system contacts) over the count of right-party contacts."
+
+  collected_amount:
+    name: Amount collected
+    unit: cad
+    synonyms: [collections, recoveries, dollars collected, paid against promises, amount paid]
+    definition: Payments received against promises to pay, by payment date.
+    from: >-
+      promises_to_pay p LEFT JOIN agents a ON a.agent_id = p.agent_id
+      LEFT JOIN collections_cases c ON c.case_id = p.case_id
+    measure: "round(sum(p.amount_paid_against), 2)"
+    measure_alias: collected_cad
+    count: "count(*)"
+    count_alias: payments
+    default_where:
+      - "p.amount_paid_against > 0"
+    time_col: p.paid_date
+    time_label: payment date
+    dims: *ptp_dims
+    filters: *ptp_filters
+    caveats:
+      - "Counts payments received against promises (amount_paid_against) by paid_date; regular payments on current accounts are excluded."
+
+  hardship_rate:
+    name: Hardship rate
+    unit: pct
+    synonyms: [hardship share, hardship cases]
+    definition: Share of cases with financial hardship recorded.
+    from: collections_cases c
+    measure: "round(100.0 * avg(CASE WHEN c.hardship_flag THEN 1 ELSE 0 END), 1)"
+    measure_alias: hardship_rate_pct
+    count: "count(*)"
+    count_alias: cases
+    default_where: []
+    time_col: c.case_open_date
+    time_label: case open date
+    dims:
+      product: c.primary_product
+      queue: c.queue
+      province: c.province_code
+      bucket: c.current_bucket
+      test_cell: c.test_cell
+      strategy: c.strategy_code
+      month: "strftime(c.case_open_date, '%Y-%m')"
+    filters:
+      randomised: "c.assignment_method = 'random'"
+    caveats:
+      - "hardship_flag is agent-coded and under-records true hardship (about 60% recall); notes and call transcripts show more hardship than this rate."
+
+  average_dpd:
+    name: Average days past due
+    unit: days
+    synonyms: [mean DPD, average arrears age, average days past due]
+    definition: Mean current_dpd of open cases.
+    from: collections_cases c
+    measure: "round(avg(c.current_dpd), 1)"
+    measure_alias: avg_dpd
+    count: "count(*)"
+    count_alias: open_cases
+    default_where:
+      - "c.outcome IS NULL"
+    time_col: c.case_open_date
+    time_label: case open date
+    dims:
+      queue: c.queue
+      product: c.primary_product
+      province: c.province_code
+      bucket: c.current_bucket
+      bucket_recomputed: "@case_bucket_recomputed"
+      team: c.assigned_team
+      strategy: c.strategy_code
+    filters: {}
+    caveats:
+      - "Open cases only (outcome IS NULL), as of the 28 Sep 2026 snapshot."
+
+  open_cases:
+    name: Open cases
+    unit: count
+    synonyms: [open collections cases, cases open today, open case count, caseload]
+    definition: Number of collections cases still open (no outcome yet) at the snapshot.
+    from: collections_cases c
+    measure: "count(*)"
+    measure_alias: open_cases
+    count: "count(*)"
+    count_alias: cases
+    default_where:
+      - "c.outcome IS NULL"
+    time_col: c.case_open_date
+    time_label: case open date
+    dims:
+      bucket: c.current_bucket
+      current_bucket: c.current_bucket
+      bucket_recomputed: "@case_bucket_recomputed"
+      queue: c.queue
+      product: c.primary_product
+      province: c.province_code
+      team: c.assigned_team
+    filters: {}
+    caveats:
+      - "About 4% of rows have a current_bucket that disagrees with current_dpd; the recomputed-from-DPD distribution is reported alongside."
+    alt_dim_note: bucket
+
+  contact_attempts_per_case:
+    name: Attempts per case
+    unit: ratio
+    synonyms: [contact intensity, touches per case, attempts per case, outbound attempts]
+    definition: Outbound attempts per case.
+    special: attempts_per_case
+    caveats:
+      - "Outbound attempts (non-system) divided by the open cases in each group; cases with no attempt count in the denominator."
+
+  delinquency_rate:
+    name: Delinquency rate
+    unit: pct
+    synonyms: [delinquent share, arrears rate, past due share]
+    definition: Share of active accounts 1+ days past due on the snapshot date.
+    special: delinquency
+    caveats:
+      - "dpd is missing for about 8% of accounts; those are excluded from the rate. Active = status active or blocked."
+
+  roll_rate:
+    name: Roll rate
+    unit: pct
+    synonyms: [flow rate, roll forward, deterioration, rolled to a worse bucket]
+    definition: Share of accounts in a bucket at the start of the period that are in a worse bucket at the end.
+    special: roll_rate
+    caveats:
+      - "month_end_date comes in several formats and is parsed; dpd is missing for about 8% of snapshot rows and those accounts are excluded."
+
+  write_off_rate:
+    name: Write-offs
+    unit: count
+    synonyms: [charge-off rate, loss rate, charged off, written off, charge-offs]
+    definition: Accounts charged off in the period (count, CAD amount, and share of accounts).
+    special: write_off
+    caveats:
+      - "Card and loan accounts by charge-off date; accounts are written off at 181 days past due."
+
+  payroll_delay_share:
+    name: Payroll delay share
+    unit: pct
+    synonyms: [late payroll, missed pay]
+    definition: Share of customers with a payroll deposit more than 7 days late.
+    from: deposit_accounts d
+    measure: "round(100.0 * avg(CASE WHEN d.payroll_delay_days > 7 THEN 1 ELSE 0 END), 1)"
+    measure_alias: payroll_delay_share_pct
+    count: "count(*)"
+    count_alias: accounts
+    default_where:
+      - "d.payroll_deposit_flag"
+    time_col: d.snapshot_date
+    time_label: snapshot date
+    dims:
+      product_type: d.product_type
+    filters: {}
+    caveats:
+      - "Chequing accounts with a payroll deposit only."

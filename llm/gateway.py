@@ -198,6 +198,19 @@ def _call_anthropic(model: str, system: str, user_content: str, max_tokens: int)
     return text, resp.usage.input_tokens, resp.usage.output_tokens
 
 
+def _redact(text: str) -> str:
+    """Never let the API key reach logs, answers or CSVs (it used to ride in the request URL)."""
+    return text.replace(LLM_API_KEY, "<redacted>") if LLM_API_KEY else text
+
+
+class LLMError(RuntimeError):
+    """Provider call failed; message is safe to show (key redacted). `status` is the HTTP status if any."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
+
 def _call_gemini(model: str, system: str, user_content: str, max_tokens: int) -> tuple[str, int, int]:
     import requests
 
@@ -209,8 +222,17 @@ def _call_gemini(model: str, system: str, user_content: str, max_tokens: int) ->
     if system:
         body["systemInstruction"] = {"parts": [{"text": system}]}
 
-    resp = requests.post(url, params={"key": LLM_API_KEY}, json=body, timeout=60)
-    resp.raise_for_status()
+    # Key goes in a header, not the query string, so it cannot appear in error URLs.
+    headers = {"x-goog-api-key": LLM_API_KEY}
+    resp = None
+    for attempt in range(4):  # short backoff on rate limits / transient server errors
+        resp = requests.post(url, headers=headers, json=body, timeout=90)
+        if resp.status_code in (500, 502, 503, 504) or (resp.status_code == 429 and "PerMinute" in resp.text):
+            time.sleep(2 ** attempt * 3)
+            continue
+        break
+    if resp.status_code != 200:
+        raise LLMError(f"{model}: HTTP {resp.status_code} {_redact(resp.text)[:300]}", resp.status_code)
     data = resp.json()
 
     candidates = data.get("candidates") or []
@@ -231,6 +253,7 @@ def call(
     model_tier: ModelTier = "light",
     system: str = "",
     max_tokens: int = 1024,
+    model: str | None = None,
 ) -> dict:
     """The one function every layer uses to talk to an LLM.
 
@@ -251,7 +274,8 @@ def call(
             "before any code path calls llm.gateway.call()."
         )
 
-    model = LLM_MODEL_FRONTIER if model_tier == "frontier" else LLM_MODEL_LIGHT
+    # `model` overrides the tier's configured model (used to fall back when one model's quota is exhausted).
+    model = model or (LLM_MODEL_FRONTIER if model_tier == "frontier" else LLM_MODEL_LIGHT)
     masked_inputs = _mask_inputs(inputs)
     user_content = json.dumps(masked_inputs, default=str)
 

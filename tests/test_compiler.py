@@ -1,0 +1,60 @@
+"""Compiler + answer-check tests (L2-05 / L2-07): pure functions, no database, no LLM."""
+import pandas as pd
+import pytest
+
+from insight import guard
+from insight.answer import numbers_match_rows
+from insight.compiler import PlanError, compile_plan, load_metrics, metric_catalogue
+
+
+def test_every_certified_metric_has_a_compilable_default_plan():
+    plans = {
+        "roll_rate": {"params": {"start_month_end": "2026-03-31", "end_month_end": "2026-06-30"}},
+        "write_off_rate": {"start": "2025-09-28", "end": "2026-09-28"},
+    }
+    for mid in load_metrics()["metrics"]:
+        c = compile_plan({"metric": mid, **plans.get(mid, {})})
+        assert c.sql.upper().startswith(("SELECT", "WITH")), mid
+        assert guard.check(c.sql, "analyst").ok, f"guard rejects compiled SQL for {mid}"
+
+
+def test_catalogue_covers_the_fifteen_certified_metrics():
+    ids = {m["metric"] for m in metric_catalogue()}
+    assert {"cure_rate", "roll_rate", "promise_kept_rate", "broken_promise_rate", "rpc_rate", "ptp_rate",
+            "cost_per_contact", "cost_per_rpc", "collected_amount", "hardship_rate", "delinquency_rate",
+            "write_off_rate", "average_dpd", "contact_attempts_per_case", "payroll_delay_share"} <= ids
+
+
+def test_rate_metrics_exclude_unresolved_promises_and_use_channel_v2():
+    kept = compile_plan({"metric": "promise_kept_rate"}).sql
+    assert "'kept', 'partially_kept', 'broken'" in kept
+    rpc = compile_plan({"metric": "rpc_rate", "group_by": ["contact_hour_local"]}).sql
+    assert "coalesce(h.channel_v2, h.channel)" in rpc and "outbound" in rpc
+
+
+def test_cure_rate_reports_the_unfiltered_figure_too():
+    c = compile_plan({"metric": "cure_rate", "start": "2026-07-01", "end": "2026-07-31"})
+    assert "insolvency_hold_flag" in c.sql and c.alt_sql and "insolvency_hold_flag" not in c.alt_sql
+
+
+@pytest.mark.parametrize(
+    "plan",
+    [
+        {"metric": "nope"},
+        {"metric": "cure_rate", "group_by": ["gender"]},
+        {"metric": "cure_rate", "start": "July 2026"},
+        {"metric": "cure_rate", "filters": {"product": "x'; DROP TABLE t; --"}},
+        {"metric": "cure_rate", "order_by": "case_open_date"},
+        {"metric": "roll_rate", "params": {"from_bucket": "7-9", "start_month_end": "2026-03-31", "end_month_end": "2026-06-30"}},
+    ],
+)
+def test_bad_plans_raise_plan_error(plan):
+    with pytest.raises(PlanError):
+        compile_plan(plan)
+
+
+def test_numbers_must_exist_in_rows():
+    df = pd.DataFrame({"queue": ["early_stage", "late_stage"], "avg_dpd": [14.5, 126.2], "open_cases": [30922, 11017]})
+    assert numbers_match_rows("Late stage averages 126.2 days past due over 11,017 cases.", df)
+    assert not numbers_match_rows("Late stage averages 130 days past due.", df)
+    assert numbers_match_rows("As of 2026-09-28 there are 2 queues.", df)

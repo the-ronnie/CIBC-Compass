@@ -68,14 +68,14 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 |---|---|---|
 | Phase 0 — Setup | 8 / 10 | All |
 | Layer 1 — Data Product Factory | 2 / 13 | R |
-| Layer 2 — Insight and NLP | 0 / 14 | D |
+| Layer 2 — Insight and NLP | 10 / 14 | D |
 | Layer 3 — Feature Store | 4 / 10 (+1 stretch) | A (L3-06 V, L3-07 R) |
 | Layer 4 — Models and Decisioning | 2 / 11 | A |
 | App and platform | 2 / 9 | V |
 | Governance deliverables | 0 / 6 | R, V, A |
 | Story (demo, video, deck) | 0 / 3 | V, R |
 | Submission | 0 / 4 | R |
-| **Total** | **17 / 80** | |
+| **Total** | **28 / 80** | |
 
 ## Checkpoints
 
@@ -377,7 +377,7 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 
 ## Phase 0 — Setup and verify (Sat 18:15 – 19:15)
 
-- [ ] **P0-01** · All · Sat 18:45 — Dataset downloaded + unzipped into `data/maple_data/` on every laptop · *needs: —* — **Rohan's laptop: done**, checksums verified against MANIFEST.csv; per-laptop, so leaving unticked until Deepraj/Aman/Divyansh confirm theirs too
+- [ ] **P0-01** · All · Sat 18:45 — Dataset downloaded + unzipped into `data/maple_data/` on every laptop · *needs: —* — **Rohan's laptop: done**, checksums verified against MANIFEST.csv; per-laptop, so leaving unticked until Deepraj/Aman/Divyansh confirm theirs too — **Deepraj's laptop: done Sun 00:00** (release zip unzipped, 9.4 GB; zip deleted afterwards to save disk)
 - [ ] **P0-02** · All · Sat 19:00 — Read `maple_collections_release/README.md`, including "Benchmark questions" · *needs: P0-01* — **Rohan: done** (see `docs/tbc_resolved.md` for what came out of it)
 - [x] **P0-03** · R · Sat 19:15 — TBC list (plan §13) resolved in `docs/tbc_resolved.md` · *needs: P0-02* — done: all 14 items resolved against the real data; snapshot_date set in config/settings.yaml; confirms protected_columns.yaml (12 cols) is exactly right
 - [x] **P0-04** · V (R bootstrapped) · Sat 18:45 — Repo skeleton, `requirements.txt`, `Makefile` with `setup` and `check`, `.env.example`, `config/settings.yaml` — *done when* `make setup && make check` is green on a fresh clone · *needs: —* · **blocks everyone, do first** — done: skeleton dirs for all layers created, `make check` green (smoke test only; V still owns `llm/gateway.py` P0-05 and may extend the Makefile/requirements as real pipelines land) — **fix (V, Sat 20:20): the Sat 18:45 skeleton dirs were empty, so git silently dropped them from the commit (git doesn't track empty directories) — `make check` was actually red on a fresh clone (`missing pipelines/`). Added `.gitkeep`/`__init__.py` placeholders to every skeleton dir so they're tracked; `make check` verified green again on this clone.** **Second fix (Sat 22:15): `make test` runs plain `pytest`, which doesn't put the repo root on `sys.path`, so `tests/test_gateway.py` failed with `ModuleNotFoundError: llm` (it only passed under `python -m pytest`). Added `pytest.ini` (`pythonpath = .`).**
@@ -406,17 +406,17 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 
 ## Layer 2 — Insight and NLP (D)
 
-- [ ] **L2-01** · Sat 20:00 — `benchmark/run_benchmark.py` writes a template-valid CSV; `score_dev.py` scores against dev answers · *needs: P0-02*
-- [ ] **L2-02** · Sat 21:30 — Semantic layer from `metric_definitions` + join graph · *needs: P0-02*
-- [ ] **L2-03** · Sat 22:00 — Rule pre-check (protected attributes, bulk PII, action requests, other customers, off-domain) · *needs: P0-06*
-- [ ] **L2-06** · Sat 23:00 — sqlglot guard: SELECT only, role allow-lists, protected columns blocked, LIMIT, timeout, read-only · *needs: P0-06, APP-01 (`roles.yaml`)*
-- [ ] **L2-04** · Sat 23:30 — LLM router using the benchmark's question types + refuse · *needs: P0-05, L2-01*
-- [ ] **L2-05** · Sun 00:30 — Planner (JSON plan) → compiler (no AI) + few-shot long-tail SQL from the query bank · *needs: L2-02, L2-04*
-- [ ] **L2-07** · Sun 01:00 — Answerer with a numbers-must-match-rows check; returns answer, SQL, tables, as-of, caveats · *needs: L2-05, L2-06*
-- [ ] **L2-08** · Sun 03:00 — Policy RAG over current `reference_documents`; cites doc + section · *needs: L1-01, P0-05*
-- [ ] **L2-09** · Sun 04:00 — Customer search over notes/transcripts scoped to one golden_id, with citations · *needs: L1-06, P0-05*
-- [ ] **L2-11** · Sun 04:30 — Refusals: reason + safe alternative + `ops.audit_log`; own refusal test set · *needs: L2-03, L2-07*
-- [ ] **L2-12** · run 1 Sun 05:15 · run 2 Sun 11:00 · run 3 Sun 14:00 — Benchmark runs scored; error log by question type; from run 2, Ask can query our scores and recommendations · *needs: L2-07, L2-11; run 2+ also L4-06*
+- [x] **L2-01** · Sat 20:00 — `benchmark/run_benchmark.py` writes a template-valid CSV; `score_dev.py` scores against dev answers · *needs: P0-02* — done (D): `benchmark/run_benchmark.py` (one command, same `ask()` path as the Ask page, template-valid CSV + self-validation, `--leave-one-out` for honest dev scoring) and `benchmark/score_dev.py` (our own approximation of the rubric, not the official weights).
+- [x] **L2-02** · Sat 21:30 — Semantic layer from `metric_definitions` + join graph · *needs: P0-02* — done (D): `insight/semantic/metrics.yaml` (all 15 certified metrics, dims, filters, caveats, join graph) + `insight/compiler.py`; compiled SQL reproduces the released dev gold numbers exactly on all 10 dev metric questions. Data store: `make l2store` builds `data/insight.duckdb` (typed cache of the CSVs + Parquet views); switch to `curated.*` once L1-04 lands.
+- [x] **L2-03** · Sat 22:00 — Rule pre-check (protected attributes, bulk PII, action requests, other customers, off-domain) · *needs: P0-06* — done (D): `insight/precheck.py` rules for protected attributes, FSA/proxy decisions, bulk PII, action requests, legal advice, off-topic; `tests/test_precheck.py`.
+- [x] **L2-06** · Sat 23:00 — sqlglot guard: SELECT only, role allow-lists, protected columns blocked, LIMIT, timeout, read-only · *needs: P0-06, APP-01 (`roles.yaml`)* — done (D): `insight/guard.py` sqlglot guard (SELECT only, table allow-list per role, protected + PII columns blocked, LIMIT, timeout); `tests/test_guard.py`.
+- [x] **L2-04** · Sat 23:30 — LLM router using the benchmark's question types + refuse · *needs: P0-05, L2-01* — done (D): `insight/router.py` (LLM JSON router; deterministic keyword fallback when the LLM is unavailable) + `llm/prompts/router_v1.md`.
+- [x] **L2-05** · Sun 00:30 — Planner (JSON plan) → compiler (no AI) + few-shot long-tail SQL from the query bank · *needs: L2-02, L2-04* — done (D): `insight/planner.py` + `llm/prompts/planner_v1.md` (JSON plan, validated by the compiler) and the long-tail SQL writer with TF-IDF few-shot from `insight/query_bank/` (verified queries).
+- [x] **L2-07** · Sun 01:00 — Answerer with a numbers-must-match-rows check; returns answer, SQL, tables, as-of, caveats · *needs: L2-05, L2-06* — done (D): `insight/answer.py` `ask()` — answerer rejects any number not in the rows, returns answer, SQL, tables, as-of, caveats (incl. overlapping `ops_events` incidents), understood-as lines.
+- [x] **L2-08** · Sun 03:00 — Policy RAG over current `reference_documents`; cites doc + section · *needs: L1-01, P0-05* — done (D): `insight/retrieval/policy.py` — section-level retrieval over current documents only, cites doc + section, flags superseded/FAQ conflicts, EN/FR routing. Corpus is ~15 KB so TF-IDF is enough (no embeddings).
+- [x] **L2-09** · Sun 04:00 — Customer search over notes/transcripts scoped to one golden_id, with citations · *needs: L1-06, P0-05* — done (D): `insight/search.py` — most recent call + notes for one case, role-scoped (own/team/portfolio), cites transcript / note ids. Scoped by case id now; switch to golden_id once `gold.identity_links` is published.
+- [x] **L2-11** · Sun 04:30 — Refusals: reason + safe alternative + `ops.audit_log`; own refusal test set · *needs: L2-03, L2-07* — done (D): every question incl. refusals writes `ops.audit_log` (`insight/audit.py`); each refusal returns reason + safe alternative; refusal tests in `tests/test_precheck.py`.
+- [ ] **L2-12** · run 1 Sun 05:15 · run 2 Sun 11:00 · run 3 Sun 14:00 — Benchmark runs scored; error log by question type; from run 2, Ask can query our scores and recommendations · *needs: L2-07, L2-11; run 2+ also L4-06* — **(WIP: Deepraj)** run 1 done Sun ~01:30: own dev score 0.93 with leave-one-out (benchmark/answers not committed yet); runs 2-3 pending.
 - [ ] **L2-13** · Sun 10:30 — Ask page: understood-as chips, SQL panel, follow-ups, refusals (with V) · *needs: L2-07, APP-01*
 - [ ] **L2-10** · Sun 12:00 — Drivers tool (rate vs mix), roll rate first · *needs: L2-05*
 - [ ] **L2-14** · Sun 19:00–20:15 — Final run on full + extra questions via `make benchmark`; CSV validated and committed · *needs: freeze, extra questions released*

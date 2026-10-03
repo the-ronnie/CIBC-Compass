@@ -111,6 +111,8 @@ def test_call_routes_to_gemini_when_configured(monkeypatch, tmp_path):
     monkeypatch.delenv("LLM_MODEL_FRONTIER", raising=False)
     monkeypatch.delenv("LLM_MODEL_LIGHT", raising=False)
     monkeypatch.delenv("LLM_MODEL", raising=False)
+    # reload() re-runs load_dotenv(); keep a developer's local .env from leaking into this test
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: False)
 
     import llm.gateway as gw_module
 
