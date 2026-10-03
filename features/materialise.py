@@ -55,6 +55,21 @@ def stage_contacts(con: duckdb.DuckDBPyConnection) -> int:
     return con.execute("SELECT count(*) FROM features._stg_contacts").fetchone()[0]
 
 
+def ensure_text_tables(con: duckdb.DuckDBPyConnection) -> None:
+    """Text features read features.text_signals_calls (features/text/transcripts.py).
+    On a machine where that hasn't run yet, create it empty so the text
+    feature group yields NULLs instead of failing the whole build."""
+    con.execute(
+        """
+        CREATE TABLE IF NOT EXISTS features.text_signals_calls (
+            transcript_id VARCHAR, crm_customer_id VARCHAR, case_id VARCHAR, recorded_at TIMESTAMP,
+            extractor VARCHAR, hardship_level VARCHAR, hardship_reason VARCHAR, dispute_flag BOOLEAN,
+            ptp_intent_strength DOUBLE, sentiment VARCHAR, is_final BOOLEAN
+        )
+        """
+    )
+
+
 def online_as_of() -> str:
     """Scoring 'today' = the day after the snapshot, so the snapshot day's
     events count (as_of_date is exclusive in every feature SQL)."""
@@ -175,6 +190,7 @@ def main() -> None:
     con = connect()
     groups = load_registry()  # refuses protected columns before anything runs
     print(f"registry OK: {sum(len(g.features) for g in groups)} features in {len(groups)} groups")
+    ensure_text_tables(con)
     n = stage_contacts(con)
     print(f"staged {n:,} contacts ({time.time() - t0:.0f}s)")
 

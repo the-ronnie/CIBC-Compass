@@ -153,6 +153,24 @@ groups:
       - {name: prior_cure_30d_rate, dtype: double, description: Share of earlier cases cured within 30 days, reason: "Cured {value_pct} of earlier cases within 30 days"}
       - {name: prior_hardship_case, dtype: int, description: Any earlier case with recorded hardship, reason: "Hardship was recorded on an earlier case"}
 
-  # Text features (L3-05 transcripts, L3-06 notes) are registered here when they
-  # land; they write features.text_signals and are aggregated point-in-time
-  # per case in features/sql/text_signals.sql.
+  - name: call_signals
+    entity: case
+    sql: features/sql/call_signals.sql
+    owner: aman
+    logic_version: 1
+    freshness: minutes after a call (batch backfill nightly)
+    type: text
+    extractor: transcript_rules_v1 + llm transcript_signals_v1 (llm/prompts/transcript_signals_v1.md)
+    sources:
+      - call_transcripts.transcript_id
+      - call_transcripts.crm_customer_id
+      - call_transcripts.call_end_ts
+      - call_transcripts.turns
+    features:
+      - {name: calls_transcribed_12m, dtype: int, description: Transcribed calls in the last 12 months, reason: "{value} recorded calls in the last 12 months"}
+      - {name: call_hardship_rank_90d, dtype: int, description: "Hardship stated on a call in 90 days (0 none, 1 possible, 2 clear)", reason: "The customer described financial hardship on a recent call"}
+      - {name: call_disputes_90d, dtype: int, description: Calls where the customer raised a dispute (90d), reason: "The customer disputed a charge on {value} recent calls"}
+      - {name: last_call_ptp_intent, dtype: double, description: "Promise strength on the last call (0.8 firm, 0.4 tentative)", reason: "On the last call the customer's promise was {value_pct} firm"}
+      - {name: last_call_negative, dtype: int, description: Last call ended in a negative tone, reason: "The last call was tense or distressed"}
+
+  # Note features (L3-06, Divyansh) are registered here when they land.

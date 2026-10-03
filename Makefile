@@ -18,6 +18,8 @@ gold:
 
 features:
 	python3 -m decisioning.labels
+	python3 -m features.text.load_transcripts
+	python3 -m features.text.transcripts
 	python3 -m features.materialise
 
 train:
