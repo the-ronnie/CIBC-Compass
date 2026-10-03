@@ -61,13 +61,14 @@ table is untouched (Trust page → contract runs, with the LLM's explanation).
 - Out-of-scope question refused, e.g. a question about newcomers or gender — refused with a reason and a safe alternative.
 
 ### 4 · 2:15–3:00 — Layer 3: her features
-Hardship radar = **clear (reduced income)** with the exact call turn (26 Sep, 34.3 s) **and** the income evidence
-(salary credits −100%, deposit account `CHQ-343905`) — what she said and what her money shows agree, so no
-contradiction flag. One broken promise; 97 DPD. Features come from the same definition offline and online.
+Hardship radar = **clear (reduced income)** with the exact call turn (26 Sep, 34.3 s), an agent note recording
+hardship (`note:N-2537829`, from the notes classifier) **and** the income evidence (salary credits −100%, deposit
+account `CHQ-343905`) — what she said, what the agent wrote and what her money shows agree, so no contradiction flag. One broken promise; 97 DPD. Features come from the same definition offline and online.
 
 ### 5 · 3:00–4:15 — Layer 4: the decision
-Compass: offer the term-extension hardship programme by call, 17–21. Plain-English reasons on screen (payroll −100%,
-hardship mentioned on a call, hardship stated recently); why the runner-up (escalate) lost — policy puts the
+Compass: offer the term-extension hardship programme by call, 17–21. Plain-English reasons on screen ("An agent note
+recorded financial hardship recently", "Payroll changed by -100% versus the previous three months", "0 new credit
+inquiries" — as of Aman's Sun 05:13 notes re-score); why the runner-up (escalate) lost — policy puts the
 hardship offer first. The programme needs **hardship-specialist** approval, so a team lead decides: approve, modify or override
 with a reason → written to `ops.decision_log`. Secondary clip: `CS-2026-658252`, contact cap
 reached → letter instead of the incumbent's call.
