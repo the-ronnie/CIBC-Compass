@@ -38,6 +38,7 @@ score:
 evaluate:
 	python3 -m decisioning.evaluate
 	python3 -m decisioning.fairness
+	python3 -m decisioning.model_card
 
 app:
 	streamlit run app/Home.py
