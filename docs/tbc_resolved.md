@@ -28,10 +28,12 @@ Customer key per source system (from README "Customer keys"; no shared ID — th
 
 ## 2. `bank_subject_ref` ↔ deposit CIF — usable exact key?
 
-**Partially.** `external.bank_subject_ref`: 1,000,000 distinct values. `deposit_accounts.src_customer_ref`:
-644,202 distinct values. Exact-match overlap: **495,420** (~77% of deposit customers have a
-matching `external` row). Usable as an exact key for Match pass 1, but **not** a complete
-join — ~23% of deposit holders won't resolve this way and need pass 2/3 (Splink / clustering).
+**Yes, after zero-padding.** `external.bank_subject_ref`: 1,000,000 distinct values, always 10 digits.
+`deposit_accounts.src_customer_ref`: 644,202 distinct values, but only 79.9% are 10 digits —
+18.3% are 8 digits and 1.8% are 7 digits, i.e. the deposit system **dropped leading zeros**
+(found in L1-02 profiling). Raw exact-match overlap: 495,420. After `lpad(src_customer_ref, 10, '0')`
+on both sides: **580,000** distinct CIFs match (+84,580). Curate (L1-04) must zero-pad deposit CIFs
+before Match pass 1 (L1-06); `joint_holder_ref` is already 10 digits.
 
 ## 3. `account_monthly_snapshot` → CRM map completeness
 

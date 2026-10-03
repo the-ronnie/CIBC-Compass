@@ -9,10 +9,15 @@
   CSV is ingested like any other CSV table; the per-call `turns` array is additionally
   flattened into raw.call_transcript_turns, one row per turn.
 
-Every raw table gets `batch_id` (one value per run of this script), `record_hash`
-(md5 of the row's own columns, before any of these four are added — used later to
-drop exact duplicates in curate), `source_file` (path or glob the row came from,
-relative to the repo root so it's identical across laptops) and `load_ts`.
+Every raw table gets four lineage columns: `ingest_batch_id` (one value per run of
+this script), `ingest_record_hash` (md5 of the row's own columns, before the lineage
+columns are added — used later to drop exact duplicates in curate),
+`ingest_source_file` (path or glob the row came from, relative to the repo root so
+it's identical across laptops) and `ingest_load_ts`.
+
+They are prefixed because 14 source tables already ship their own `batch_id` and
+`record_hash` columns; unprefixed, DuckDB silently renamed ours to `batch_id_1` /
+`record_hash_1` on those tables only. Source columns are kept as delivered.
 
 Run: `make ingest` (or `python -m pipelines.ingest.run`).
 """
@@ -84,9 +89,21 @@ PARQUET_TABLES = [
 ]
 
 
+LINEAGE_COLUMNS = ("ingest_batch_id", "ingest_record_hash", "ingest_source_file", "ingest_load_ts")
+
+
 def _rel(path: Path) -> str:
     """Path relative to repo root, so source_file is identical on every laptop."""
-    return str(path.relative_to(REPO_ROOT))
+    return str(path.relative_to(REPO_ROOT)) if path.is_relative_to(REPO_ROOT) else str(path)
+
+
+def _finish(con: duckdb.DuckDBPyConnection, table: str) -> int:
+    """Fail loudly if DuckDB renamed a lineage column (name collision with a source column)."""
+    cols = {r[0] for r in con.execute(f"DESCRIBE raw.{table}").fetchall()}
+    missing = [c for c in LINEAGE_COLUMNS if c not in cols]
+    if missing:
+        raise RuntimeError(f"raw.{table}: lineage columns {missing} missing — name collision with a source column?")
+    return con.execute(f"SELECT count(*) FROM raw.{table}").fetchone()[0]
 
 
 def ingest_csv(
@@ -100,22 +117,21 @@ def ingest_csv(
             SELECT * FROM read_csv(?, header = true, all_varchar = true, sample_size = -1)
         )
         SELECT *,
-               ? AS batch_id,
-               md5(to_json(src)) AS record_hash,
-               ? AS source_file,
-               current_timestamp AS load_ts
+               ? AS ingest_batch_id,
+               md5(to_json(src)) AS ingest_record_hash,
+               ? AS ingest_source_file,
+               current_timestamp AS ingest_load_ts
         FROM src
         """,
-        [str(path), batch_id, _rel(path) if path.is_relative_to(REPO_ROOT) else str(path)],
+        [str(path), batch_id, _rel(path)],
     )
-    return con.execute(f"SELECT count(*) FROM raw.{table}").fetchone()[0]
+    return _finish(con, table)
 
 
 def ingest_parquet(
     con: duckdb.DuckDBPyConnection, table: str, data_dir: Path = DATA_DIR, batch_id: str = BATCH_ID
 ) -> int:
     glob = str(data_dir / table / "*" / "*.parquet")
-    table_dir = data_dir / table
     con.execute(
         f"""
         CREATE OR REPLACE TABLE raw.{table} AS
@@ -123,15 +139,15 @@ def ingest_parquet(
             SELECT * FROM read_parquet(?, union_by_name = true, hive_partitioning = true)
         )
         SELECT *,
-               ? AS batch_id,
-               md5(to_json(src)) AS record_hash,
-               ? AS source_file,
-               current_timestamp AS load_ts
+               ? AS ingest_batch_id,
+               md5(to_json(src)) AS ingest_record_hash,
+               ? AS ingest_source_file,
+               current_timestamp AS ingest_load_ts
         FROM src
         """,
-        [glob, batch_id, _rel(table_dir) if table_dir.is_relative_to(REPO_ROOT) else str(table_dir)],
+        [glob, batch_id, _rel(data_dir / table)],
     )
-    return con.execute(f"SELECT count(*) FROM raw.{table}").fetchone()[0]
+    return _finish(con, table)
 
 
 def ingest_call_transcript_turns(
@@ -159,15 +175,15 @@ def ingest_call_transcript_turns(
                turn.asr_confidence AS asr_confidence,
                turn.sentiment_score AS sentiment_score,
                turn.redacted_spans AS redacted_spans,
-               ? AS batch_id,
-               md5(to_json(turn)) AS record_hash,
-               filename AS source_file,
-               current_timestamp AS load_ts
+               ? AS ingest_batch_id,
+               md5(to_json(turn)) AS ingest_record_hash,
+               filename AS ingest_source_file,
+               current_timestamp AS ingest_load_ts
         FROM exploded
         """,
         [glob, batch_id],
     )
-    return con.execute("SELECT count(*) FROM raw.call_transcript_turns").fetchone()[0]
+    return _finish(con, "call_transcript_turns")
 
 
 def main() -> None:

@@ -32,7 +32,8 @@ def test_ingest_csv_adds_lineage_columns_and_content_hash(tmp_path):
 
     assert n == 3
     rows = con.execute(
-        "SELECT id, amount, batch_id, record_hash, source_file, load_ts FROM raw.widgets ORDER BY id"
+        "SELECT id, amount, ingest_batch_id, ingest_record_hash, ingest_source_file, ingest_load_ts "
+        "FROM raw.widgets ORDER BY id"
     ).fetchall()
     assert all(r[2] == "ING_TEST" for r in rows)
     assert all(str(tmp_path) in r[4] for r in rows)
@@ -77,7 +78,25 @@ def test_ingest_parquet_union_by_name_absorbs_schema_drift(tmp_path):
 
     assert n == 2
     cols = {c[0] for c in con.execute("DESCRIBE raw.balances").fetchall()}
-    assert {"account_id", "balance", "currency", "year", "batch_id", "record_hash"} <= cols
+    assert {"account_id", "balance", "currency", "year", "ingest_batch_id", "ingest_record_hash"} <= cols
+
+
+def test_source_batch_id_and_record_hash_kept_alongside_lineage(tmp_path):
+    # 14 released tables ship their own batch_id/record_hash; both must survive
+    # untouched next to ours, with no silent `_1` renaming.
+    (tmp_path / "accounts.csv").write_text("id,batch_id,record_hash\n1,SRC_B1,abc\n")
+    con = duckdb.connect()
+    con.execute("CREATE SCHEMA raw")
+
+    ingest_csv(con, "accounts", data_dir=tmp_path, batch_id="ING_TEST")
+
+    row = con.execute(
+        "SELECT batch_id, record_hash, ingest_batch_id FROM raw.accounts"
+    ).fetchone()
+    assert row[:2] == ("SRC_B1", "abc")
+    assert row[2] == "ING_TEST"
+    cols = [c[0] for c in con.execute("DESCRIBE raw.accounts").fetchall()]
+    assert not any(c.endswith("_1") for c in cols)
 
 
 def test_ingest_call_transcript_turns_one_row_per_turn(tmp_path):
