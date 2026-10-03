@@ -109,6 +109,8 @@ def test_ingest_call_transcript_turns_one_row_per_turn(tmp_path):
         "crm_customer_id": "CUST-1",
         "agent_id": "AG-1",
         "call_start_ts": "2026-01-02 10:00:00",
+        "call_end_ts": "2026-01-02 10:01:00",
+        "language": "en-CA",
         "turns": [
             {"turn_index": 1, "speaker": "agent", "start_sec": 0.0, "end_sec": 2.0,
              "text": "Hello", "asr_confidence": 0.9, "sentiment_score": 0.1, "redacted_spans": []},
@@ -128,3 +130,9 @@ def test_ingest_call_transcript_turns_one_row_per_turn(tmp_path):
         "SELECT transcript_id, turn_index, speaker, text FROM raw.call_transcript_turns ORDER BY turn_index"
     ).fetchall()
     assert turns == [("T-1", 1, "agent", "Hello"), ("T-1", 2, "customer", "Hi")]
+    # Call-level context is repeated on every turn (features/text/transcripts.py reads it).
+    ctx = con.execute(
+        "SELECT DISTINCT contact_id, case_id, crm_customer_id, call_end_ts::VARCHAR, language "
+        "FROM raw.call_transcript_turns"
+    ).fetchall()
+    assert ctx == [("CT-1", "CS-1", "CUST-1", "2026-01-02 10:01:00", "en-CA")]

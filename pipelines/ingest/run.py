@@ -163,10 +163,17 @@ def ingest_call_transcript_turns(
         ),
         exploded AS (
             SELECT transcript_id, contact_id, case_id, crm_customer_id, agent_id,
-                   call_start_ts, filename, unnest(turns) AS turn
+                   call_start_ts, call_end_ts, language, filename, unnest(turns) AS turn
             FROM src
         )
         SELECT transcript_id,
+               contact_id,
+               case_id,
+               crm_customer_id,
+               agent_id,
+               call_start_ts,
+               call_end_ts,
+               language,
                turn.turn_index AS turn_index,
                turn.speaker AS speaker,
                turn.start_sec AS start_sec,
