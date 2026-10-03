@@ -121,7 +121,7 @@ def typed_expr(col: str, raw_type: str, target: str) -> str:
 # ---------------------------------------------------------------------------
 
 def load_approved_mapping(path=MAPPING_PATH) -> dict[str, list[dict]]:
-    doc = yaml.safe_load(path.read_text())
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     if doc["meta"].get("status") != "approved":
         raise SystemExit(f"{path.name} is not approved (status={doc['meta'].get('status')}) — L1-03 sign-off first.")
     by_table: dict[str, list[dict]] = defaultdict(list)
@@ -287,7 +287,7 @@ def prepare(con: duckdb.DuckDBPyConnection) -> None:
 def main() -> None:
     if not DUCKDB_PATH.exists():
         raise SystemExit(f"{DUCKDB_PATH} not found — run `make ingest` first.")
-    schema = json.loads(SCHEMA_PATH.read_text())
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     types = declared_types(schema)
     mapping = load_approved_mapping()
 

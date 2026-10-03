@@ -107,7 +107,7 @@ def _name_token_class(tok: str) -> str:
 # ---------------------------------------------------------------------------
 
 def build_catalogue(con: duckdb.DuckDBPyConnection) -> list[dict]:
-    schema = json.loads((RELEASE_DIR / "schema" / "schema.json").read_text())
+    schema = json.loads((RELEASE_DIR / "schema" / "schema.json").read_text(encoding="utf-8"))
     shape = (
         "regexp_replace(regexp_replace(regexp_replace({c}, '[0-9]', '9', 'g'), '[A-Z]', 'A', 'g'), '[a-z]', 'a', 'g')"
     )
@@ -170,7 +170,7 @@ def draft(catalogue: list[dict]) -> tuple[list[dict], dict]:
             "name_patterns": NAME_PATTERNS,
         },
         model_tier="frontier",
-        system=PROMPT_PATH.read_text(),
+        system=PROMPT_PATH.read_text(encoding="utf-8"),
         max_tokens=32768,
     )
     lines = _parse_llm_json(result["text"])
@@ -342,11 +342,11 @@ def write_yaml(meta: dict, mappings: list[dict]) -> None:
     lines.sort(key=lambda m: (list(IDENTITY_COLUMNS).index(m["source_table"]) if m["source_table"] in IDENTITY_COLUMNS else 99,
                               m["source_column"]))
     body = yaml.safe_dump({"meta": meta, "mappings": lines}, sort_keys=False, allow_unicode=True, width=110)
-    MAPPING_PATH.write_text(HEADER + "\n" + body)
+    MAPPING_PATH.write_text(HEADER + "\n" + body, encoding="utf-8")
 
 
 def read_yaml() -> tuple[dict, list[dict]]:
-    doc = yaml.safe_load(MAPPING_PATH.read_text())
+    doc = yaml.safe_load(MAPPING_PATH.read_text(encoding="utf-8"))
     return doc["meta"], doc["mappings"]
 
 

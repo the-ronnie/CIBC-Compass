@@ -35,14 +35,14 @@ def mapping_file(tmp_path, monkeypatch):
 
 
 def _write(path, mappings):
-    path.write_text(yaml.safe_dump({"meta": {"status": "draft", "approved_by": None}, "mappings": mappings}))
+    path.write_text(yaml.safe_dump({"meta": {"status": "draft", "approved_by": None}, "mappings": mappings}), encoding="utf-8")
 
 
 def test_approve_refuses_pending_lines_without_explicit_acceptance(mapping_file):
     _write(mapping_file, [{"source_table": "customers", "source_column": "email", "review": "pending", "issues": []}])
     with pytest.raises(SystemExit):
         fm.main(["approve", "--by", "Tester"])
-    assert yaml.safe_load(mapping_file.read_text())["meta"]["status"] == "draft"
+    assert yaml.safe_load(mapping_file.read_text(encoding="utf-8"))["meta"]["status"] == "draft"
 
 
 def test_approve_refuses_lines_with_open_issues(mapping_file):
@@ -58,7 +58,7 @@ def test_approve_records_approver(mapping_file):
         {"source_table": "customers", "source_column": "fsa", "review": "changed", "issues": []},
     ])
     fm.main(["approve", "--by", "Tester", "--accept-pending"])
-    doc = yaml.safe_load(mapping_file.read_text())
+    doc = yaml.safe_load(mapping_file.read_text(encoding="utf-8"))
     assert doc["meta"]["status"] == "approved"
     assert doc["meta"]["approved_by"] == "Tester"
     assert {m["review"] for m in doc["mappings"]} == {"ok", "changed"}

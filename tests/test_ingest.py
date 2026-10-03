@@ -24,7 +24,7 @@ def test_table_lists_cover_31_tables_no_overlap():
 
 
 def test_ingest_csv_adds_lineage_columns_and_content_hash(tmp_path):
-    (tmp_path / "widgets.csv").write_text("id,amount\n1,10.50\n2,20.00\n1,10.50\n")
+    (tmp_path / "widgets.csv").write_text("id,amount\n1,10.50\n2,20.00\n1,10.50\n", encoding="utf-8")
     con = duckdb.connect()
     con.execute("CREATE SCHEMA raw")
 
@@ -50,7 +50,7 @@ def test_ingest_csv_adds_lineage_columns_and_content_hash(tmp_path):
 def test_ingest_csv_all_varchar_survives_mixed_formats(tmp_path):
     # Mixed date formats / an impossible date must not raise at ingest time --
     # that's curate's job (L1-04), not ingest's.
-    (tmp_path / "events.csv").write_text("id,event_date\n1,2026-01-05\n2,01/05/2026\n3,not-a-date\n")
+    (tmp_path / "events.csv").write_text("id,event_date\n1,2026-01-05\n2,01/05/2026\n3,not-a-date\n", encoding="utf-8")
     con = duckdb.connect()
     con.execute("CREATE SCHEMA raw")
 
@@ -84,7 +84,7 @@ def test_ingest_parquet_union_by_name_absorbs_schema_drift(tmp_path):
 def test_source_batch_id_and_record_hash_kept_alongside_lineage(tmp_path):
     # 14 released tables ship their own batch_id/record_hash; both must survive
     # untouched next to ours, with no silent `_1` renaming.
-    (tmp_path / "accounts.csv").write_text("id,batch_id,record_hash\n1,SRC_B1,abc\n")
+    (tmp_path / "accounts.csv").write_text("id,batch_id,record_hash\n1,SRC_B1,abc\n", encoding="utf-8")
     con = duckdb.connect()
     con.execute("CREATE SCHEMA raw")
 
@@ -118,7 +118,7 @@ def test_ingest_call_transcript_turns_one_row_per_turn(tmp_path):
              "text": "Hi", "asr_confidence": 0.95, "sentiment_score": 0.2, "redacted_spans": []},
         ],
     }
-    (transcripts_dir / "t1.json").write_text(json.dumps(payload))
+    (transcripts_dir / "t1.json").write_text(json.dumps(payload), encoding="utf-8")
 
     con = duckdb.connect()
     con.execute("CREATE SCHEMA raw")

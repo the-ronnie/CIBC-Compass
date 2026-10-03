@@ -216,8 +216,7 @@ def main() -> None:
             },
             indent=1,
             default=str,
-        )
-    )
+        ), encoding="utf-8")
 
     print(
         f"\nops.profile_tables: {len(table_rows)} tables · ops.profile: {len(col_rows)} columns · "

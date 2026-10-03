@@ -13,8 +13,7 @@ def _raw_people(tmp_path):
         "0012345678,1990-01-05,Toronto\n"
         "12345678,05/01/1990,\n"          # leading zeros lost; different date format
         "0012345678,1990-01-05,Toronto\n"  # exact duplicate of row 1
-        "0099999999,,Ottawa\n"
-    )
+        "0099999999,,Ottawa\n", encoding="utf-8")
     con = duckdb.connect()
     con.execute("CREATE SCHEMA raw")
     ingest_csv(con, "people", data_dir=tmp_path, batch_id="ING_TEST")

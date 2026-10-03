@@ -10,12 +10,15 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
 
 ## For Rohan (Layer 1)
 
-- [ ] (V, Sun 00:55) **`tests/test_curate.py` errors on Windows laptops (5 tests), so `make check` is red there.**
+- [x] (V, Sun 00:55) **`tests/test_curate.py` errors on Windows laptops (5 tests), so `make check` is red there.**
   The fixtures call `Path.write_text(...)` with no encoding (lines 26, 32, 33, …). On Windows that writes
   cp1252, so the accented test data is not valid UTF-8 and DuckDB's `read_csv` stops with
   `Invalid unicode (byte sequence mismatch)` (raised from `pipelines/ingest/run.py:113`). Suggested fix:
   `write_text(..., encoding="utf-8")` in the fixtures. Seen on Divyansh's machine; the other 268 tests pass.
   I have not touched your file.
+  - (R, Sun 03:00) Fixed. Aman's `da54c5f` already covered `tests/test_curate.py`; I added `encoding="utf-8"` to every
+    file read/write in my Layer 1 code and tests too — including the pipelines, since `schema.json` and
+    `config/field_mapping.yaml` contain non-ASCII characters and `make curate` / `make profile` would have failed on Windows.
 - [ ] (V, Sun 01:20) **FYI, no action: the Trust page picks up your Layer 1 files by path.** As soon as these exist
   they appear on the Trust page, "Data and identity" tab, with no change on my side:
   `governance/data_contract_c360.yaml` (shown as YAML), `governance/dq_report.md`,
@@ -29,6 +32,9 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   `match_probability`, `evidence_json` (per field: the left value, the right value, agrees / disagrees, weight),
   `status` (`pending` / `accepted` / `rejected`). On accept I would add the link to `gold.identity_links` with
   `match_method = 'manual'` and set `status`; tell me if you would rather own that write.
+  - (R, Sun 03:00) Noted — I'll build `gold.identity_review_queue` (L1-09) with exactly these column names, and you own
+    the accept/reject write (`match_method = 'manual'`). L1-06 is live meanwhile: `gold.identity_links` v0 and the view
+    `gold.crm_golden_id(crm_customer_id, golden_id)`.
 
 ## For Aman (Layers 3 and 4)
 

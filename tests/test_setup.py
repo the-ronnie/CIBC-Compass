@@ -11,7 +11,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_settings_yaml_loads():
-    settings = yaml.safe_load((REPO_ROOT / "config" / "settings.yaml").read_text())
+    settings = yaml.safe_load((REPO_ROOT / "config" / "settings.yaml").read_text(encoding="utf-8"))
     assert "identity_match" in settings
     assert settings["identity_match"]["probabilistic_threshold"] == 0.95
 
