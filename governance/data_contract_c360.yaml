@@ -1,0 +1,245 @@
+# Data contract for the golden customer record (Customer 360) — GOV-01.
+# Structure follows the organisers' example DC-COLL-001 (files/docs/data_contracts/): owner, refresh,
+# quality rules, allowed / not-allowed uses — extended with the full schema, access by role, a
+# freshness SLA, change management and retention.
+#
+# One source of truth: the contract gate (L1-11) reads `quality_rules` from this file and runs them
+# against every new build ({table} = the staging table) before it may replace the published one.
+# Status `draft`: schema and Q1-Q9 are fixed (the gate depends on them); built by L1-10.
+
+id: DC-COLL-360
+title: "Data Contract: gold.c360_customer (golden customer record)"
+version: 0.9.0
+status: draft
+owner: Collections Data Office
+steward: Rohan Agarwal (Layer 1 — Data Product Factory)
+dataset: gold.c360_customer
+grain: one row per golden_id (one real person across CRM, cards, lending, core banking, collections)
+
+description: >
+  The single, de-duplicated view of a collections customer. Built from five source systems that have
+  no shared customer ID: records are standardised (L1-04, from the human-approved field mapping L1-03),
+  linked into golden IDs by exact keys checked against identity, a Splink model and cluster validation
+  (L1-06..L1-08), then each field is taken from the most trustworthy source (survivorship below).
+  Hardship level and evidence come from the hardship radar (L3-07). Protected attributes are never
+  part of this record.
+
+upstream:
+  - {system: CRM, tables: [customers], key: crm_customer_id}
+  - {system: Cards, tables: [card_accounts], key: src_customer_ref}
+  - {system: Lending, tables: [loan_accounts], key: src_customer_ref}
+  - {system: Core banking, tables: [deposit_accounts, external, bureau_history, salary_credit_history], key: "10-digit CIF (src_customer_ref zero-padded, bank_subject_ref)"}
+  - {system: Collections, tables: [collections_cases, promises_to_pay, contact_history], key: coll_customer_ref / crm_customer_id (CRM ID)}
+  - {derived: [gold.identity_links, gold.identity_relationships, features.hardship_radar, account_monthly_snapshot]}
+
+refresh:
+  schedule: daily, published by 06:00 ET (after the overnight CRM, card, lending and core-banking extracts)
+  method: full rebuild into a staging table; the contract gate decides whether it replaces the published table
+  freshness_sla: built_at within 26 hours of use; older than that the app shows the record as stale
+  on_gate_failure: keep the previous published version, log the run to ops.contract_runs, alert the steward
+
+# ----------------------------------------------------------------------------------------------
+# Schema. pii: none | quasi | direct (masked by role, config/roles.yaml). survivorship says which
+# source wins when sources disagree; "survivor CRM record" = the CRM record in the golden ID with the
+# latest effective_from_ts (ties: most recently updated), never a CDC-deleted one.
+# ----------------------------------------------------------------------------------------------
+schema:
+  # Identity and lineage
+  - {name: golden_id, type: VARCHAR, required: true, pii: none, description: "Customer key across all systems", source: gold.identity_links}
+  - {name: survivor_crm_customer_id, type: VARCHAR, required: false, pii: none, description: "CRM record the person fields come from (NULL if the person has no CRM record)", survivorship: "latest effective CRM version"}
+  - {name: crm_customer_ids, type: "VARCHAR[]", required: true, pii: none, description: "All CRM records merged into this person (duplicates)", source: gold.identity_links}
+  - {name: source_ids, type: JSON, required: true, pii: none, description: "Every source key in the person, by system: {crm: [...], cards: [...], lending: [...], core_banking: [...], collections: [...]}", source: gold.identity_links}
+  - {name: source_system_count, type: INTEGER, required: true, pii: none, description: "Number of distinct systems the person appears in"}
+  - {name: match_method, type: VARCHAR, required: true, pii: none, allowed: [exact, probabilistic, unlinked], description: "Weakest link method in the person (probabilistic if any record joined by Splink)"}
+  - {name: match_confidence_min, type: DOUBLE, required: false, pii: none, description: "Lowest link probability inside the person (1.0 = exact keys only; NULL = single record)"}
+  - {name: relationship_count, type: INTEGER, required: true, pii: none, description: "Joint holders, co-borrowers and probable household members linked (never merged)", source: gold.identity_relationships}
+  - {name: field_lineage, type: JSON, required: true, pii: none, description: "For each field group, the source table and rule that supplied it"}
+
+  # Person (masked for roles without sees_direct_pii)
+  - {name: given_name, type: VARCHAR, required: false, pii: direct, survivorship: "survivor CRM record; else bureau; else lending; else cards"}
+  - {name: family_name, type: VARCHAR, required: false, pii: direct, survivorship: "survivor CRM record; else bureau; else lending; else cards; else core banking"}
+  - {name: date_of_birth, type: DATE, required: false, pii: direct, survivorship: "survivor CRM record; else the value most systems agree on"}
+  - {name: primary_phone_e164, type: VARCHAR, required: false, pii: direct, format: "+1XXXXXXXXXX", survivorship: "survivor CRM record; else lending; else core banking (card phones are masked)"}
+  - {name: email, type: VARCHAR, required: false, pii: direct, survivorship: "survivor CRM record"}
+  - {name: postal_code, type: VARCHAR, required: false, pii: quasi, format: "A1A 1A1", survivorship: "survivor CRM record; else most recent bureau address; else lending; else cards"}
+  - {name: fsa, type: VARCHAR, required: false, pii: quasi, description: "First three characters of postal_code"}
+  - {name: province_code, type: VARCHAR, required: false, pii: quasi, survivorship: "survivor CRM record"}
+  - {name: preferred_language, type: VARCHAR, required: false, pii: none, survivorship: "survivor CRM record"}
+  - {name: time_zone, type: VARCHAR, required: false, pii: none, survivorship: "survivor CRM record"}
+
+  # Contact permissions — drive the guardrails in Layer 4; never relaxed by survivorship
+  - {name: consent_call, type: BOOLEAN, required: false, pii: none, survivorship: "survivor CRM record"}
+  - {name: consent_sms, type: BOOLEAN, required: false, pii: none, survivorship: "survivor CRM record"}
+  - {name: consent_email, type: BOOLEAN, required: false, pii: none, survivorship: "survivor CRM record"}
+  - {name: consent_letter, type: BOOLEAN, required: false, pii: none, survivorship: "survivor CRM record"}
+  - {name: consent_autodialer, type: BOOLEAN, required: false, pii: none, survivorship: "survivor CRM record"}
+  - {name: do_not_contact, type: BOOLEAN, required: true, pii: none, description: "TRUE if ANY merged CRM record has national DNCL, internal do-not-call or cease-communication set (most restrictive wins)"}
+  - {name: permitted_call_start_local, type: VARCHAR, required: false, pii: none, survivorship: "survivor CRM record"}
+  - {name: permitted_call_end_local, type: VARCHAR, required: false, pii: none, survivorship: "survivor CRM record"}
+  - {name: third_party_authorised, type: BOOLEAN, required: false, pii: none, description: "Third party, power of attorney or legal representative on file (any merged record)"}
+
+  # Legal holds and status — most restrictive across merged records
+  - {name: deceased_flag, type: BOOLEAN, required: true, pii: none, survivorship: "TRUE if any merged CRM record says so"}
+  - {name: insolvency_flag, type: BOOLEAN, required: true, pii: none, survivorship: "TRUE if any merged CRM record has bankruptcy or consumer proposal"}
+  - {name: fraud_victim_flag, type: BOOLEAN, required: true, pii: none, survivorship: "TRUE if any merged CRM record says so"}
+  - {name: vulnerability_flag, type: BOOLEAN, required: true, pii: none, usage: "safeguard routing only (handle with care); never a model feature", survivorship: "TRUE if any merged CRM record says so"}
+  - {name: customer_status, type: VARCHAR, required: false, pii: none, survivorship: "survivor CRM record"}
+
+  # Products and balances — from the account systems, not the CRM summary
+  - {name: card_account_count, type: INTEGER, required: true, pii: none, source: card_accounts}
+  - {name: loan_account_count, type: INTEGER, required: true, pii: none, source: loan_accounts}
+  - {name: deposit_account_count, type: INTEGER, required: true, pii: none, source: deposit_accounts}
+  - {name: latest_snapshot_date, type: DATE, required: false, pii: none, source: account_monthly_snapshot}
+  - {name: total_balance_latest, type: DOUBLE, required: false, pii: none, survivorship: "sum of each account's balance at its latest month-end snapshot"}
+  - {name: max_dpd_latest, type: INTEGER, required: false, pii: none, survivorship: "highest DPD across accounts at the latest snapshot"}
+
+  # Income — from salary credits, not the declared income on file
+  - {name: salary_credit_avg_3m, type: DOUBLE, required: false, pii: none, source: salary_credit_history, description: "Average monthly salary credits over the last 3 months on record"}
+  - {name: last_salary_credit_date, type: DATE, required: false, pii: none, source: salary_credit_history}
+
+  # Collections
+  - {name: open_case_count, type: INTEGER, required: true, pii: none, source: collections_cases}
+  - {name: open_case_ids, type: "VARCHAR[]", required: true, pii: none, source: collections_cases}
+  - {name: total_overdue_open, type: DOUBLE, required: false, pii: none, source: collections_cases}
+  - {name: max_current_dpd_open, type: INTEGER, required: false, pii: none, source: collections_cases}
+
+  # Credit bureau
+  - {name: bureau_risk_score, type: INTEGER, required: false, pii: none, survivorship: "most recent bureau pull for the person's CIF"}
+  - {name: bureau_pull_date, type: DATE, required: false, pii: none}
+
+  # Hardship (L3-07) — written by gold_enrich after the radar runs
+  - {name: hardship_level, type: VARCHAR, required: false, pii: none, allowed: [none, possible, clear], source: features.hardship_radar, survivorship: "highest level across the person's open cases"}
+  - {name: hardship_reason, type: VARCHAR, required: false, pii: none, source: features.hardship_radar}
+  - {name: hardship_evidence_ids, type: "VARCHAR[]", required: false, pii: none, description: "Note / transcript / transaction IDs behind the level (never the text itself)"}
+  - {name: hardship_signal_conflict, type: BOOLEAN, required: false, pii: none, description: "Contradiction detector: what the customer said and what their money shows disagree -> human review"}
+
+  # Build metadata
+  - {name: built_at, type: TIMESTAMP, required: true, pii: none}
+  - {name: contract_version, type: VARCHAR, required: true, pii: none}
+
+# Never part of this record (config/protected_columns.yaml): gender, marital status, citizenship,
+# household size and dependants, newcomer status and arrival date, accessibility needs, vulnerability
+# type, Canada Child Benefit deposits, accent. Q3 fails the build if any of them appear.
+excluded_protected_attributes: config/protected_columns.yaml
+
+# ----------------------------------------------------------------------------------------------
+# Quality rules Q1-Q9, executed by the contract gate (L1-11) against the staging build.
+# type sql: the query returns `failing` (rows that break the rule); the rule passes when
+#   failing <= max_failing, or failing / checked * 100 <= max_failing_pct.
+# critical -> the build is not published; warning -> published and logged.
+# ----------------------------------------------------------------------------------------------
+quality_rules:
+  - id: Q1
+    name: golden_id is present and unique
+    severity: critical
+    type: sql
+    sql: "SELECT count(*) - count(DISTINCT golden_id) + count_if(golden_id IS NULL) AS failing, count(*) AS checked FROM {table}"
+    max_failing: 0
+
+  - id: Q2
+    name: every open collections case resolves to exactly one golden customer
+    severity: critical
+    type: sql
+    sql: >
+      SELECT count_if(n <> 1) AS failing, count(*) AS checked FROM (
+        SELECT cc.case_id, count(DISTINCT c.golden_id) AS n
+        FROM curated.collections_cases cc
+        LEFT JOIN gold.crm_golden_id g ON g.crm_customer_id = cc.coll_customer_ref
+        LEFT JOIN {table} c ON c.golden_id = g.golden_id
+        WHERE cc.outcome IS NULL GROUP BY 1)
+    max_failing: 0
+
+  - id: Q3
+    name: no protected attribute (or listed proxy kept out of decisions) is a column
+    severity: critical
+    type: no_protected_columns
+    source: config/protected_columns.yaml
+
+  - id: Q4
+    name: schema matches this contract (names and types; no undeclared columns)
+    severity: critical
+    type: schema_match
+    description: Schema drift stops the build; a person approves the change before the contract version is bumped.
+
+  - id: Q5
+    name: no golden customer mixes incompatible identities (DOB and given name must agree pair-wise)
+    severity: critical
+    type: sql
+    sql: "SELECT clusters_still_incompatible AS failing, golden_ids AS checked FROM (SELECT (metrics_json->>'clusters_still_incompatible')::BIGINT AS clusters_still_incompatible, (metrics_json->>'golden_ids')::BIGINT AS golden_ids FROM ops.identity_metrics_pass3)"
+    max_failing: 0
+
+  - id: Q6
+    name: merged CRM records are the same person (precision on held-out national-ID hash)
+    severity: critical
+    type: sql
+    sql: "SELECT 100 - (metrics_json->>'merged_crm_pairs_same_person_pct')::DOUBLE AS failing, 100 AS checked FROM ops.identity_metrics_pass3"
+    max_failing_pct: 2.0
+    description: Target precision >= 98%.
+
+  - id: Q7
+    name: contact-safety fields are never missing
+    severity: critical
+    type: sql
+    sql: "SELECT count_if(do_not_contact IS NULL OR deceased_flag IS NULL OR insolvency_flag IS NULL) AS failing, count(*) AS checked FROM {table}"
+    max_failing: 0
+
+  - id: Q8
+    name: formats valid (E.164 phone, A1A 1A1 postal, DOB in 1900..snapshot, hardship level in list)
+    severity: warning
+    type: sql
+    sql: >
+      SELECT count_if(
+        (primary_phone_e164 IS NOT NULL AND NOT regexp_full_match(primary_phone_e164, '\+1[2-9][0-9]{9}'))
+        OR (postal_code IS NOT NULL AND NOT regexp_full_match(postal_code, '[A-Z][0-9][A-Z] [0-9][A-Z][0-9]'))
+        OR (date_of_birth IS NOT NULL AND date_of_birth NOT BETWEEN DATE '1900-01-01' AND DATE '2026-09-28')
+        OR (hardship_level IS NOT NULL AND hardship_level NOT IN ('none', 'possible', 'clear'))) AS failing,
+        count(*) AS checked FROM {table}
+    max_failing: 0
+
+  - id: Q9
+    name: completeness for people with a CRM record (DOB and a contact channel)
+    severity: warning
+    type: sql
+    sql: >
+      SELECT count_if(date_of_birth IS NULL OR (primary_phone_e164 IS NULL AND email IS NULL)) AS failing,
+             count(*) AS checked FROM {table} WHERE survivor_crm_customer_id IS NOT NULL
+    max_failing_pct: 1.5
+    description: Baseline from L1-05 is MISS-01 (0.49% no DOB) + MISS-02 (0.09% no phone or email).
+
+# ----------------------------------------------------------------------------------------------
+# Use and access
+# ----------------------------------------------------------------------------------------------
+allowed_uses:
+  - collections operations (agents and team leads working a case)
+  - next-best-action decisioning and its plain-English explanations (Layer 4)
+  - analytics and portfolio questions in the Ask page (aggregated, Layer 2)
+  - model training and evaluation (features via the feature store, Layer 3)
+  - audit, fairness testing and model-risk review
+
+not_allowed:
+  - marketing or cross-selling (same restriction as DC-COLL-001)
+  - any decision that uses a protected attribute or a proxy listed in config/protected_columns.yaml
+  - credit decisions outside collections
+  - contacting a customer when do_not_contact, deceased_flag or a legal hold applies
+  - exporting customer-level rows outside the bank's environment
+
+access_by_role:   # mirrors config/roles.yaml; masking is applied in the app and the SQL guard
+  agent:          {rows: own cases only, direct_pii: visible, protected_attributes: never}
+  team_lead:      {rows: own team's cases, direct_pii: visible, protected_attributes: never}
+  analyst:        {rows: aggregates only, direct_pii: masked, protected_attributes: never}
+  data_scientist: {rows: all (for features), direct_pii: masked, protected_attributes: never}
+  auditor:        {rows: all, direct_pii: masked, protected_attributes: "read-only, fairness checks only"}
+
+change_management:
+  versioning: semantic — adding a nullable column = minor; removing/renaming/retyping a column or changing a rule = major
+  breaking_changes: announced to the Layer 2-4 owners before release; the gate (Q4) blocks an unannounced schema change
+  approval: data steward + one consuming-layer owner
+
+retention:
+  published_versions: keep the last 7 daily builds for rollback
+  gate_runs: ops.contract_runs kept for 13 months
+  quarantine: curated._quarantine rows kept 90 days, then summarised in the DQ report
+
+contacts:
+  steward: Rohan Agarwal
+  consumers: [Layer 2 — Deepraj Choudhary, Layers 3-4 — Aman Uniyal, App and governance — Divyansh Pipersaniya]
