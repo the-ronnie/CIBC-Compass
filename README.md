@@ -12,4 +12,4 @@ Load them into your local data/compass.duckdb:
     git restore --source origin/data-exports --worktree -- exports/layer4
     python -m decisioning.import_exports exports/layer4
 
-Exported Sun 04 Oct 2026 02:24 IST by `python -m decisioning.export_gold` + `python -m decisioning.publish_exports`.
+Exported Sun 04 Oct 2026 02:26 IST by `python -m decisioning.export_gold` + `python -m decisioning.publish_exports`.
