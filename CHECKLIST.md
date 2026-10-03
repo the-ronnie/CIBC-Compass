@@ -70,12 +70,12 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 | Layer 1 — Data Product Factory | 3 / 13 | R |
 | Layer 2 — Insight and NLP | 12 / 14 | D |
 | Layer 3 — Feature Store | 5 / 10 (+1 stretch) | A (L3-06 V, L3-07 R) |
-| Layer 4 — Models and Decisioning | 5 / 11 | A |
+| Layer 4 — Models and Decisioning | 6 / 11 | A |
 | App and platform | 2 / 9 | V |
 | Governance deliverables | 0 / 6 | R, V, A |
 | Story (demo, video, deck) | 0 / 3 | V, R |
 | Submission | 0 / 4 | R |
-| **Total** | **35 / 80** | |
+| **Total** | **36 / 80** | |
 
 ## Checkpoints
 
@@ -444,7 +444,7 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 - [ ] **L4-05** · Sun 09:30 — Explanations: SHAP top 3 → plain English, guardrails, evidence, programme, runner-up; LLM polish with fact-check + template fallback · *needs: L4-04, P0-05* **(WIP: Aman)** — template part done: SHAP top 3 → registry `reason` sentences with value and direction, guardrail texts with policy sections, programme + approver, hardship evidence ids, value arithmetic, runner-up with its value (`reason_summary`, `action_why`, `runner_up_why`). Still to do: LLM two-sentence polish + fact-check
 - [x] **L4-06** · Sun 10:00 — Batch scoring + on-open re-score (< 1 s) → `gold.nba_recommendations`, `gold.compass_model_scores` · *needs: L4-05* — done (A, Sun 00:30): `make score` batch = **49 s** for 96,000 cases (SHAP via `shap.TreeExplainer`, Arrow write); `decisioning.score.score_case(case_id, con)` re-scores one case from the online table in **0.05 s** (1.6 s first call while the model loads). **V/D: the app and Ask can call `score_case()` on case open; schema unchanged plus `p_break`, `best_p_rpc`, `hardship_reason`**
 - [ ] **L4-07** · **V** · Sun 10:30 — Approve / modify / override with reason → `ops.decision_log`; approver levels enforced · *needs: L4-06 (build UI against the L4-02 v0 table before then)*
-- [ ] **L4-08** · Sun 12:00 — Hold-out evaluation vs incumbent `model_scores`; IPW policy value; business value in CAD (A + R) · *needs: L4-03*
+- [x] **L4-08** · Sun 12:00 — Hold-out evaluation vs incumbent `model_scores`; IPW policy value; business value in CAD (A + R) · *needs: L4-03* — done (A, Sun 00:40): `make evaluate` → `docs/model_evaluation.md` + `ops.evaluation`. **Cure 30d on the same 68,299 hold-out cases: Compass AUC 0.787 vs incumbent cure_30d v2.3 0.712; Brier 0.162 vs 0.225** (incumbent's first score is a median 15 days after open, so this favours it). **Promise break: 0.954 vs incumbent ptp_break v2.1 0.695** (32,869 promises). **Policy value on the randomised cells (IPW, unbiased): Compass contacts 49% fewer cases, cure 0.270 vs 0.272 when contacting everyone (Δ −0.003, 95% CI −0.024 to +0.015) → $12,161/month contact cost saved, cure change not distinguishable from 0.** Deck slide 8 numbers: all in `docs/model_evaluation.md`
 - [ ] **L4-09** · Sun 13:00 — Fairness: four-fifths ratio + proxy check (auditor only) · *needs: L4-06*
 - [ ] **L4-10** · Sun 14:00 — Model card(s), OSFI E-23 style · *needs: L4-08, L4-09*
 - [ ] **L4-11** · Sun 14:00 — Monitoring view: override rate, hardship routed, cap breaches, PSI · *needs: L4-07, L3-09*

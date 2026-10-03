@@ -1,4 +1,4 @@
-.PHONY: setup ingest profile curate match gold features train score app benchmark test check all l2store
+.PHONY: setup ingest profile curate match gold features train score app benchmark test check all l2store evaluate
 
 setup:
 	pip install -r requirements.txt
@@ -33,6 +33,9 @@ train:
 
 score:
 	python3 -m decisioning.score
+
+evaluate:
+	python3 -m decisioning.evaluate
 
 app:
 	streamlit run app/Home.py
