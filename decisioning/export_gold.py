@@ -17,6 +17,7 @@ TABLES = [
     "gold.nba_recommendations",
     "gold.compass_model_scores",
     "features.hardship_radar",
+    "features.hardship_radar_customer",
     "features.case_context",
     "features.feature_catalogue_trust",
     "features.drift_psi",

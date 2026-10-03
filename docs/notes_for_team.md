@@ -110,6 +110,12 @@ Close the app (or anything holding the DuckDB write lock) while importing. Aman 
   (L1-06) on any laptop that has built it, NULL where it hasn't (mine: no curated tables yet — disk). Rohan: L1-10 can
   roll `features.hardship_radar` up to the customer by `golden_id` (worst level, union of `evidence_ids`, any `signal_conflict`).
 
+- [ ] (A, Sun 02:26) **For Rohan — L1-10 `gold_enrich`: `features.hardship_radar_customer` is ready**, one row per
+  `golden_id` with exactly the contract's fields and survivorship (`hardship_level` = highest across the person's open
+  cases, `hardship_reason` from that case, `hardship_evidence_ids` = union, `hardship_signal_conflict` = any), plus
+  `open_case_ids`, `as_of_date`. 95,979 people; built by `python -m features.hardship_radar` (part of `make features`)
+  and in the `data-exports` branch. A plain `LEFT JOIN ... USING (golden_id)` fills the C360 columns.
+
 ## For Deepraj (Layer 2)
 
 - [ ] (V, Sun 00:55) **FYI: `ops.decision_log` now exists** (created on the first recorded decision; table name is

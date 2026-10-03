@@ -23,8 +23,10 @@ Contradiction detector (signal_conflict = true → human review, both sides show
     income_drop_not_disclosed     payroll stopped / fell by half but a recent call
                                   recorded no hardship
 
-Writes features.hardship_radar (one row per open case). L1-10 (gold_enrich)
-copies hardship_level / evidence into gold.c360_customer.
+Writes features.hardship_radar (one row per open case) and
+features.hardship_radar_customer (one row per golden_id, contract survivorship:
+highest level, union of evidence, any conflict) for L1-10 gold_enrich to copy
+into gold.c360_customer.
 Run: python -m features.hardship_radar
 """
 
@@ -176,7 +178,32 @@ def build_radar(con) -> int:
             "FROM gold.crm_golden_id g WHERE g.crm_customer_id = h.crm_customer_id"
         )
     con.execute("UPDATE features.hardship_radar SET signal_conflict = conflict_type IS NOT NULL")
+    build_customer_rollup(con)
     return con.execute("SELECT count(*) FROM features.hardship_radar").fetchone()[0]
+
+
+def build_customer_rollup(con) -> int:
+    """One row per person for the golden C360 (L1-10 gold_enrich), following the
+    data contract's survivorship: highest level across the person's open cases,
+    the reason from that case, union of evidence ids, any contradiction."""
+    con.execute(
+        """
+        CREATE OR REPLACE TABLE features.hardship_radar_customer AS
+        SELECT
+            coalesce(golden_id, 'CRM:' || crm_customer_id)                          AS golden_id,
+            CASE max(CASE hardship_level WHEN 'clear' THEN 2 WHEN 'possible' THEN 1 ELSE 0 END)
+                 WHEN 2 THEN 'clear' WHEN 1 THEN 'possible' ELSE 'none' END        AS hardship_level,
+            arg_max(hardship_reason,
+                    CASE hardship_level WHEN 'clear' THEN 2 WHEN 'possible' THEN 1 ELSE 0 END) AS hardship_reason,
+            list_distinct(flatten(list(evidence_ids)))                              AS hardship_evidence_ids,
+            bool_or(signal_conflict)                                                AS hardship_signal_conflict,
+            list(DISTINCT case_id)                                                  AS open_case_ids,
+            max(as_of_date)                                                         AS as_of_date
+        FROM features.hardship_radar
+        GROUP BY 1
+        """
+    )
+    return con.execute("SELECT count(*) FROM features.hardship_radar_customer").fetchone()[0]
 
 
 def summary(con) -> list[tuple]:
