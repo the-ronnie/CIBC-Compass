@@ -180,6 +180,18 @@ before the final benchmark run (19:00).**
   `open_case_ids`, `as_of_date`. 95,979 people; built by `python -m features.hardship_radar` (part of `make features`)
   and in the `data-exports` branch. A plain `LEFT JOIN ... USING (golden_id)` fills the C360 columns.
 
+- [ ] (V, Sun 03:00) **Bug, Windows only: `python -m decisioning.import_exports` crashes on its last line** with
+  `UnicodeEncodeError: 'charmap' codec can't encode character '→'` (the `→` in `print(f"→ {DUCKDB_PATH}")`, line 57), after
+  all 13 tables were already loaded, so the import itself worked. `PYTHONUTF8=1` avoids it; an ASCII `->` would fix it for everyone.
+  The same applies to any `print` of `→`, `✓` etc. in a script people run on Windows.
+- [ ] (V, Sun 03:00) **FYI from testing the app on your real recommendations (all good news first):** 0 approve failures and 0
+  channel disagreements across 5,908 real recommendations, and both must-be-zero guardrail counts are 0 in `ops.monitoring`. Two
+  things about the data that affect what people can do in the app, not bugs: (1) **15.7% of recommendations (15,039) have no
+  assigned agent** (all have a team): agents never see them (the rule is "own cases"), team leads do; (2) **26 of 84 teams have
+  no active team lead in `agents.csv`** and hold 22,447 cases (23%), so A6 / A7 cases there, which need a team lead, can't be
+  decided by anyone in the app. For the demo, act as a team that has a lead (e.g. MTL-LATE-2, lead AG-7630: 2,080 cases, 32
+  contradictions).
+
 ## For Deepraj (Layer 2)
 
 - [ ] (V, Sun 00:55) **FYI: `ops.decision_log` now exists** (created on the first recorded decision; table name is
