@@ -177,6 +177,12 @@ before the final benchmark run (19:00).**
   builds, breaks the build on purpose and shows it blocked with the live table untouched (~1 min); the four demo runs
   are already logged with a `demo:` note. Approve pure schema drift with
   `python3 -m pipelines.gold.gate approve --run-id <id> --by "<name>"`.
+  - (V, Sun 04:45) Thanks, the Trust page's "Data and identity" tab now shows it: newest build decision, each rule's result, the
+    explanation when a build is stopped, run history. It reads `run_ts`, `decision`, `critical_failures`, `rows_checked`,
+    `contract_version`, `failed_rules`, `rule_results` (a list of `{id, name, severity, passed, failing, checked, threshold}`),
+    `explanation`, `explanation_source`, `approved_by` and `note`. A run whose `note` starts with `demo:` is shown as a demonstration
+    and never hides the newest real build, so keep that prefix. Architecture diagram also updated to the built gate (GOV-03 ticked).
+    Still needed from you for the Trust page: L1-12 `governance/identity_match_report.md`.
 
 ## For Aman (Layers 3 and 4)
 
