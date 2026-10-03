@@ -16,6 +16,11 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   `Invalid unicode (byte sequence mismatch)` (raised from `pipelines/ingest/run.py:113`). Suggested fix:
   `write_text(..., encoding="utf-8")` in the fixtures. Seen on Divyansh's machine; the other 268 tests pass.
   I have not touched your file.
+- [ ] (V, Sun 01:20) **FYI, no action: the Trust page picks up your Layer 1 files by path.** As soon as these exist
+  they appear on the Trust page, "Data and identity" tab, with no change on my side:
+  `governance/data_contract_c360.yaml` (shown as YAML), `governance/dq_report.md`,
+  `governance/identity_match_report.md` (rendered as Markdown), and the table `ops.contract_runs` (latest 20 rows,
+  all columns, newest first by the first column, so put the run timestamp first).
 
 ## For Aman (Layers 3 and 4)
 
@@ -55,3 +60,7 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
 - [ ] (V, Sun 00:55) **FYI: `ops.decision_log` now exists** (created on the first recorded decision; table name is
   already in `insight/guard.py::_OPS_TABLES`). Questions like "how many recommendations were overridden" can
   use it once rows exist. Column list is in the Aman section above.
+- [ ] (V, Sun 01:20) **The Trust page reads `benchmark/dev_scores.json` by key**: `mean_score`, `dev_questions`,
+  `leave_one_out`, `own_approximation_of_rubric`, `by_route` (`{route: {mean, n}}`), `by_difficulty`, `weakest`
+  (list of dicts). It shows your "NOT the official scorer" wording as a warning. If you change the file's shape,
+  tell me (or keep those keys) so the page doesn't break.
