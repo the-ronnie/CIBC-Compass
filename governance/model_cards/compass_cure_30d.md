@@ -1,6 +1,6 @@
 # Model card — `compass_cure_30d` v1.1.0
 
-Trained 2026-10-04T01:03:47 · LightGBM binary classifier + isotonic calibration · owner Aman Uniyal
+Trained 2026-10-04T02:07:25 · LightGBM binary classifier + isotonic calibration · owner Aman Uniyal
 
 ## Purpose and approved use
 
@@ -28,13 +28,13 @@ Estimates the probability that a delinquent collections case returns to current 
 | bureau | structured | 5 | v1 |
 | call_signals | text | 5 | v1 |
 
-Point-in-time on recorded time; offline/online parity checked on every build. Largest drivers (gain): `card_cash_advance_6m`, `ptp_to_overdue_ratio_avg_12m`, `inbound_contacts_12m`, `days_since_last_rpc`, `revolving_utilisation_latest`, `entry_overdue`.
+Point-in-time on recorded time; offline/online parity checked on every build. Largest drivers (gain): `card_cash_advance_6m`, `ptp_to_overdue_ratio_avg_12m`, `inbound_contacts_12m`, `revolving_utilisation_latest`, `days_since_last_rpc`, `entry_overdue`.
 
 ## Performance (hold-out, `docs/model_evaluation.md`)
 
-- AUC 0.858, Brier 0.129 on all hold-out decisions; by age: day 0 0.849, day 7 0.857, day 14 0.860, day 30 0.875, day 45 0.892, day 60 0.909
-- vs incumbent `cure_30d` v2.3 on the same 68,299 cases: AUC **0.853 vs 0.712**, Brier **0.123 vs 0.225** (incumbent scored a median 15 days later).
-- Policy value on the randomised cells: contacting 61% of cases gives a 30-day cure of 0.263 vs 0.266 contacting everyone (difference CI -0.016 to +0.013); $9,507/month contact cost saved.
+- AUC 0.863, Brier 0.127 on all hold-out decisions; by age: day 0 0.854, day 7 0.863, day 14 0.864, day 30 0.880, day 45 0.896, day 60 0.914
+- vs incumbent `cure_30d` v2.3 on the same 68,299 cases: AUC **0.858 vs 0.712**, Brier **0.121 vs 0.225** (incumbent scored a median 15 days later).
+- Policy value on the randomised cells: contacting 61% of cases gives a 30-day cure of 0.263 vs 0.266 contacting everyone (difference CI -0.018 to +0.010); $9,507/month contact cost saved.
 
 ## Fairness
 
@@ -49,7 +49,7 @@ See `governance/fairness_report.md`: four-fifths ratios on recommended actions b
 
 ## Drift at card time
 
-PSI training vs today's open book: watch 7, shifted 25, stable 24 (`features.drift_psi`). Most shift is expected — the open book is older and deeper in the hardship wave than the training mix.
+PSI training vs today's open book: watch 10, shifted 25, stable 21 (`features.drift_psi`). Most shift is expected — the open book is older and deeper in the hardship wave than the training mix.
 
 ## Governance
 

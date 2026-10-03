@@ -18,24 +18,24 @@ One action per open case per day (A0 wait · A1 digital reminder · A2 call in b
 
 | self-cure segment | uplift | 95% CI | used (shrunk) |
 |---|---|---|---|
-| 0.00–0.18 | +0.0034 | -0.0151 to +0.0218 | 0.0027 |
-| 0.18–0.34 | +0.0061 | -0.0222 to +0.0343 | 0.0027 |
-| 0.34–0.62 | +0.0034 | -0.0247 to +0.0316 | 0.0027 |
-| 0.62–0.81 | +0.0043 | -0.0281 to +0.0366 | 0.0027 |
-| 0.81–1.00 | -0.0213 | -0.0444 to +0.0018 | 0.0027 |
+| 0.00–0.18 | +0.0017 | -0.0166 to +0.0201 | 0.0027 |
+| 0.18–0.35 | +0.0044 | -0.0248 to +0.0335 | 0.0027 |
+| 0.35–0.64 | +0.0025 | -0.0246 to +0.0296 | 0.0027 |
+| 0.64–0.81 | -0.0069 | -0.0360 to +0.0222 | 0.0027 |
+| 0.81–1.00 | -0.0141 | -0.0390 to +0.0109 | 0.0027 |
 
 ## Today's mix (open cases)
 
 | action | cases |
 |---|---|
-| A0 Wait / no contact (monitor for self-cure) | 37,338 |
-| A1 Digital reminder with payment link | 20,569 |
-| A2 Call in the best time slot | 1,161 |
-| A3 Offer a payment plan | 1,137 |
-| A4 Offer a hardship programme | 25,564 |
-| A5 Promise-to-pay reminder | 141 |
+| A0 Wait / no contact (monitor for self-cure) | 37,312 |
+| A1 Digital reminder with payment link | 20,477 |
+| A2 Call in the best time slot | 1,153 |
+| A3 Offer a payment plan | 1,148 |
+| A4 Offer a hardship programme | 25,567 |
+| A5 Promise-to-pay reminder | 149 |
 | A6 Pause collections for dispute | 2,881 |
-| A7 Escalate (senior agent / legal review) | 7,209 |
+| A7 Escalate (senior agent / legal review) | 7,313 |
 
 ## Assumptions to validate live
 

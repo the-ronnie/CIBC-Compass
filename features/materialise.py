@@ -25,7 +25,7 @@ import time
 
 import duckdb
 
-from features.db import connect, snapshot_date
+from features.db import _table_exists, connect, snapshot_date
 from features.registry import FeatureGroup, load_registry
 
 KEY = ["case_id", "as_of_date"]
@@ -59,20 +59,43 @@ def stage_maps(con: duckdb.DuckDBPyConnection) -> dict:
     """Key bridges the payment and bureau groups need until gold.identity_links
     (L1) replaces them: account -> CRM from the monthly snapshots, and core
     banking CIF -> CRM through the deposit accounts that receive salary credits."""
+    if _table_exists(con, "gold", "crm_golden_id"):
+        con.execute(
+            """
+            CREATE OR REPLACE TABLE features._crm_alias AS
+            SELECT a.crm_customer_id, b.crm_customer_id AS alias_crm
+            FROM gold.crm_golden_id a JOIN gold.crm_golden_id b USING (golden_id)
+            """
+        )
+    else:
+        con.execute(
+            "CREATE OR REPLACE TABLE features._crm_alias AS "
+            "SELECT DISTINCT coll_customer_ref AS crm_customer_id, coll_customer_ref AS alias_crm FROM src.collections_cases"
+        )
     con.execute(
         "CREATE OR REPLACE TABLE features._acct_map AS "
         "SELECT DISTINCT account_id, crm_customer_id FROM src.account_monthly_snapshot"
     )
-    con.execute(
+    via_identity = ""
+    if _table_exists(con, "gold", "identity_links"):  # L1-06: CIF nodes (deposit + bureau) -> golden_id -> CRM
+        via_identity = """
+        UNION
+        SELECT l.source_key AS cif, g.crm_customer_id
+        FROM gold.identity_links l JOIN gold.crm_golden_id g USING (golden_id)
+        WHERE l.source_system = 'core_banking'
         """
+    con.execute(
+        f"""
         CREATE OR REPLACE TABLE features._cif_map AS
         SELECT DISTINCT d.src_customer_ref AS cif, s.crm_customer_id
         FROM (SELECT DISTINCT deposit_account_id, crm_customer_id FROM src.salary_credit_history) s
         JOIN src.deposit_accounts d USING (deposit_account_id)
         WHERE d.src_customer_ref IS NOT NULL
+        {via_identity}
         """
     )
     return {
+        "crm_aliases": con.execute("SELECT count(*) - count(DISTINCT crm_customer_id) FROM features._crm_alias").fetchone()[0],
         "accounts": con.execute("SELECT count(*) FROM features._acct_map").fetchone()[0],
         "cifs": con.execute("SELECT count(*) FROM features._cif_map").fetchone()[0],
     }
@@ -131,9 +154,20 @@ def build_features(
 ) -> int:
     """Run every registered group over `spine` and write one wide table."""
     groups = groups or load_registry()
+    # Customer history follows the person, not one CRM record: the alias spine
+    # has one row per case per CRM ID sharing its golden_id (just itself until
+    # L1-06 has been built on this laptop).
+    con.execute(
+        f"""
+        CREATE OR REPLACE TEMP TABLE _spine_alias AS
+        SELECT s.case_id, s.as_of_date, coalesce(a.alias_crm, s.crm_customer_id) AS crm_customer_id
+        FROM {spine} s LEFT JOIN features._crm_alias a ON a.crm_customer_id = s.crm_customer_id
+        """
+    )
     parts = []
     for g in groups:
-        con.execute(f"CREATE OR REPLACE TEMP TABLE _grp_{g.name} AS {g.sql_text().replace('{spine}', spine)}")
+        sql = g.sql_text().replace("{spine_alias}", "_spine_alias").replace("{spine}", spine)
+        con.execute(f"CREATE OR REPLACE TEMP TABLE _grp_{g.name} AS {sql}")
         parts.append((g, f"_grp_{g.name}"))
     select_cols = ["s.case_id", "s.crm_customer_id", "s.as_of_date"]
     joins = []

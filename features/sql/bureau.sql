@@ -4,6 +4,7 @@
 -- that receive salary credits (replaced by gold.identity_links once published).
 -- Only pulls dated before as_of_date.
 -- {spine}: case_id, crm_customer_id, as_of_date
+-- {spine_alias}: same, one row per case per CRM ID of the same person (golden_id, L1-06)
 WITH b AS (
     SELECT m.crm_customer_id, TRY_CAST(h.pull_date AS DATE) AS pull_date,
            TRY_CAST(h.risk_score AS INTEGER)              AS risk_score,
@@ -16,7 +17,7 @@ WITH b AS (
 ranked AS (
     SELECT s.case_id, s.as_of_date, b.risk_score, b.inquiries, b.delinquent_trades, b.utilisation,
            row_number() OVER (PARTITION BY s.case_id, s.as_of_date ORDER BY b.pull_date DESC) AS rn
-    FROM {spine} s
+    FROM {spine_alias} s
     JOIN b ON b.crm_customer_id = s.crm_customer_id AND b.pull_date < s.as_of_date
 )
 SELECT s.case_id, s.as_of_date,

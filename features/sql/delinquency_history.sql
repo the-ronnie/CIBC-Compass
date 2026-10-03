@@ -4,6 +4,7 @@
 -- Only snapshots dated before as_of_date and earlier cases whose outcome was
 -- recorded before as_of_date are used.
 -- {spine}: case_id, crm_customer_id, as_of_date
+-- {spine_alias}: same, one row per case per CRM ID of the same person (golden_id, L1-06)
 WITH snap AS (
     SELECT
         crm_customer_id,
@@ -24,7 +25,7 @@ sn AS (
         max(x.dpd) FILTER (WHERE x.month_end >= s.as_of_date - INTERVAL 365 DAY)          AS max_dpd_12m,
         count(*) FILTER (WHERE x.dpd > 0 AND x.month_end >= s.as_of_date - INTERVAL 365 DAY) AS delinquent_snapshots_12m,
         max(x.month_end)                                                                 AS latest_snapshot
-    FROM {spine} s
+    FROM {spine_alias} s
     LEFT JOIN snap x
            ON x.crm_customer_id = s.crm_customer_id
           AND x.month_end < s.as_of_date
@@ -40,7 +41,7 @@ latest AS (
           / nullif(sum(x.limit_amt) FILTER (WHERE x.product_type IN ('card', 'loc', 'heloc')), 0) AS revolving_utilisation_latest,
         sum(x.payment_made) / nullif(sum(x.minimum_due), 0)                  AS payment_to_minimum_latest,
         count(DISTINCT x.product_type)                                       AS credit_product_types
-    FROM {spine} s
+    FROM {spine_alias} s
     JOIN sn USING (case_id, as_of_date)
     JOIN snap x
       ON x.crm_customer_id = s.crm_customer_id
@@ -55,7 +56,7 @@ prior AS (
         avg((coalesce(TRY_CAST(p.cure_flag AS BOOLEAN), false)
              AND TRY_CAST(p.days_to_cure AS INTEGER) <= 30)::INTEGER)        AS prior_cure_30d_rate,
         max(TRY_CAST(p.hardship_flag AS BOOLEAN)::INTEGER)                   AS prior_hardship_case
-    FROM {spine} s
+    FROM {spine_alias} s
     JOIN src.collections_cases p
       ON p.coll_customer_ref = s.crm_customer_id
      AND p.case_id <> s.case_id

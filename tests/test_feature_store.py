@@ -101,7 +101,7 @@ def _promise_features(con):
         r[0]: r
         for r in con.execute(
             "SELECT case_id, ptp_made_12m, ptp_kept_12m, ptp_broken_12m FROM ("
-            + sql.replace("{spine}", "features.spine")
+            + sql.replace("{spine_alias}", "features.spine").replace("{spine}", "features.spine")
             + ") ORDER BY case_id"
         ).fetchall()
     }
@@ -123,3 +123,19 @@ def test_adding_later_data_does_not_change_past_features(toy_con):
     )
     after = _promise_features(toy_con)["CASE-A"]
     assert before == after  # leakage test: a past as_of_date is frozen
+
+
+def test_alias_spine_counts_a_persons_other_crm_record(toy_con):
+    """Two CRM records of one person (same golden_id): promises on either count once."""
+    toy_con.execute(
+        "INSERT INTO src.promises_to_pay VALUES "
+        "('P9', 'C1-DUP', '2026-01-10 10:00:00', '2026-01-25 00:00:00', 'broken', '0.4')"
+    )
+    toy_con.execute(
+        "CREATE TABLE features.spine_alias AS SELECT case_id, as_of_date, crm_customer_id FROM features.spine "
+        "UNION ALL SELECT case_id, as_of_date, 'C1-DUP' FROM features.spine"
+    )
+    sql = (REPO_ROOT / "features" / "sql" / "promise_history.sql").read_text(encoding="utf-8")
+    sql = sql.replace("{spine_alias}", "features.spine_alias").replace("{spine}", "features.spine")
+    rows = dict(toy_con.execute(f"SELECT case_id, ptp_broken_12m FROM ({sql})").fetchall())
+    assert rows["CASE-A"] == 2   # P1 (own record) + P9 (the duplicate record)

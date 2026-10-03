@@ -5,6 +5,7 @@
 -- are used. employer_flag = 'N' rows are non-payroll income (EI, CPP, transfers).
 -- m1 = the latest complete month, m2..m4 = the three before it.
 -- {spine}: case_id, crm_customer_id, as_of_date
+-- {spine_alias}: same, one row per case per CRM ID of the same person (golden_id, L1-06)
 WITH sc AS (
     SELECT
         crm_customer_id,
@@ -25,7 +26,7 @@ m AS (
         sc.first_credit_date,
         sc.month_end,
         date_diff('month', sc.month_end, last_day(s.as_of_date - INTERVAL 1 MONTH)) + 1 AS months_back
-    FROM {spine} s
+    FROM {spine_alias} s
     JOIN sc
       ON sc.crm_customer_id = s.crm_customer_id
      AND sc.month_end < s.as_of_date

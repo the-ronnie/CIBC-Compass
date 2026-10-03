@@ -10,6 +10,7 @@
 -- Only statements whose due date and instalments whose due / PAD date fell
 -- before as_of_date are used.
 -- {spine}: case_id, crm_customer_id, as_of_date
+-- {spine_alias}: same, one row per case per CRM ID of the same person (golden_id, L1-06)
 WITH card AS (
     SELECT m.crm_customer_id, TRY_CAST(cs.due_date AS DATE) AS due_date,
            TRY_CAST(cs.min_paid_flag AS BOOLEAN) AS min_paid,
@@ -25,7 +26,7 @@ card_f AS (
                     ELSE date_diff('day', c.due_date, s.as_of_date)          -- still unpaid on as_of_date
                END)                            AS card_avg_days_late_6m,
            (sum(c.cash_adv) > 0)::INTEGER      AS card_cash_advance_6m
-    FROM {spine} s
+    FROM {spine_alias} s
     JOIN card c ON c.crm_customer_id = s.crm_customer_id
                AND c.due_date < s.as_of_date AND c.due_date >= s.as_of_date - INTERVAL 183 DAY
     GROUP BY s.case_id, s.as_of_date
@@ -41,7 +42,7 @@ loan_f AS (
            count(*) FILTER (WHERE l.pad_result = 'nsf' AND l.pad_date < s.as_of_date)                 AS pad_nsf_6m,
            count(*) FILTER (WHERE l.paid_date IS NULL OR l.paid_date >= s.as_of_date            -- unpaid as of then
                                   OR l.paid_date > l.due_date + INTERVAL 3 DAY)                    AS loan_late_instalments_6m
-    FROM {spine} s
+    FROM {spine_alias} s
     JOIN loan l ON l.crm_customer_id = s.crm_customer_id
                AND l.due_date < s.as_of_date AND l.due_date >= s.as_of_date - INTERVAL 183 DAY
     GROUP BY s.case_id, s.as_of_date
