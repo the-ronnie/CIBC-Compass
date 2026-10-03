@@ -5,7 +5,10 @@ One screen for one customer, assembled from what Layer 1 and Layer 4 have built:
   gold.identity_links          every source record (CRM, cards, lending, core banking) that is this person,
                                with how it was linked and how sure we are
   gold.identity_relationships  joint holders, co-borrowers, probable relatives: linked, never merged
-  curated.customers            contact rules and consents (and, for roles that may see them, personal details)
+  gold.c360_customer           the golden record: one row per person, survivorship done (L1-10): contact rules, consents,
+                               status and (for roles that may see them) personal details
+  curated.customers            the same from the CRM records themselves: used until gold.c360_customer is built, and
+                               for the few CRM details the golden record does not carry (city, segment, push consent...)
   curated.card/loan/deposit    the products they hold
   gold.nba_recommendations     their open cases and what the system recommends
   features.hardship_radar      what they said and what their money shows
@@ -53,6 +56,29 @@ PERSONAL_COLUMNS = [
     "customer_since_date", "segment", "product_count",
 ]
 PROFILE_COLUMNS = PERSONAL_COLUMNS + STATUS_COLUMNS + CONTACT_COLUMNS
+
+# The golden record (gold.c360_customer, governance/data_contract_c360.yaml) names a few of these differently. A short
+# whitelist again: no postal code, no hardship fields, nothing protected. Renamed to the CRM names so one page serves both.
+C360_PROFILE = [
+    "given_name", "family_name", "date_of_birth", "primary_phone_e164", "email", "province_code",
+    "preferred_language", "time_zone", "consent_call", "consent_sms", "consent_email", "consent_letter",
+    "consent_autodialer", "do_not_contact", "do_not_call", "permitted_call_start_local", "permitted_call_end_local",
+    "third_party_authorised", "deceased_flag", "insolvency_flag", "fraud_victim_flag", "vulnerability_flag",
+    "customer_status",
+]
+C360_RENAME = {
+    "given_name": "first_name", "family_name": "last_name",
+    "do_not_contact": "cease_communication_flag",  # a written cease request: calls, texts and emails (POL-COLL-001 5.4)
+    "do_not_call": "internal_do_not_call_flag",  # internal do-not-call or cease; the national list is not in it (5.3)
+    "third_party_authorised": "third_party_authorised_flag",
+}
+# What the golden record does not carry, taken from the CRM record that won survivorship.
+CRM_EXTRA_COLUMNS = [
+    "city", "customer_since_date", "segment", "product_count", "consent_push", "consent_call_mobile",
+    "voicemail_permitted", "contact_at_work_permitted", "sunday_contact_permitted", "preferred_channel",
+    "preferred_contact_window_start", "preferred_contact_window_end", "preferred_contact_days",
+    "correspondence_language",
+]
 
 LINK_TEXT = {
     "splink:auto_link": "probabilistic match (Splink), above the auto-link threshold",
@@ -246,8 +272,56 @@ def relationships(con: duckdb.DuckDBPyConnection, golden_id: str) -> pd.DataFram
 
 
 def profile(con: duckdb.DuckDBPyConnection, golden_id: str, role: str) -> pd.DataFrame:
-    """The CRM record(s) for this person: contact rules, consents, status and (per role) personal details.
-    A person can have two CRM records; the newest comes first. Masked for the role before it is returned."""
+    """The customer's contact rules, consents, status and (per role) personal details, masked for the role.
+    From the golden record (one row, survivorship done) once Layer 1 has built it for this person; until then
+    from the CRM records themselves (a person can have two; the newest comes first)."""
+    df = _profile_from_golden(con, golden_id)
+    if df is None:
+        df = _profile_from_crm(con, golden_id)
+    return mask_columns(df, role) if not df.empty else df
+
+
+def crm_record_count(prof: pd.DataFrame) -> int:
+    """How many CRM records this person has: the golden record says so, the fallback has one row for each."""
+    if prof.empty:
+        return 0
+    n = prof.iloc[0].get("crm_record_count")
+    try:
+        return len(prof) if n is None or pd.isna(n) else int(n)
+    except (TypeError, ValueError):
+        return len(prof)
+
+
+def _profile_from_golden(con: duckdb.DuckDBPyConnection, golden_id: str) -> pd.DataFrame | None:
+    if not table_exists(con, "gold", "c360_customer"):
+        return None
+    have = _columns(con, "gold", "c360_customer")
+    cols = [c for c in C360_PROFILE if c in have]
+    if "golden_id" not in have or not cols:
+        return None
+    survivor = "g.survivor_crm_customer_id" if "survivor_crm_customer_id" in have else "NULL"
+    count = "coalesce(len(g.crm_customer_ids), 0)" if "crm_customer_ids" in have else "NULL"
+    df = con.execute(
+        f"SELECT {survivor} AS crm_customer_id, {count} AS crm_record_count, {', '.join('g.' + c for c in cols)} "
+        f"FROM gold.c360_customer g WHERE g.golden_id = ?", [golden_id],
+    ).df()
+    if df.empty:  # built after the golden record, or not a person it covers: the CRM records still tell us
+        return None
+    df = df.rename(columns=C360_RENAME)
+    key = df.at[0, "crm_customer_id"]
+    if key is not None and not pd.isna(key) and table_exists(con, "curated", "customers"):
+        crm_have = _columns(con, "curated", "customers")
+        extra = [c for c in CRM_EXTRA_COLUMNS if c in crm_have and c not in df.columns]
+        if extra:
+            row = con.execute(f"SELECT {', '.join(extra)} FROM curated.customers WHERE crm_customer_id = ?", [key]).df()
+            if not row.empty:
+                for c in extra:
+                    df[c] = row.at[0, c]
+    df["profile_source"] = "gold.c360_customer"
+    return df
+
+
+def _profile_from_crm(con: duckdb.DuckDBPyConnection, golden_id: str) -> pd.DataFrame:
     if not table_exists(con, "curated", "customers"):
         return pd.DataFrame()
     have = _columns(con, "curated", "customers")
@@ -258,7 +332,8 @@ def profile(con: duckdb.DuckDBPyConnection, golden_id: str, role: str) -> pd.Dat
         f"WHERE c.crm_customer_id IN (SELECT source_key FROM gold.identity_links WHERE golden_id = ? AND source_system = 'crm') "
         f"ORDER BY {order}", [golden_id],
     ).df()
-    return mask_columns(df, role)
+    df["profile_source"] = "curated.customers"
+    return df
 
 
 def accounts(con: duckdb.DuckDBPyConnection, golden_id: str) -> pd.DataFrame:
@@ -307,14 +382,15 @@ def contact_rules(profile_row: Mapping) -> list[str]:
 
     out = []
     if on("cease_communication_flag"):
-        out.append("STOP: the customer has asked for no communication (cease-communication).")
+        out.append("STOP calls, texts and emails: the customer made a written cease-communication request. "
+                   "Required letters and statements continue.")
     if on("deceased_flag"):
         out.append("STOP: the customer is recorded as deceased.")
-    if on("bankruptcy_flag") or on("consumer_proposal_flag"):
-        out.append("STOP: bankruptcy or consumer proposal on file; collections contact is paused.")
+    if on("insolvency_flag") or on("bankruptcy_flag") or on("consumer_proposal_flag"):
+        out.append("STOP: bankruptcy or consumer proposal on file; all collection contact stops (stay of proceedings).")
     if on("legal_representative_flag") or on("credit_counselling_agency_flag") or on("third_party_authorised_flag"):
         out.append("Contact goes through the customer's representative, not the customer.")
-    if on("internal_do_not_call_flag"):
+    if on("internal_do_not_call_flag") and not on("cease_communication_flag"):
         out.append("Do not call: internal do-not-call.")
     if off("consent_call"):
         out.append("No consent to be called.")

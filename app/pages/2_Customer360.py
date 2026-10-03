@@ -114,10 +114,12 @@ t_profile, t_ident, t_products, t_cases, t_related = st.tabs(
 # ---------------------------------------------------------------------------
 with t_profile:
     if prof.empty:
-        not_ready_notice("The CRM profile", "L1-04 has built curated.customers")
+        not_ready_notice("The customer profile", "L1-10 has built gold.c360_customer (make gold)")
     else:
-        if len(prof) > 1:
-            st.caption(f"This person has {len(prof)} CRM records (a duplicate that was merged); the newest is shown.")
+        n_crm = c3.crm_record_count(prof)
+        if n_crm > 1:
+            st.caption(f"This person has {n_crm} CRM records (a duplicate that was merged); "
+                       + ("the golden record keeps the newest value of each field." if len(prof) == 1 else "the newest is shown."))
         left, right = st.columns(2)
         with left:
             st.markdown("**Details**")
@@ -153,6 +155,7 @@ with t_profile:
             if newest.get("preferred_channel"):
                 st.caption(f"Preferred channel: {newest['preferred_channel']}"
                            + (f" · language: {newest['preferred_language']}" if newest.get("preferred_language") else ""))
+            st.caption(f"Source: {newest.get('profile_source', 'curated.customers')}.")
 
 # ---------------------------------------------------------------------------
 with t_ident:

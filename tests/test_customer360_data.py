@@ -234,6 +234,80 @@ def test_profile_without_the_table_is_empty(tmp_path):
     con.close()
 
 
+@pytest.fixture
+def golden(db):
+    """gold.c360_customer as Layer 1 builds it (L1-10): one row per person, CRM names changed to the contract's."""
+    db.execute(
+        """CREATE TABLE gold.c360_customer (golden_id VARCHAR, survivor_crm_customer_id VARCHAR, crm_customer_ids VARCHAR[],
+           given_name VARCHAR, family_name VARCHAR, date_of_birth DATE, primary_phone_e164 VARCHAR, email VARCHAR,
+           postal_code VARCHAR, fsa VARCHAR, province_code VARCHAR, preferred_language VARCHAR, time_zone VARCHAR,
+           consent_call BOOLEAN, consent_sms BOOLEAN, consent_email BOOLEAN, do_not_contact BOOLEAN, do_not_call BOOLEAN,
+           third_party_authorised BOOLEAN, deceased_flag BOOLEAN, insolvency_flag BOOLEAN, vulnerability_flag BOOLEAN,
+           customer_status VARCHAR, hardship_level VARCHAR, hardship_reason VARCHAR)"""
+    )
+    db.execute(
+        "INSERT INTO gold.c360_customer VALUES (?, 'C-2', ['C-1','C-2'], 'Ann', 'Lee', '1980-02-03', '+14165550101', 'ann@example.ca', "
+        "'T2N1N4', 'T2N', 'AB', 'en', 'America/Edmonton', true, true, true, true, true, false, false, false, true, 'active', 'clear', 'job_loss')",
+        [G1],
+    )
+    # a card-only customer: no CRM record at all
+    db.execute(
+        "INSERT INTO gold.c360_customer VALUES ('GCARDONLY001', NULL, [], 'Bo', 'Kim', '1975-05-05', NULL, NULL, NULL, NULL, 'ON', "
+        "'fr', NULL, NULL, NULL, NULL, false, false, false, false, true, false, 'active', 'none', NULL)"
+    )
+    return db
+
+
+def test_the_golden_record_gives_one_row_with_the_names_the_page_uses(golden):
+    df = c3.profile(golden, G1, "agent")
+    assert len(df) == 1 and df.iloc[0]["profile_source"] == "gold.c360_customer"
+    row = df.iloc[0]
+    assert (row["first_name"], row["last_name"]) == ("Ann", "Lee")
+    assert row["crm_customer_id"] == "C-2" and c3.crm_record_count(df) == 2
+    assert bool(row["cease_communication_flag"]) and bool(row["internal_do_not_call_flag"])  # do_not_contact / do_not_call
+
+
+def test_the_golden_record_adds_crm_details_it_does_not_carry_from_the_survivor(golden):
+    golden.execute("ALTER TABLE curated.customers ADD COLUMN segment VARCHAR; UPDATE curated.customers SET segment = 'mass' WHERE crm_customer_id = 'C-2'")
+    row = c3.profile(golden, G1, "agent").iloc[0]
+    assert row["city"] == "Calgary" and row["segment"] == "mass" and row["preferred_channel"] == "sms"  # C-2's, not C-1's
+    assert bool(row["consent_sms"]) is True  # the golden value wins over the CRM column of the same name
+
+
+def test_the_golden_profile_has_no_postcode_hardship_or_protected_field(golden):
+    cols = set(c3.profile(golden, G1, "agent").columns)
+    assert not cols & {"postal_code", "fsa", "hardship_level", "hardship_reason", "gender_code", "vulnerability_type"}
+
+
+def test_the_golden_profile_is_masked_for_roles_without_personal_data_access(golden):
+    row = c3.profile(golden, G1, "analyst").iloc[0]
+    assert row["first_name"] == "[masked]" and row["email"] == "[masked]" and row["primary_phone_e164"] == "[masked]"
+    assert str(row["date_of_birth"]) == "[masked]"
+    assert bool(row["consent_call"]) is True  # a consent is not personal data
+
+
+def test_a_customer_with_no_crm_record_still_has_a_golden_profile(golden):
+    df = c3.profile(golden, "GCARDONLY001", "agent")
+    assert len(df) == 1 and c3.crm_record_count(df) == 0 and df.iloc[0]["first_name"] == "Bo"
+    assert "city" not in df.columns  # nothing to take it from
+
+
+def test_a_person_the_golden_record_does_not_cover_falls_back_to_the_crm_records(golden):
+    df = c3.profile(golden, G2, "agent")
+    assert df["crm_customer_id"].tolist() == ["C-3"] and df.iloc[0]["profile_source"] == "curated.customers"
+
+
+def test_before_the_golden_record_exists_the_crm_records_are_used(db):
+    df = c3.profile(db, G1, "agent")
+    assert set(df["profile_source"]) == {"curated.customers"} and c3.crm_record_count(df) == 2
+
+
+def test_crm_record_count_of_nothing_is_zero():
+    import pandas as pd
+
+    assert c3.crm_record_count(pd.DataFrame()) == 0
+
+
 def test_accounts_span_cards_loans_and_deposits_for_this_customer_only(db):
     df = c3.accounts(db, G1)
     assert sorted(df["kind"]) == ["card", "deposit", "loan"]
@@ -271,3 +345,16 @@ def test_contact_rules_in_plain_english_strictest_first():
 def test_contact_rules_for_a_clean_record_is_empty():
     assert c3.contact_rules({"consent_call": True, "consent_sms": True, "consent_email": True}) == []
     assert c3.contact_rules({}) == []
+
+
+def test_a_written_cease_request_stops_calls_texts_and_emails_but_not_letters():
+    rules = c3.contact_rules({"cease_communication_flag": True, "internal_do_not_call_flag": True})
+    assert rules[0].startswith("STOP calls, texts and emails") and "letters" in rules[0]
+    assert not any(r.startswith("Do not call") for r in rules)  # the cease line already covers it
+    assert c3.contact_rules({"internal_do_not_call_flag": True}) == ["Do not call: internal do-not-call."]
+
+
+@pytest.mark.parametrize("flag", ["insolvency_flag", "bankruptcy_flag", "consumer_proposal_flag"])
+def test_insolvency_stops_all_collection_contact(flag):
+    rules = c3.contact_rules({flag: True})
+    assert rules[0].startswith("STOP") and "all collection contact stops" in rules[0]
