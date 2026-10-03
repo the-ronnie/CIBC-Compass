@@ -174,6 +174,10 @@ if pd.notna(row.get("signal_conflict")) and bool(row["signal_conflict"]):
 if pd.notna(row.get("route_to")):
     st.info(f"Routed to: **{str(row['route_to']).replace('_', ' ')}**")
 
+if st.button("Open customer 360", key=f"c360_{rid}", help="Who they are, what they have consented to, what they hold"):
+    st.session_state["c360_open"] = row["case_id"]
+    st.switch_page("pages/2_Customer360.py")
+
 with st.expander("Why this action", expanded=True):
     if pd.notna(row.get("action_why")):
         st.write(row["action_why"])

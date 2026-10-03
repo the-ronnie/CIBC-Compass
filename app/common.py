@@ -114,7 +114,14 @@ def _acting_as_picker(role: str) -> None:
         r.agent_id: f"{r.agent_id} · {r.team_id} · {r.role}" for r in roster.itertuples(index=False)
     }
     ids = list(labels)
-    chosen = st.selectbox("Acting as", options=ids, format_func=labels.get, key=f"acting_as_{role}")
+    # Streamlit forgets a widget's own state when you move to another page, so the choice is kept in a
+    # plain session key and used as the starting point. Without this, "Acting as" fell back to the first
+    # person on the roster after every page change and a customer opened from the queue showed as "not yours".
+    remembered = st.session_state.get("acting_as")
+    chosen = st.selectbox(
+        "Acting as", options=ids, index=ids.index(remembered) if remembered in ids else 0,
+        format_func=labels.get, key=f"acting_as_{role}",
+    )
     st.session_state["acting_as"] = chosen
     st.caption(
         "Demo only: there is no login, so you choose who you act as. A real deployment would take this "

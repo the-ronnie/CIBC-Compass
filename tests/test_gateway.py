@@ -169,3 +169,23 @@ def test_gateway_waits_on_the_windows_style_lock_message(gateway, monkeypatch):
     con = gateway._connect()
     con.close()
     assert len(calls) == 3
+
+
+def test_gemini_usage_counts_thinking_tokens_as_output(gateway, monkeypatch):
+    """Gemini 3 bills hidden thinking tokens as output; leaving them out understates cost and tokens."""
+    class FakeResponse:
+        status_code = 200
+        text = ""
+
+        def json(self):
+            return {
+                "candidates": [{"content": {"parts": [{"text": "OK"}]}, "finishReason": "STOP"}],
+                "usageMetadata": {"promptTokenCount": 5, "candidatesTokenCount": 1, "thoughtsTokenCount": 89},
+            }
+
+    import requests
+
+    monkeypatch.setattr(requests, "post", lambda *a, **k: FakeResponse())
+    monkeypatch.setattr(gateway, "LLM_API_KEY", "test-key-not-real")
+    text, tokens_in, tokens_out = gateway._call_gemini("gemini-flash-latest", "", "hello", 1024)
+    assert (text, tokens_in, tokens_out) == ("OK", 5, 90)

@@ -263,7 +263,10 @@ def _call_gemini(model: str, system: str, user_content: str, max_tokens: int) ->
 
     usage = data.get("usageMetadata", {})
     tokens_in = usage.get("promptTokenCount", 0)
-    tokens_out = usage.get("candidatesTokenCount", 0)
+    # Gemini 3 "thinks" before it answers and bills those tokens as output, and they count against
+    # maxOutputTokens too: a tiny max_tokens can leave nothing for the answer (empty text). Count them
+    # in the usage we log, so the cost and token figures on the Trust page are not understated.
+    tokens_out = usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)
     return text, tokens_in, tokens_out
 
 
