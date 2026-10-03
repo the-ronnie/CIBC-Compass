@@ -10,9 +10,9 @@
 # and commits. That commit is the approval record. L1-04 (curate) reads only approved mappings.
 
 meta:
-  status: draft
-  approved_by: null
-  approved_at: null
+  status: approved
+  approved_by: Rohan Agarwal
+  approved_at: '2026-10-04T00:15:27'
   drafted:
     model: gemini-flash-lite-latest
     prompt: field_mapping_v1
@@ -36,7 +36,7 @@ mappings:
         non_null_out: 1014908
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: address_line2
   standard_field: ignore
@@ -47,7 +47,7 @@ mappings:
   evidence:
     used: false
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: city
   standard_field: city
@@ -62,7 +62,7 @@ mappings:
         non_null_out: 1016951
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: crm_customer_id
   standard_field: source_customer_key
@@ -77,7 +77,7 @@ mappings:
         non_null_out: 1020000
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: date_of_birth
   standard_field: date_of_birth
@@ -95,7 +95,7 @@ mappings:
         parsed_pct: 100.0
         plausible_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: dob_raw
   standard_field: ignore
@@ -106,7 +106,7 @@ mappings:
   evidence:
     used: false
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: duplicate_of_crm_id
   standard_field: duplicate_of_key
@@ -121,7 +121,7 @@ mappings:
         non_null_out: 5950
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: email
   standard_field: email
@@ -136,7 +136,7 @@ mappings:
         non_null_out: 958804
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: first_name
   standard_field: given_name
@@ -151,7 +151,7 @@ mappings:
         non_null_out: 1020000
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: fsa
   standard_field: ignore
@@ -162,7 +162,7 @@ mappings:
   evidence:
     used: false
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: full_name_raw
   standard_field: ignore
@@ -173,7 +173,7 @@ mappings:
   evidence:
     used: false
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: last_name
   standard_field: family_name
@@ -188,7 +188,7 @@ mappings:
         non_null_out: 1020000
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: middle_name
   standard_field: middle_name
@@ -203,7 +203,7 @@ mappings:
         non_null_out: 611550
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: name_suffix
   standard_field: ignore
@@ -214,7 +214,7 @@ mappings:
   evidence:
     used: false
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: national_id_hash
   standard_field: national_id_hash
@@ -229,7 +229,7 @@ mappings:
         non_null_out: 954762
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: postal_code
   standard_field: postal_code
@@ -244,7 +244,7 @@ mappings:
         non_null_out: 1009780
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: postal_code_raw
   standard_field: ignore
@@ -255,7 +255,7 @@ mappings:
   evidence:
     used: false
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: preferred_name
   standard_field: ignore
@@ -266,7 +266,7 @@ mappings:
   evidence:
     used: false
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: primary_phone_e164
   standard_field: phone_e164
@@ -281,7 +281,7 @@ mappings:
         non_null_out: 1004777
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: primary_phone_raw
   standard_field: ignore
@@ -292,7 +292,7 @@ mappings:
   evidence:
     used: false
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: province_code
   standard_field: province_code
@@ -307,7 +307,7 @@ mappings:
         non_null_out: 1017993
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: secondary_phone_raw
   standard_field: alt_phone_e164
@@ -322,7 +322,7 @@ mappings:
         non_null_out: 356870
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: customers
   source_column: work_phone_raw
   standard_field: alt_phone_e164
@@ -337,7 +337,7 @@ mappings:
         non_null_out: 152566
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: card_accounts
   source_column: cardholder_dob_raw
   standard_field: date_of_birth
@@ -430,7 +430,7 @@ mappings:
         crm_rows_checked: 578769
         agree_with_crm_pct: 98.19
   issues: []
-  review: pending
+  review: ok
 - source_table: card_accounts
   source_column: src_customer_ref
   standard_field: source_customer_key
@@ -445,7 +445,7 @@ mappings:
         non_null_out: 660000
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: loan_accounts
   source_column: borrower_dob_raw
   standard_field: date_of_birth
@@ -465,7 +465,7 @@ mappings:
         crm_rows_checked: 357237
         agree_with_crm_pct: 99.19
   issues: []
-  review: pending
+  review: ok
 - source_table: loan_accounts
   source_column: borrower_name_raw
   standard_field: person_name
@@ -496,7 +496,7 @@ mappings:
         crm_rows_checked: 360836
         agree_with_crm_pct: 99.96
   issues: []
-  review: pending
+  review: ok
 - source_table: loan_accounts
   source_column: borrower_phone_raw
   standard_field: phone_e164
@@ -513,7 +513,7 @@ mappings:
         crm_rows_checked: 353508
         agree_with_crm_pct: 98.5
   issues: []
-  review: pending
+  review: ok
 - source_table: loan_accounts
   source_column: borrower_postal_raw
   standard_field: postal_code
@@ -530,7 +530,7 @@ mappings:
         crm_rows_checked: 357150
         agree_with_crm_pct: 98.16
   issues: []
-  review: pending
+  review: ok
 - source_table: loan_accounts
   source_column: co_borrower_ref
   standard_field: linked_customer_key
@@ -545,7 +545,7 @@ mappings:
         non_null_out: 69651
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: loan_accounts
   source_column: src_customer_ref
   standard_field: source_customer_key
@@ -560,7 +560,7 @@ mappings:
         non_null_out: 404500
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: deposit_accounts
   source_column: holder_dob_raw
   standard_field: date_of_birth
@@ -580,7 +580,7 @@ mappings:
         crm_rows_checked: 731182
         agree_with_crm_pct: 99.2
   issues: []
-  review: pending
+  review: ok
 - source_table: deposit_accounts
   source_column: holder_name_raw
   standard_field: person_name
@@ -611,7 +611,7 @@ mappings:
         crm_rows_checked: 746274
         agree_with_crm_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: deposit_accounts
   source_column: holder_phone_raw
   standard_field: phone_e164
@@ -628,7 +628,7 @@ mappings:
         crm_rows_checked: 716568
         agree_with_crm_pct: 98.5
   issues: []
-  review: pending
+  review: ok
 - source_table: deposit_accounts
   source_column: holder_postal_raw
   standard_field: postal_code
@@ -645,7 +645,7 @@ mappings:
         crm_rows_checked: 738855
         agree_with_crm_pct: 98.98
   issues: []
-  review: pending
+  review: ok
 - source_table: deposit_accounts
   source_column: joint_holder_ref
   standard_field: linked_customer_key
@@ -660,7 +660,7 @@ mappings:
         non_null_out: 140521
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: deposit_accounts
   source_column: src_customer_ref
   standard_field: source_customer_key
@@ -695,7 +695,7 @@ mappings:
         non_null_out: 1000000
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: external
   source_column: subject_address_reported
   standard_field: postal_code
@@ -712,7 +712,7 @@ mappings:
         crm_rows_checked: 542124
         agree_with_crm_pct: 99.0
   issues: []
-  review: pending
+  review: ok
 - source_table: external
   source_column: subject_dob_reported
   standard_field: date_of_birth
@@ -732,7 +732,7 @@ mappings:
         crm_rows_checked: 547647
         agree_with_crm_pct: 99.5
   issues: []
-  review: pending
+  review: ok
 - source_table: external
   source_column: subject_name_reported
   standard_field: person_name
@@ -763,7 +763,7 @@ mappings:
         crm_rows_checked: 547666
         agree_with_crm_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: bureau_history
   source_column: bank_subject_ref
   standard_field: source_customer_key
@@ -778,7 +778,7 @@ mappings:
         non_null_out: 4679562
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
 - source_table: collections_cases
   source_column: coll_customer_ref
   standard_field: source_customer_key
@@ -793,4 +793,4 @@ mappings:
         non_null_out: 367229
         parsed_pct: 100.0
   issues: []
-  review: pending
+  review: ok
