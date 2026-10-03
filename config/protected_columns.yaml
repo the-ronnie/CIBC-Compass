@@ -1,4 +1,4 @@
-# Protected columns and proxies — P0-06 (owner: Divyansh; reviewed by: Aman — pending)
+# Protected columns and proxies — P0-06 (owner: Divyansh; reviewed by: Aman, Sun 4 Oct 00:30 — approved, routing_only list added)
 #
 # Source of truth: data/maple_data/maple_collections_release/schema/schema.json,
 # which tags every column with a `sensitivity` of "Protected attribute",
@@ -194,15 +194,37 @@ direct_pii: # masked by role (APP-08) and before any LLM call (llm/gateway.py); 
   # lists is masked everywhere (direct_pii) and barred from model features
   # (proxies). tests/test_protected_columns.py checks this file against schema.json.
 
-# Noted but intentionally NOT blocked — flag for Aman's review (P0-06 sign-off):
-#   customers.vulnerability_flag, vulnerability_source, vulnerability_recorded_date,
-#   vulnerability_review_date, military_or_reserve_flag
-# schema.json does not tag these "Protected attribute" (only vulnerability_type
-# is tagged). They look like they should stay USABLE for hardship routing
-# (L3-07 contradiction detector, L4-01 hardship eligibility, the vulnerable-
-# customer queue) rather than being blocked outright — but they must never be
-# used as a scoring/ranking model feature on their own. Confirm this reading
-# before L3-02's loader goes live.
+# routing_only — Aman's P0-06 review decision: these columns stay USABLE by
+# rules and routing (L4-01 early exits, L3-07 hardship radar, the
+# vulnerable-customer queue, French-language routing per POL-COLL-001 §5.5)
+# but are NEVER a model feature or a ranking input. POL-COLL-004 §4.5:
+# vulnerability is "a safeguard, never a risk factor". features/registry.py
+# refuses any feature group that reads one of these.
+routing_only:
+  - table: customers
+    column: vulnerability_flag
+  - table: customers
+    column: vulnerability_source
+  - table: customers
+    column: vulnerability_recorded_date
+  - table: customers
+    column: vulnerability_review_date
+  - table: customers
+    column: military_or_reserve_flag
+  - table: customers
+    column: preferred_language
+  - table: customers
+    column: correspondence_language
+  - table: collections_cases
+    column: language_of_service
+  - table: collections_cases
+    column: vulnerable_customer_flag
+  - table: contact_history
+    column: vulnerability_disclosed_flag
+  - table: contact_history
+    column: language_used
+  - table: contact_history
+    column: interpreter_used_flag
 
 # Regenerate the three lists above (not the header comments) from the released
 # schema, if it changes:

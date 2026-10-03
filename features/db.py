@@ -97,6 +97,7 @@ def connect(read_only: bool = False, memory_limit: str = "3GB") -> duckdb.DuckDB
     tmp.mkdir(parents=True, exist_ok=True)
     con.execute(f"SET temp_directory = '{tmp.as_posix()}'")
     con.execute("SET preserve_insertion_order = false")
+    con.execute("SET enable_progress_bar = false")
     if not read_only:
         register_sources(con)
         for schema in ("features", "gold", "ops"):

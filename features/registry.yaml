@@ -1,0 +1,158 @@
+# Feature registry — L3-02 (owner: Aman)
+#
+# One definition per feature. Each group points at ONE SQL file that is run
+# over a "spine" (case_id, crm_customer_id, as_of_date):
+#   offline (training)  spine = every case at its open date   → features.offline_case
+#   online  (scoring)   spine = every open case at the snapshot → features.online_case
+# Same SQL, same code path (features/materialise.py); tests/test_feature_store.py
+# checks parity between the two.
+#
+# `sources` lists every table.column the SQL reads. features/registry.py
+# REFUSES to load any group whose sources include a protected attribute or a
+# blocked proxy from config/protected_columns.yaml, or a routing-only column
+# (usable by rules, never as a model feature).
+#
+# `reason` is the plain-English sentence used by explanations (L4-05) when this
+# feature is a top driver. {value} is filled from the stored feature value;
+# direction "up" means a higher value raises cure probability.
+
+version: 1
+entity_keys:
+  case: case_id
+
+groups:
+  - name: case_entry
+    entity: case
+    sql: features/sql/case_entry.sql
+    owner: aman
+    logic_version: 1
+    freshness: on case open
+    type: structured
+    sources:
+      - collections_cases.case_id
+      - collections_cases.primary_product
+      - collections_cases.accounts_in_case_count
+      - collections_cases.entry_overdue
+      - collections_cases.case_open_reason
+      - collections_cases.prior_cases_12m
+    features:
+      - {name: primary_product, dtype: category, description: Product of the worst account in the case, reason: "The case is on a {value} product"}
+      - {name: accounts_in_case_count, dtype: int, description: Accounts in the case, reason: "{value} accounts are past due in this case"}
+      - {name: entry_overdue, dtype: double, description: Past-due amount at case open (CAD), reason: "The past-due amount at opening was ${value}"}
+      - {name: case_open_reason, dtype: category, description: Trigger that opened the case, reason: "The case opened because of {value}"}
+      - {name: prior_cases_12m, dtype: int, description: Collections cases in the prior 12 months, reason: "{value} earlier collections cases in the last 12 months"}
+      - {name: returned_pad_flag, dtype: int, description: Case opened by a returned pre-authorised debit, reason: "The case opened after a returned pre-authorised debit"}
+
+  - name: promise_history
+    entity: case
+    sql: features/sql/promise_history.sql
+    owner: aman
+    logic_version: 1
+    freshness: daily
+    type: structured
+    sources:
+      - promises_to_pay.crm_customer_id
+      - promises_to_pay.ptp_created_ts
+      - promises_to_pay.status_ts
+      - promises_to_pay.ptp_status
+      - promises_to_pay.ptp_to_overdue_ratio
+    features:
+      - {name: ptp_made_12m, dtype: int, description: Promises to pay made in the last 12 months, reason: "{value} promises to pay in the last 12 months"}
+      - {name: ptp_kept_12m, dtype: int, description: Promises kept in the last 12 months, reason: "{value} promises kept in the last 12 months"}
+      - {name: ptp_broken_12m, dtype: int, description: Promises broken in the last 12 months, reason: "{value} promises broken in the last 12 months"}
+      - {name: ptp_broken_90d, dtype: int, description: Promises broken in the last 90 days, reason: "{value} promises broken in the last 90 days"}
+      - {name: ptp_to_overdue_ratio_avg_12m, dtype: double, description: Average promised amount / overdue, reason: "Past promises covered {value_pct} of the overdue amount on average"}
+      - {name: days_since_last_broken_ptp, dtype: int, description: Days since the last broken promise, reason: "The last promise was broken {value} days ago"}
+
+  - name: contact_history
+    entity: case
+    sql: features/sql/contact_history.sql
+    owner: aman
+    logic_version: 1
+    freshness: daily (minutes after a contact in production)
+    type: structured
+    staged_from: contact_history
+    sources:
+      - contact_history.crm_customer_id
+      - contact_history.contact_ts_local
+      - contact_history.direction
+      - contact_history.channel
+      - contact_history.channel_v2
+      - contact_history.contact_hour_local
+      - contact_history.rpc_flag
+      - contact_history.hardship_mentioned_flag
+      - contact_history.dispute_raised_flag
+      - contact_history.complaint_raised_flag
+      - contact_history.link_clicked_flag
+      - contact_history.payment_taken_flag
+    features:
+      - {name: attempts_90d, dtype: int, description: Outbound attempts in the last 90 days, reason: "{value} contact attempts in the last 90 days"}
+      - {name: rpc_90d, dtype: int, description: Right-party contacts in the last 90 days, reason: "{value} conversations with the customer in the last 90 days"}
+      - {name: call_rpc_rate_12m, dtype: double, description: Share of outbound calls answered by the customer (12m), reason: "The customer answers {value_pct} of calls"}
+      - {name: inbound_contacts_12m, dtype: int, description: Customer-initiated contacts (12m), reason: "The customer contacted the bank {value} times in 12 months"}
+      - {name: hardship_mentions_12m, dtype: int, description: Agent-coded hardship mentions (12m), reason: "Hardship was mentioned on {value} contacts in 12 months"}
+      - {name: disputes_raised_12m, dtype: int, description: Disputes raised on contacts (12m), reason: "{value} disputes raised in 12 months"}
+      - {name: complaints_12m, dtype: int, description: Complaints raised on contacts (12m), reason: "{value} complaints in 12 months"}
+      - {name: digital_click_rate_12m, dtype: double, description: Share of SMS/email/push messages whose link was clicked (12m), reason: "The customer clicks {value_pct} of payment links"}
+      - {name: payments_on_contact_12m, dtype: int, description: Payments taken during contacts (12m), reason: "{value} payments taken during contacts in 12 months"}
+      - {name: days_since_last_rpc, dtype: int, description: Days since the last right-party contact, reason: "Last conversation with the customer was {value} days ago"}
+
+  - name: income_signals
+    entity: case
+    sql: features/sql/income_signals.sql
+    owner: aman
+    logic_version: 1
+    freshness: monthly (month end)
+    type: structured
+    sources:
+      - salary_credit_history.crm_customer_id
+      - salary_credit_history.credit_month
+      - salary_credit_history.employer_flag
+      - salary_credit_history.credit_amount_total
+      - salary_credit_history.gap_flag
+      - salary_credit_history.first_credit_date
+    features:
+      - {name: payroll_m1, dtype: double, description: Payroll credited in the latest complete month (CAD), reason: "Payroll last month was ${value}"}
+      - {name: payroll_avg_m2_m4, dtype: double, description: Average monthly payroll in the three months before (CAD), reason: "Payroll averaged ${value} a month before that"}
+      - {name: payroll_change_pct, dtype: double, description: Latest month payroll vs prior 3-month average, reason: "Payroll changed by {value_pct} versus the previous three months"}
+      - {name: payroll_gap_months_3m, dtype: int, description: Months with no payroll in the last 3, reason: "No salary was received in {value} of the last 3 months"}
+      - {name: non_payroll_income_3m, dtype: double, description: Non-payroll income (EI, CPP, transfers) in the last 3 months (CAD), reason: "${value} of non-payroll income (for example EI) in 3 months"}
+      - {name: new_benefit_income_flag, dtype: int, description: Non-payroll income started in the last 3 months after none for 9 months, reason: "New benefit income (for example EI) started recently"}
+      - {name: payroll_day_shift, dtype: double, description: Shift in payday (days) vs prior 3 months, reason: "Payday moved by {value} days"}
+      - {name: has_salary_history, dtype: int, description: Customer has salary credit history, reason: "Salary history is available"}
+
+  - name: delinquency_history
+    entity: case
+    sql: features/sql/delinquency_history.sql
+    owner: aman
+    logic_version: 1
+    freshness: quarterly snapshots + case outcomes
+    type: structured
+    sources:
+      - account_monthly_snapshot.crm_customer_id
+      - account_monthly_snapshot.month_end_date
+      - account_monthly_snapshot.product_type
+      - account_monthly_snapshot.dpd
+      - account_monthly_snapshot.balance
+      - account_monthly_snapshot.limit_or_original_amount
+      - account_monthly_snapshot.minimum_due
+      - account_monthly_snapshot.payment_made
+      - collections_cases.coll_customer_ref
+      - collections_cases.cure_flag
+      - collections_cases.days_to_cure
+      - collections_cases.hardship_flag
+      - collections_cases.outcome_date
+    features:
+      - {name: max_dpd_12m, dtype: int, description: Worst days past due on any credit product in 12 months, reason: "Worst lateness in the last 12 months was {value} days"}
+      - {name: delinquent_snapshots_12m, dtype: int, description: Month-end snapshots with DPD > 0 (12m), reason: "Late at {value} recent month-ends"}
+      - {name: credit_balance_latest, dtype: double, description: Total credit balance at the latest snapshot (CAD), reason: "Total credit balance is ${value}"}
+      - {name: revolving_utilisation_latest, dtype: double, description: Revolving balance / limit at the latest snapshot, reason: "Revolving credit is {value_pct} used"}
+      - {name: payment_to_minimum_latest, dtype: double, description: Payments / minimum due at the latest snapshot, reason: "Last recorded payments covered {value_pct} of the minimum due"}
+      - {name: credit_product_types, dtype: int, description: Credit product types held, reason: "Holds {value} kinds of credit product"}
+      - {name: prior_cases_total, dtype: int, description: Earlier collections cases with a recorded outcome, reason: "{value} earlier collections cases"}
+      - {name: prior_cure_30d_rate, dtype: double, description: Share of earlier cases cured within 30 days, reason: "Cured {value_pct} of earlier cases within 30 days"}
+      - {name: prior_hardship_case, dtype: int, description: Any earlier case with recorded hardship, reason: "Hardship was recorded on an earlier case"}
+
+  # Text features (L3-05 transcripts, L3-06 notes) are registered here when they
+  # land; they write features.text_signals and are aggregated point-in-time
+  # per case in features/sql/text_signals.sql.
