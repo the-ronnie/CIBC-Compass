@@ -69,7 +69,7 @@ def test_agent_approves_own_case_as_recommended():
 @pytest.mark.parametrize("decision", ["approve", "modify", "override"])
 @pytest.mark.parametrize("reason", ["", "   ", "ok", None])
 def test_a_reason_is_mandatory_for_every_decision(decision, reason):
-    kw = {"final_slot": "9-12"} if decision == "modify" else {"final_action": "A0"} if decision == "override" else {}
+    kw = {"final_slot": "08-12"} if decision == "modify" else {"final_action": "A0"} if decision == "override" else {}
     assert "reason" in problems_of(AGENT, make_rec(), decision, reason=reason, **kw)
 
 
@@ -143,10 +143,19 @@ def test_unrecognised_level_fails_closed():
 
 # ---- hardship, conflict and vulnerable routing -------------------------------
 @pytest.mark.parametrize("level", ["possible", "clear"])
-def test_hardship_cases_need_a_specialist(level):
-    rec = a4_rec(PROG_AGENT, hardship_level=level, assigned_agent_id="AG-2")
-    assert "hardship specialist" in problems_of({**AGENT, "agent_id": "AG-2"}, rec)
-    assert decide(SPECIALIST, rec).required_level == "hardship_specialist"
+def test_hardship_alone_needs_only_the_tier_of_what_is_offered(level):
+    """Checked on the real data: 42% of cases are hardship, and the policy has agent-level programmes."""
+    agent_programme = a4_rec(PROG_AGENT, hardship_level=level)
+    assert decide(AGENT, agent_programme).required_level == "agent"
+    specialist_programme = a4_rec(PROG_SPEC, hardship_level=level)
+    assert "hardship specialist" in problems_of(AGENT, specialist_programme)
+    assert decide(SPECIALIST, {**specialist_programme, "assigned_agent_id": "AG-2"}).required_level == "hardship_specialist"
+
+
+def test_a_case_routed_to_a_hardship_specialist_needs_one():
+    rec = make_rec(route_to="hardship_specialist", hardship_level="possible", action="A0", channel="none", time_slot=None)
+    assert "hardship specialist" in problems_of(AGENT, rec)
+    assert decide(SPECIALIST, {**rec, "assigned_agent_id": "AG-2"}).final_action == "A0"
 
 
 def test_signal_conflict_needs_a_specialist():
@@ -165,6 +174,7 @@ def test_vulnerable_route_needs_certification_or_a_specialist():
 def test_queue_membership():
     assert not dec.is_hardship_or_conflict(make_rec())
     assert dec.is_hardship_or_conflict(make_rec(hardship_level="possible"))
+    assert not dec.needs_specialist(make_rec(hardship_level="clear"))  # in the queue, but no higher tier
     assert dec.is_hardship_or_conflict(make_rec(signal_conflict=True))
     assert dec.is_hardship_or_conflict(make_rec(route_to="hardship_specialist"))
     assert dec.is_hardship_or_conflict(make_rec(route_to="vulnerable_certified_agent"))
@@ -176,8 +186,8 @@ def test_queue_membership():
 
 # ---- modify ------------------------------------------------------------------
 def test_modify_changes_the_slot_of_a_call():
-    r = decide(AGENT, make_rec(), "modify", final_slot="9-12")
-    assert (r.final_action, r.final_channel, r.final_time_slot) == ("A2", "call", "9-12")
+    r = decide(AGENT, make_rec(), "modify", final_slot="08-12")
+    assert (r.final_action, r.final_channel, r.final_time_slot) == ("A2", "call", "08-12")
 
 
 def test_modify_must_change_something():
@@ -187,7 +197,7 @@ def test_modify_must_change_something():
 
 def test_modify_slot_rules():
     assert "only applies to calls" in problems_of(
-        AGENT, make_rec(action="A1", channel="sms", time_slot=None), "modify", final_slot="9-12"
+        AGENT, make_rec(action="A1", channel="sms", time_slot=None), "modify", final_slot="08-12"
     )
     assert "unknown time slot" in problems_of(AGENT, make_rec(), "modify", final_slot="03-05")
 
@@ -234,7 +244,7 @@ def test_policy_early_exit_can_only_be_approved():
                    route_to="legal_team", blocked_actions_json="{}")
     assert decide(AGENT, rec).final_action == "A0"
     assert "early exit" in problems_of(AGENT, rec, "override", final_action="A2")
-    assert "early exit" in problems_of(AGENT, rec, "modify", final_slot="9-12")
+    assert "early exit" in problems_of(AGENT, rec, "modify", final_slot="08-12")
 
 
 def test_override_into_a_higher_tier_action_needs_that_tier():
@@ -276,7 +286,7 @@ def test_several_broken_rules_are_all_reported():
 def test_resolve_does_not_mutate_the_recommendation():
     rec = make_rec()
     before = json.dumps(rec, sort_keys=True)
-    decide(AGENT, rec, "modify", final_slot="9-12")
+    decide(AGENT, rec, "modify", final_slot="08-12")
     assert json.dumps(rec, sort_keys=True) == before
 
 
@@ -321,8 +331,8 @@ def test_override_picks_a_consented_channel_for_the_new_action():
 def test_override_to_a_call_needs_a_slot_and_may_pick_another_channel():
     rec = make_rec(action="A1", channel="sms", time_slot=None)
     assert "choose a time slot" in problems_of(AGENT, rec, "override", final_action="A3")
-    r = decide(AGENT, rec, "override", final_action="A3", final_slot="9-12")
-    assert (r.final_channel, r.final_time_slot) == ("call", "9-12")
+    r = decide(AGENT, rec, "override", final_action="A3", final_slot="08-12")
+    assert (r.final_channel, r.final_time_slot) == ("call", "08-12")
     assert decide(AGENT, rec, "override", final_action="A3", final_channel="letter").final_channel == "letter"
 
 
@@ -335,7 +345,7 @@ def test_override_cannot_use_an_unavailable_channel():
 def test_an_older_table_without_the_new_columns_still_works():
     rec = make_rec()
     del rec["allowed_channels_json"], rec["early_exit"]
-    assert decide(AGENT, rec, "modify", final_slot="9-12").final_time_slot == "9-12"
+    assert decide(AGENT, rec, "modify", final_slot="08-12").final_time_slot == "08-12"
     r = decide(AGENT, rec, "override", final_action="A1")
     assert r.final_channel is None  # nothing to check a channel against: the person picks one within consent
     legacy_exit = {**rec, "action": "A0", "channel": "none", "skipped_model": True, "blocked_actions_json": "{}"}
@@ -397,12 +407,12 @@ def log_rows(path):
 
 
 def test_record_decision_writes_one_complete_row(db):
-    row = dec.record_decision(AGENT, "agent", "R1", "modify", "  caller prefers mornings  ", final_slot="9-12", db_path=db)
+    row = dec.record_decision(AGENT, "agent", "R1", "modify", "  caller prefers mornings  ", final_slot="08-12", db_path=db)
     log = log_rows(db)
     assert len(log) == 1
     r = log.iloc[0]
     assert (r.recommendation_id, r.case_id, r.user_id, r.team_id, r.role) == ("R1", "CS-1", "AG-1", "T-A", "agent")
-    assert (r.decision, r.recommended_action, r.final_action, r.final_time_slot) == ("modify", "A2", "A2", "9-12")
+    assert (r.decision, r.recommended_action, r.final_action, r.final_time_slot) == ("modify", "A2", "A2", "08-12")
     assert (r.approver_level, r.required_level) == ("agent", "agent")
     assert r.reason == "caller prefers mornings"  # trimmed
     assert not r.signal_conflict and r.model_version == "v1" and pd.notna(r.ts)

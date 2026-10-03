@@ -28,9 +28,10 @@ The rules, and where each comes from
   approver tiers                agent < hardship_specialist < team_lead
                                 (hardship_programs.approver_level). A6 / A7 need a team lead,
                                 A4 needs its programme's level.
-  hardship / conflict cases     "go to the vulnerable-customer queue": hardship possible or
-                                clear, or text-vs-income conflict, needs at least a
-                                hardship_specialist.
+  hardship / conflict cases     "go to the vulnerable-customer queue" (display). A text-vs-income conflict
+                                or a case the scorer routed to a hardship specialist needs at least a
+                                hardship_specialist; hardship alone does not raise the tier: what is
+                                offered does (A4 needs its programme's own approver_level).
   vulnerable_certified_agent    route: the person must be vulnerable-customer certified
                                 (agents.csv) or a specialist / team lead.
   clear hardship, no conflict   no pressure actions: an override can only go to A0, A4, A6
@@ -74,7 +75,9 @@ ACTIONS = {
 DECISIONS = ("approve", "modify", "override")
 LEVELS = ("agent", "hardship_specialist", "team_lead")  # lowest to highest authority
 MIN_REASON_CHARS = 8
-DEFAULT_SLOTS = ("9-12", "12-17", "17-21")
+# The call time bands of channel_capacity.csv (call rows: 08-12, 12-17, 17-21). Any band the scorer has
+# actually written is offered too (record_decision unions them in).
+DEFAULT_SLOTS = ("08-12", "12-17", "17-21")
 # Channels each action can use, in the optimiser's order of preference (decisioning/optimise.py
 # `_channel_for`; tests/test_decisions.py keeps the two in step). "none" and "internal" involve no
 # contact with the customer, so consent does not apply to them.
@@ -154,21 +157,27 @@ def max_level(a: str, b: str) -> str:
 
 
 def needs_specialist(rec: Mapping) -> bool:
-    """Hardship (possible / clear), a text-vs-income conflict, or routed to a hardship specialist:
-    a person at hardship-specialist level or above has to decide."""
+    """A text-vs-income conflict (somebody has to judge which signal to trust), or a case the scorer routed to a
+    hardship specialist: a person at hardship-specialist level or above has to decide.
+
+    Hardship on its own does NOT raise the tier. Checked against Aman's real recommendations: 42% of open cases
+    are rated hardship possible or clear, and the policy's own programmes include agent-level ones
+    (hardship_programs.approver_level), so requiring a specialist for all of them left more than half of the
+    real cases un-decidable by regular agents. What is offered decides the tier (see required_level)."""
     rec = _clean(rec)
-    return (
-        (rec.get("hardship_level") or "none") in ("possible", "clear")
-        or bool(rec.get("signal_conflict"))
-        or rec.get("route_to") == "hardship_specialist"
-    )
+    return bool(rec.get("signal_conflict")) or rec.get("route_to") == "hardship_specialist"
 
 
 def is_hardship_or_conflict(rec: Mapping) -> bool:
-    """True for the cases that belong in the vulnerable-customer queue: everything that needs a
-    specialist, plus cases routed to vulnerable-customer certified agents (who need certification,
-    not a higher tier)."""
-    return needs_specialist(rec) or _clean(rec).get("route_to") in SPECIALIST_ROUTES
+    """True for the cases that belong in the hardship and vulnerable-customer queue: anything rated hardship
+    possible or clear, anything that needs a specialist, and cases routed to vulnerable-customer certified
+    agents (who need certification, not a higher tier). Queue membership is display only; it sets no tier."""
+    rec = _clean(rec)
+    return (
+        (rec.get("hardship_level") or "none") in ("possible", "clear")
+        or needs_specialist(rec)
+        or rec.get("route_to") in SPECIALIST_ROUTES
+    )
 
 
 def hardship_locked(rec: Mapping) -> bool:

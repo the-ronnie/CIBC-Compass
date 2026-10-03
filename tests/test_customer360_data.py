@@ -64,7 +64,7 @@ def db(tmp_path):
            reason_summary VARCHAR, hardship_level VARCHAR, signal_conflict BOOLEAN, primary_product VARCHAR,
            current_bucket VARCHAR, total_overdue DOUBLE)"""
     )
-    con.execute("INSERT INTO gold.nba_recommendations VALUES ('R1','CS-1','C-1',?,'AG-1','T-A','A4','Hardship','call','9-12',50,'hardship_specialist',NULL,'why','clear',true,'credit_card','31-60',900)", [G1])
+    con.execute("INSERT INTO gold.nba_recommendations VALUES ('R1','CS-1','C-1',?,'AG-1','T-A','A4','Hardship','call','08-12',50,'hardship_specialist',NULL,'why','clear',true,'credit_card','31-60',900)", [G1])
     con.execute("INSERT INTO gold.nba_recommendations VALUES ('R2','CS-2','C-3',?,'AG-9','T-B','A2','Call','call','17-21',20,'agent',NULL,'why','none',false,'loan','1-30',100)", [G2])
     con.execute(
         """CREATE TABLE features.hardship_radar (case_id VARCHAR, hardship_level VARCHAR, text_level VARCHAR, income_level VARCHAR,
