@@ -12,7 +12,9 @@ a stored feature value or a rule's reason text.
 
 from __future__ import annotations
 
+import json
 import math
+import re
 import warnings
 
 import numpy as np
@@ -86,3 +88,73 @@ def top_reasons(booster, X: pd.DataFrame, raw: pd.DataFrame, k: int = 3, num_ite
             )
         out.append(row)
     return out
+
+
+# --- LLM polish with fact-check (L4-05) -------------------------------------
+
+POLISH_PROMPT, POLISH_VERSION = "explanation_polish", 1
+_NUM = re.compile(r"\$?-?\d[\d,]*(?:\.\d+)?%?")
+_BANNED = re.compile(
+    r"\b(gender|male|female|woman|man|married|divorced|widow\w*|husband|wife|pregnan\w*|religio\w*|ethnic\w*|"
+    r"race|citizen\w*|immigra\w*|newcomer|disab\w*|age[ds]?|old|young|elderly|senior citizen)\b",
+    re.IGNORECASE,
+)
+
+
+def _norm_numbers(text: str) -> set[str]:
+    return {n.replace(",", "").replace("$", "").lstrip("-").rstrip("%").rstrip(".") for n in _NUM.findall(text or "")}
+
+
+def polish_facts(rec: dict) -> dict:
+    """The only facts the LLM may use: stored reasons, rules and decision text."""
+    reasons = rec.get("top_reasons_json")
+    reasons = json.loads(reasons) if isinstance(reasons, str) else (reasons or [])
+    guards = rec.get("guardrails_json")
+    guards = json.loads(guards) if isinstance(guards, str) else (guards or [])
+    prog = rec.get("programme_json")
+    prog = json.loads(prog) if isinstance(prog, str) and prog else None
+    return {
+        "recommended_action": rec.get("action_name"),
+        "channel": rec.get("channel"),
+        "time_slot": rec.get("time_slot"),
+        "why": rec.get("action_why"),
+        "model_reasons": [r["text"] for r in reasons],
+        "rules_applied": [g["text"] for g in guards],
+        "programme": None if not prog else f"{prog['name']} ({prog['program_id']}, {prog['policy_section']})",
+        "runner_up": rec.get("runner_up_why"),
+    }
+
+
+def fact_check(text: str, facts: dict) -> tuple[bool, str]:
+    """Reject the polished text if it adds any number, a protected-ground word
+    that the facts don't contain, or isn't two short sentences."""
+    blob = json.dumps(facts, ensure_ascii=False)
+    extra = _norm_numbers(text) - _norm_numbers(blob)
+    if extra:
+        return False, f"numbers not in the facts: {sorted(extra)}"
+    for m in _BANNED.finditer(text):
+        if m.group(0).lower() not in blob.lower():
+            return False, f"protected-ground word not in the facts: {m.group(0)}"
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s]
+    if not 1 <= len(sentences) <= 3 or len(text.split()) > 80:
+        return False, "not two short sentences"
+    return True, "ok"
+
+
+def polish(rec: dict, use_llm: bool = True) -> dict:
+    """Two-sentence explanation for the agent. LLM text only if it passes the
+    fact-check; otherwise the template (rec['reason_summary']). Never raises."""
+    facts = polish_facts(rec)
+    template = rec.get("reason_summary") or facts["why"]
+    if not use_llm:
+        return {"text": template, "source": "template", "check": "llm disabled"}
+    try:
+        from insight.llm_util import ask_text
+
+        text = ask_text("nba_explanation", POLISH_PROMPT, POLISH_VERSION, {"facts": facts}, tier="light", max_tokens=1024)
+    except Exception as e:  # quota, network, no key: the template is always available
+        return {"text": template, "source": "template", "check": f"llm unavailable: {str(e)[:120]}"}
+    ok, why = fact_check(text, facts)
+    if not ok:
+        return {"text": template, "source": "template", "check": f"rejected: {why}", "rejected_text": text}
+    return {"text": text.strip(), "source": "llm", "check": "passed fact-check"}
