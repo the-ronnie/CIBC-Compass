@@ -14,7 +14,7 @@ from pathlib import Path
 import duckdb
 
 RECORDS_SQL = """
-CREATE OR REPLACE TABLE id_records AS
+CREATE OR REPLACE TEMP TABLE id_records AS
 WITH crm AS (
     SELECT 'crm:' || crm_customer_id AS unique_id, 'crm' AS source_system,
            std_given_name AS given_name, left(std_given_name, 1) AS given_initial, std_family_name AS family_name,
@@ -60,7 +60,7 @@ def build(con: duckdb.DuckDBPyConnection, db: str = "compass", nicknames=NICKNAM
     # Common-knowledge nickname groups (BILL ~ WILLIAM); written by hand, not mined from this data,
     # so the held-out duplicate labels stay unseen. A name can sit in several groups (ALEX).
     con.execute(
-        f"""CREATE OR REPLACE TABLE id_records AS
+        f"""CREATE OR REPLACE TEMP TABLE id_records AS
             SELECT r.*, g.groups AS given_groups FROM id_records r
             LEFT JOIN (SELECT name, list(group_name ORDER BY group_name) AS groups
                        FROM read_csv('{nicknames.as_posix()}', header = true, all_varchar = true) GROUP BY 1) g
