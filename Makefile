@@ -1,7 +1,7 @@
 # Windows: make PYTHON=python <target>
 PYTHON ?= python3
 
-.PHONY: setup ingest profile curate match splink dq dq-report gate-demo gold features train score app benchmark test check all l2store evaluate
+.PHONY: setup ingest profile curate match match-report splink dq dq-report gate-demo gold features train score app benchmark test check all l2store evaluate
 
 setup:
 	$(PYTHON) -m pip install -r requirements.txt
@@ -18,6 +18,9 @@ curate:
 
 match:
 	$(PYTHON) -m pipelines.identity.run
+
+match-report:
+	$(PYTHON) -m pipelines.identity.report
 
 splink:
 	$(PYTHON) -m pipelines.identity.probabilistic
