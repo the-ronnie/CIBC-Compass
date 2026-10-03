@@ -28,7 +28,9 @@ from pipelines.identity import records
 from pipelines.ingest.run import DUCKDB_PATH, REPO_ROOT
 
 WORK_DB = REPO_ROOT / "data" / "splink_work.duckdb"
-MODEL_PATH = REPO_ROOT / "config" / "identity_splink_model.json"
+# Regenerated every run (DuckDB's seeded sampling is not bit-identical across threads, so the
+# parameters drift in the 4th significant digit); the identity match report (L1-12) snapshots them.
+MODEL_PATH = REPO_ROOT / "artifacts" / "identity" / "splink_model.json"
 AUTO_LINK, REVIEW_FLOOR = 0.95, 0.80
 
 # Fellegi-Sunter assumes fields are independent; households break that (same surname, postal code
@@ -124,13 +126,14 @@ def train_and_predict(con: duckdb.DuckDBPyConnection, log=print) -> str:
     t = time.time()
     linker.training.estimate_probability_two_random_records_match(
         [block_on("dob", "family_name", "given_initial")], recall=0.8)
-    linker.training.estimate_u_using_random_sampling(max_pairs=5e6)
+    linker.training.estimate_u_using_random_sampling(max_pairs=5e6, seed=42)  # reproducible model file
     log(f"  u estimated ({time.time() - t:.0f}s)")
     linker.training.estimate_parameters_using_expectation_maximisation(block_on("dob", "substr(family_name, 1, 3)"))
     linker.training.estimate_parameters_using_expectation_maximisation(block_on("family_name", "given_initial", "fsa"))
     # Neither block above can train family_name (it is blocked on); this one can.
     linker.training.estimate_parameters_using_expectation_maximisation(block_on("dob", "given_name"))
     log(f"  m estimated by EM ({time.time() - t:.0f}s)")
+    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     MODEL_PATH.write_text(json.dumps(linker.misc.save_model_to_json(), indent=1), encoding="utf-8")
     pred = linker.inference.predict(threshold_match_probability=REVIEW_FLOOR)
     con.execute(f"CREATE OR REPLACE TABLE pred AS SELECT *, {BAND_SQL} AS band FROM {pred.physical_name}")
