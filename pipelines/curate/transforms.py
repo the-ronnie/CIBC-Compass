@@ -108,7 +108,7 @@ def _name_parse(col: str, pattern: str) -> dict[str, str]:
         words = f"list_filter({toks}, t -> length(t) > 1)"
         inits = f"list_filter({toks}, t -> length(t) = 1)"
         out = {
-            "given_name": "NULL",
+            "given_name": "NULL::VARCHAR",
             "middle_name": f"{inits}[2]",
             "family_name": f"nullif(array_to_string({words}, ' '), '')",
             "given_initial": f"{inits}[1]",

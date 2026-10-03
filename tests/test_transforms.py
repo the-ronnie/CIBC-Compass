@@ -76,3 +76,13 @@ def test_unknown_transform_and_bad_params_are_rejected():
 
 def test_ignore_produces_nothing():
     assert expressions("v", "ignore", "ignore") == {}
+
+
+@pytest.mark.parametrize("pattern", ["first_middle_last", "last_comma_first", "last_then_initials",
+                                     "initial_or_first_then_last", "upper_is_last_first"])
+def test_name_parse_outputs_are_always_text(pattern):
+    # A bare NULL types as INTEGER in DuckDB; comparing it with a name later fails at runtime.
+    exprs = expressions("v", "person_name", "name_parse", {"pattern": pattern})
+    sel = ", ".join(f"typeof({e})" for e in exprs.values())
+    types = duckdb.connect().execute(f"SELECT {sel} FROM (SELECT 'SMITH J'::VARCHAR AS v)").fetchone()
+    assert set(types) == {"VARCHAR"}
