@@ -1,4 +1,4 @@
-# Protected columns and proxies — P0-06 (owner: Divyansh; reviewed by: Aman, Sun 4 Oct 00:30 — approved, routing_only list added)
+# Protected columns and proxies — P0-06 (owner: Divyansh; reviewed by: Aman, Sat 3 Oct 23:30 — approved, routing_only list added)
 #
 # Source of truth: data/maple_data/maple_collections_release/schema/schema.json,
 # which tags every column with a `sensitivity` of "Protected attribute",

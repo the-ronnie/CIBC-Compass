@@ -36,7 +36,7 @@ groups:
       - collections_cases.case_open_reason
       - collections_cases.prior_cases_12m
     features:
-      - {name: primary_product, dtype: category, description: Product of the worst account in the case, reason: "The case is on a {value} product"}
+      - {name: primary_product, dtype: category, description: Product of the worst account in the case, reason: "The case is on the {value} product"}
       - {name: accounts_in_case_count, dtype: int, description: Accounts in the case, reason: "{value} accounts are past due in this case"}
       - {name: entry_overdue, dtype: double, description: Past-due amount at case open (CAD), reason: "The past-due amount at opening was ${value}"}
       - {name: case_open_reason, dtype: category, description: Trigger that opened the case, reason: "The case opened because of {value}"}

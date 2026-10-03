@@ -17,6 +17,7 @@ gold:
 	python -m pipelines.gold.run
 
 features:
+	python -m decisioning.labels
 	python -m features.materialise
 
 train:
