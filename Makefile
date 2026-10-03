@@ -1,4 +1,4 @@
-.PHONY: setup ingest curate match gold features train score app benchmark test check all
+.PHONY: setup ingest curate match gold features train score app benchmark test check all l2store
 
 setup:
 	pip install -r requirements.txt
@@ -31,6 +31,9 @@ app:
 
 benchmark:
 	python3 -m benchmark.run_benchmark
+
+l2store:
+	python -m insight.store
 
 test:
 	pytest tests -q
