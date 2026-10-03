@@ -35,13 +35,23 @@ def build_case_context(con: duckdb.DuckDBPyConnection) -> int:
     if radar:
         level_sql = f"coalesce(hr.hardship_level, {HARDSHIP_V0_SQL})"
         conflict_sql = "coalesce(hr.signal_conflict, false)"
-        evidence_sql = "hr.evidence_ids"
+        evidence_sql = "array_to_string(hr.evidence_ids, ',')"
+        reason_sql = "hr.hardship_reason"
         radar_join = "LEFT JOIN features.hardship_radar hr ON hr.case_id = c.case_id"
     else:
         level_sql = HARDSHIP_V0_SQL
         conflict_sql = "false"
         evidence_sql = "NULL::VARCHAR"
+        reason_sql = "NULL::VARCHAR"
         radar_join = ""
+    slot_sql, slot_join = "NULL::VARCHAR AS best_call_band, NULL::DOUBLE AS best_p_rpc", ""
+    if _table_exists(con, "features", "best_call_slot"):
+        slot_sql = "bs.best_call_band, bs.best_p_rpc"
+        slot_join = "LEFT JOIN features.best_call_slot bs ON bs.case_id = c.case_id"
+    ptp_sql, ptp_join = "NULL::DOUBLE AS p_break", ""
+    if _table_exists(con, "features", "ptp_break_scores"):
+        ptp_sql = "pb.p_break"
+        ptp_join = "LEFT JOIN features.ptp_break_scores pb ON pb.ptp_id = c.current_ptp_id"
     con.execute(
         f"""
         CREATE OR REPLACE TABLE features.case_context AS
@@ -81,11 +91,16 @@ def build_case_context(con: duckdb.DuckDBPyConnection) -> int:
             f.hardship_mentions_12m,
             {level_sql}                                         AS hardship_level,
             {conflict_sql}                                      AS signal_conflict,
-            {evidence_sql}                                      AS hardship_evidence_ids
+            {evidence_sql}                                      AS hardship_evidence_ids,
+            {reason_sql}                                        AS hardship_reason_radar,
+            {slot_sql},
+            {ptp_sql}
         FROM src.collections_cases c
         LEFT JOIN src.customers u ON u.crm_customer_id = c.coll_customer_ref
         LEFT JOIN features.online_case f ON f.case_id = c.case_id
         {radar_join}
+        {slot_join}
+        {ptp_join}
         WHERE c.outcome IS NULL
         """
     )

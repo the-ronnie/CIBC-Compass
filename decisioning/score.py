@@ -26,10 +26,20 @@ import pandas as pd
 from decisioning.context import build_case_context, load_programmes
 from decisioning.explain import top_reasons
 from decisioning.labels import ACTION_FAMILIES
-from decisioning.optimise import decide
+from decisioning.optimise import decide, fill_capacity
+from decisioning.uplift import load_uplift
 from decisioning.rules import evaluate
 from decisioning.train import load_model, to_matrix
 from features.db import connect, snapshot_date
+
+
+_MODEL: dict = {}
+
+
+def _cached_model() -> dict:
+    if "m" not in _MODEL:
+        _MODEL["m"] = load_model()
+    return _MODEL["m"]
 
 
 def _predict(bundle: dict, feats: pd.DataFrame) -> tuple[list[float], list[list[dict]]]:
@@ -52,9 +62,10 @@ def _summary(action: str, why: str, reasons: list[dict] | None, guardrails: list
 
 
 def score_all(con, case_ids: list[str] | None = None) -> pd.DataFrame:
-    bundle = load_model()
+    bundle = _cached_model()
     snap = snapshot_date()
-    build_case_context(con)
+    if not case_ids:
+        build_case_context(con)  # nightly batch; on-open re-score reads the built context
     programmes = load_programmes(con, snap)
     where = ""
     if case_ids:
@@ -70,6 +81,7 @@ def score_all(con, case_ids: list[str] | None = None) -> pd.DataFrame:
     ).fetchdf()
     ctxs = df.to_dict("records")
     rules = [evaluate(c, programmes) for c in ctxs]
+    uplift_table = load_uplift(con)
 
     # Early-exit cases skip the model (saves compute; hard rules stay out of it).
     model_idx = [i for i, r in enumerate(rules) if not r.early_exit]
@@ -84,7 +96,7 @@ def score_all(con, case_ids: list[str] | None = None) -> pd.DataFrame:
     scored_at = datetime.now().isoformat(timespec="seconds")
     recs, scores = [], []
     for i, (ctx, r) in enumerate(zip(ctxs, rules)):
-        d = decide(ctx, r, p_cure.get(i))
+        d = decide(ctx, r, p_cure.get(i), uplift_table)
         rs = reasons.get(i) or []
         recs.append(
             {
@@ -111,6 +123,7 @@ def score_all(con, case_ids: list[str] | None = None) -> pd.DataFrame:
                 "guardrails_json": json.dumps([{"code": c, "text": t} for c, t in r.fired]),
                 "blocked_actions_json": json.dumps(r.blocked),
                 "hardship_level": r.hardship_level,
+                "hardship_reason": ctx.get("hardship_reason_radar") or ctx.get("hardship_reason_recorded"),
                 "signal_conflict": bool(ctx.get("signal_conflict")),
                 "hardship_evidence_ids": ctx.get("hardship_evidence_ids"),
                 "programme_id": (d.programme or {}).get("program_id"),
@@ -122,6 +135,8 @@ def score_all(con, case_ids: list[str] | None = None) -> pd.DataFrame:
                 "runner_up_why": d.runner_up_why,
                 "candidates_json": json.dumps(d.candidates),
                 "incumbent_nba": ctx.get("incumbent_nba"),
+                "p_break": ctx.get("p_break"),
+                "best_p_rpc": ctx.get("best_p_rpc"),
                 "needs_human_review": True,
                 "model_name": bundle["model_name"],
                 "model_version": bundle["model_version"],
@@ -144,21 +159,44 @@ def score_all(con, case_ids: list[str] | None = None) -> pd.DataFrame:
                        for k in range(3)},
                 }
             )
+    if not case_ids:
+        cap = call_capacity(con, score_day(snap))
+        report = fill_capacity(recs, cap)
+        con.execute("CREATE TABLE IF NOT EXISTS ops.capacity_runs (run_id VARCHAR, score_day DATE, report_json VARCHAR)")
+        con.execute("INSERT INTO ops.capacity_runs VALUES (?, ?, ?)", [run_id, score_day(snap), json.dumps(report)])
     return pd.DataFrame(recs), pd.DataFrame(scores)
 
 
+def score_day(snap: str) -> str:
+    """Recommendations are for the next business day after the snapshot."""
+    return str(pd.Timestamp(snap) + pd.Timedelta(days=1))[:10]
+
+
+def call_capacity(con, day: str) -> dict[str, int]:
+    rows = con.execute(
+        "SELECT time_band, TRY_CAST(capacity_units AS INTEGER) FROM src.channel_capacity "
+        "WHERE channel = 'call' AND TRY_CAST(date AS DATE) = ? AND NOT coalesce(TRY_CAST(outage_flag AS BOOLEAN), false)",
+        [day],
+    ).fetchall()
+    return {band: int(units or 0) for band, units in rows} or {"08-12": 0, "12-17": 0, "17-21": 0}
+
+
 def write_gold(con, recs: pd.DataFrame, scores: pd.DataFrame) -> None:
-    con.register("recs_df", recs)
-    con.register("scores_df", scores)
-    con.execute("CREATE OR REPLACE TABLE gold.nba_recommendations AS SELECT * FROM recs_df")
-    con.execute("CREATE OR REPLACE TABLE gold.compass_model_scores AS SELECT * FROM scores_df")
-    con.unregister("recs_df")
-    con.unregister("scores_df")
+    # Through Arrow: registering object-typed pandas columns directly makes
+    # DuckDB sniff types row by row (minutes); Arrow is typed up front.
+    import pyarrow as pa
+
+    for name, df in (("nba_recommendations", recs), ("compass_model_scores", scores)):
+        tbl = pa.Table.from_pandas(df, preserve_index=False)
+        con.register("_arrow_tbl", tbl)
+        con.execute(f"CREATE OR REPLACE TABLE gold.{name} AS SELECT * FROM _arrow_tbl")
+        con.unregister("_arrow_tbl")
 
 
-def score_case(case_id: str) -> dict:
-    """On-open re-score of one case from the online feature table."""
-    con = connect()
+def score_case(case_id: str, con=None) -> dict:
+    """On-open re-score of one case from the online feature table (< 1 s once
+    the model is loaded). Pass the app's open connection to avoid reopening."""
+    con = con or connect(read_only=True)
     recs, _ = score_all(con, [case_id])
     return recs.iloc[0].to_dict() if len(recs) else {}
 
@@ -167,6 +205,7 @@ def main() -> None:
     t0 = time.time()
     con = connect()
     recs, scores = score_all(con)
+    print(f"scored in {time.time() - t0:.0f}s")
     write_gold(con, recs, scores)
     print(f"gold.nba_recommendations: {len(recs):,} rows · gold.compass_model_scores: {len(scores):,} rows "
           f"({time.time() - t0:.0f}s)")

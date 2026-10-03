@@ -28,6 +28,8 @@ features:
 
 train:
 	python3 -m decisioning.train
+	python3 -m decisioning.uplift
+	python3 -m decisioning.aux_models
 
 score:
 	python3 -m decisioning.score
