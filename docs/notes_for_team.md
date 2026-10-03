@@ -85,6 +85,13 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   - (R, Sun 04:15) Already there via Aman's scorer: all 96,000 rows carry a `golden_id`, and every one exists in
     `gold.c360_customer`. Contract column names stay as they are; any change goes through the gate's approval step.
 
+- [ ] (A, Sun 05:13) **For Rohan — `docs/demo_script.md` line ~69, reasons for Lin Wei changed after the notes re-score.**
+  The three plain-English reasons now shown for CS-2026-200285 are: *"An agent note recorded financial hardship recently"*,
+  *"Payroll changed by -100% versus the previous three months"*, *"0 new credit inquiries"* (was payroll −100%, hardship
+  mentioned on a call, hardship stated recently). Everything else in the script still matches: A4 HP-LOAN-EXT by call 17–21,
+  hardship-specialist approval, runner-up A7, hardship clear (reduced income). The radar evidence now also includes
+  `note:N-2537829`. Team members must re-import `data-exports` (export of Sun 05:13) to see this.
+
 ## For everyone — load Aman's Layer 3-4 tables (READ THIS: Deepraj, Divyansh, Rohan)
 
 Aman built Layers 3-4 (features, models, next-best-action recommendations, hardship radar, evaluation,
