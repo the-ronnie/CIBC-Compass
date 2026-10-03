@@ -222,6 +222,9 @@ def evaluate(ctx: dict, programmes: list[dict]) -> RuleResult:
         _fire(res, "R-NO-DIGITAL-CONSENT", ctx)
     cap = _i(ctx.get("contact_cap_7d"), 3)
     if _i(ctx.get("contacts_last_7d")) >= cap:
+        # The cap counts calls and payment reminders: until the window rolls,
+        # a plan or hardship offer goes by letter.
+        channels -= {"call", "sms", "email", "push"}
         for a in CONTACT_ACTIONS:
             res.blocked.setdefault(a, "R-CAP")
         _fire(res, "R-CAP", ctx)

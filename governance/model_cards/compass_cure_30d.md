@@ -47,7 +47,7 @@ See `governance/fairness_report.md`: four-fifths ratios on recommended actions b
 
 ## Drift at card time
 
-PSI training vs today's open book: watch 6, shifted 20, stable 20 (`features.drift_psi`). Most shift is expected — the open book is older and deeper in the hardship wave than the training mix.
+PSI training vs today's open book: shifted 20, stable 20, watch 6 (`features.drift_psi`). Most shift is expected — the open book is older and deeper in the hardship wave than the training mix.
 
 ## Governance
 

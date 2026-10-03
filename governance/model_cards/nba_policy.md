@@ -28,10 +28,10 @@ One action per open case per day (A0 wait · A1 digital reminder · A2 call in b
 
 | action | cases |
 |---|---|
-| A0 Wait / no contact (monitor for self-cure) | 48,663 |
+| A0 Wait / no contact (monitor for self-cure) | 48,657 |
 | A1 Digital reminder with payment link | 10,649 |
 | A2 Call in the best time slot | 6,278 |
-| A3 Offer a payment plan | 1,252 |
+| A3 Offer a payment plan | 1,258 |
 | A4 Offer a hardship programme | 19,513 |
 | A5 Promise-to-pay reminder | 117 |
 | A6 Pause collections for dispute | 2,881 |

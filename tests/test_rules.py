@@ -90,3 +90,9 @@ def test_vulnerability_routes_but_never_changes_the_action():
     da = decide(a, evaluate(a, PROGRAMMES), p_cure=0.5)
     db = decide(b, evaluate(b, PROGRAMMES), p_cure=0.5)
     assert da.action == db.action and db.route_to == "vulnerable_certified_agent"
+
+
+def test_at_the_cap_a_hardship_offer_goes_by_letter():
+    c = ctx(contacts_last_7d=3, hardship_level="possible")
+    d = decide(c, evaluate(c, PROGRAMMES), p_cure=0.4)
+    assert d.action == "A4" and d.channel == "letter"

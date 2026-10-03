@@ -26,6 +26,7 @@ features:
 	python3 -m features.materialise
 	python3 -m features.hardship_radar
 	python3 -m features.drift
+	python3 -m features.catalogue
 
 train:
 	python3 -m decisioning.train
@@ -34,6 +35,7 @@ train:
 
 score:
 	python3 -m decisioning.score
+	python3 -m decisioning.monitoring
 
 evaluate:
 	python3 -m decisioning.evaluate
