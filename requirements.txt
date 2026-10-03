@@ -19,8 +19,10 @@ shap==0.46.0
 # App
 streamlit==1.39.0
 
-# LLM gateway (pick provider in .env; anthropic kept as default)
+# LLM gateway (pick provider in .env; anthropic kept as default, gateway also
+# supports gemini via plain REST — see llm/gateway.py)
 anthropic==0.39.0
+requests==2.34.2
 
 # Text / phone / postcode helpers
 phonenumbers==8.13.48

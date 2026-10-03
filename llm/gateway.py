@@ -10,9 +10,14 @@
        cumulative logged cost reaches the cap, further calls raise instead of
        spending more.
 
-Two tiers, mapped to model names in .env:
+Two tiers, mapped to model names in .env (LLM_MODEL_FRONTIER / LLM_MODEL_LIGHT,
+falling back to provider-specific defaults if unset):
     "frontier" — field mapping (L1-03), router/planner (L2-04/05) — accuracy matters most
     "light"    — answerer, note/transcript scoring, explanation polish — volume matters most
+
+Providers (LLM_PROVIDER in .env): "anthropic" (Messages API, SDK) or "gemini"
+(plain REST — no extra SDK dependency). Add a branch in `call()` and a
+`_call_<provider>()` function to support another one.
 
 Note the distinction from docs/ai_tools_log.md: that file logs AI tools used
 to *write* this repo (build-time, one line per human use). `ops.llm_calls`
@@ -40,17 +45,29 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DUCKDB_PATH = os.environ.get("DUCKDB_PATH", "data/compass.duckdb")
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "anthropic")
 LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
-LLM_MODEL_FRONTIER = os.environ.get("LLM_MODEL_FRONTIER") or os.environ.get("LLM_MODEL", "claude-opus-4-5")
-LLM_MODEL_LIGHT = os.environ.get("LLM_MODEL_LIGHT") or os.environ.get("LLM_MODEL", "claude-haiku-4-5")
+_DEFAULT_MODELS = {
+    "anthropic": {"frontier": "claude-opus-4-5", "light": "claude-haiku-4-5"},
+    "gemini": {"frontier": "gemini-flash-latest", "light": "gemini-flash-latest"},
+}
+_provider_defaults = _DEFAULT_MODELS.get(LLM_PROVIDER, _DEFAULT_MODELS["anthropic"])
+LLM_MODEL_FRONTIER = (
+    os.environ.get("LLM_MODEL_FRONTIER") or os.environ.get("LLM_MODEL") or _provider_defaults["frontier"]
+)
+LLM_MODEL_LIGHT = (
+    os.environ.get("LLM_MODEL_LIGHT") or os.environ.get("LLM_MODEL") or _provider_defaults["light"]
+)
 BUDGET_CAP_USD = float(os.environ.get("LLM_BUDGET_CAP_USD", "20.00"))
 
 ModelTier = Literal["frontier", "light"]
 
-# Rough per-1K-token USD prices, good enough to drive a budget cap (not an
-# invoice). Update if the team changes models in .env.
+# Rough per-1K-token USD prices, good enough to drive a budget cap display
+# (not an invoice — check the real bill / free-tier status on the provider's
+# console). Update if the team changes models in .env.
 _PRICE_PER_1K: dict[str, dict[str, float]] = {
     LLM_MODEL_FRONTIER: {"in": 0.015, "out": 0.075},
     LLM_MODEL_LIGHT: {"in": 0.0008, "out": 0.004},
+    "gemini-flash-latest": {"in": 0.0001, "out": 0.0004},
+    "gemini-pro-latest": {"in": 0.00125, "out": 0.01},
 }
 _DEFAULT_PRICE = {"in": 0.01, "out": 0.03}
 
@@ -179,6 +196,31 @@ def _call_anthropic(model: str, system: str, user_content: str, max_tokens: int)
     return text, resp.usage.input_tokens, resp.usage.output_tokens
 
 
+def _call_gemini(model: str, system: str, user_content: str, max_tokens: int) -> tuple[str, int, int]:
+    import requests
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    body: dict[str, Any] = {
+        "contents": [{"role": "user", "parts": [{"text": user_content}]}],
+        "generationConfig": {"maxOutputTokens": max_tokens},
+    }
+    if system:
+        body["systemInstruction"] = {"parts": [{"text": system}]}
+
+    resp = requests.post(url, params={"key": LLM_API_KEY}, json=body, timeout=60)
+    resp.raise_for_status()
+    data = resp.json()
+
+    candidates = data.get("candidates") or []
+    parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+    text = "".join(p.get("text", "") for p in parts)
+
+    usage = data.get("usageMetadata", {})
+    tokens_in = usage.get("promptTokenCount", 0)
+    tokens_out = usage.get("candidatesTokenCount", 0)
+    return text, tokens_in, tokens_out
+
+
 def call(
     purpose: str,
     prompt_name: str,
@@ -223,6 +265,8 @@ def call(
         started = time.perf_counter()
         if LLM_PROVIDER == "anthropic":
             text, tokens_in, tokens_out = _call_anthropic(model, system, user_content, max_tokens)
+        elif LLM_PROVIDER == "gemini":
+            text, tokens_in, tokens_out = _call_gemini(model, system, user_content, max_tokens)
         else:
             raise NotImplementedError(f"LLM_PROVIDER={LLM_PROVIDER!r} is not wired up yet")
         latency_ms = (time.perf_counter() - started) * 1000

@@ -14,11 +14,16 @@ import pytest
 @pytest.fixture
 def gateway(monkeypatch, tmp_path):
     """A gateway module reloaded against an isolated DuckDB file and a fake
-    (but present) API key, with the real provider call swapped for a stub."""
+    (but present) API key, with the real provider call swapped for a stub.
+
+    LLM_PROVIDER is pinned explicitly (not left to whatever the developer's
+    own .env says) so these tests are hermetic regardless of which real
+    provider/key is configured locally."""
     db_path = tmp_path / "test_compass.duckdb"
     monkeypatch.setenv("DUCKDB_PATH", str(db_path))
     monkeypatch.setenv("LLM_API_KEY", "test-key-not-real")
     monkeypatch.setenv("LLM_BUDGET_CAP_USD", "20.00")
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
 
     import llm.gateway as gw_module
 
@@ -91,11 +96,35 @@ def test_call_masks_pii_before_it_reaches_the_provider(gateway, monkeypatch):
 def test_call_without_api_key_raises(monkeypatch, tmp_path):
     monkeypatch.setenv("DUCKDB_PATH", str(tmp_path / "x.duckdb"))
     monkeypatch.setenv("LLM_API_KEY", "")
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
     import llm.gateway as gw_module
 
     importlib.reload(gw_module)
     with pytest.raises(RuntimeError, match="LLM_API_KEY"):
         gw_module.call(purpose="p", prompt_name="n", version="v1", inputs={})
+
+
+def test_call_routes_to_gemini_when_configured(monkeypatch, tmp_path):
+    monkeypatch.setenv("DUCKDB_PATH", str(tmp_path / "gemini.duckdb"))
+    monkeypatch.setenv("LLM_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.delenv("LLM_MODEL_FRONTIER", raising=False)
+    monkeypatch.delenv("LLM_MODEL_LIGHT", raising=False)
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+
+    import llm.gateway as gw_module
+
+    importlib.reload(gw_module)
+    assert gw_module.LLM_MODEL_LIGHT == "gemini-flash-latest"  # provider default, no .env override
+
+    monkeypatch.setattr(
+        gw_module,
+        "_call_gemini",
+        lambda model, system, user_content, max_tokens: ("gemini says hi", 7, 3),
+    )
+    result = gw_module.call(purpose="p", prompt_name="n", version="v1", inputs={}, model_tier="light")
+    assert result["text"] == "gemini says hi"
+    assert result["model"] == "gemini-flash-latest"
 
 
 def test_budget_cap_blocks_further_calls(gateway, monkeypatch):
