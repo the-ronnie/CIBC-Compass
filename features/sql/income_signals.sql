@@ -1,4 +1,5 @@
--- Feature group: income_signals (entity: customer, point-in-time) — logic v1
+-- Feature group: income_signals (entity: customer, point-in-time) — logic v2
+-- v2: dropped non_payroll_income_3m (tracks age through pension income; L4-09 proxy check).
 -- Monthly salary/income credits from salary_credit_history. A month is only
 -- known once it has ended, so only months whose last day is before as_of_date
 -- are used. employer_flag = 'N' rows are non-payroll income (EI, CPP, transfers).
@@ -40,7 +41,6 @@ SELECT
               / (sum(m.amount) FILTER (WHERE m.employer_flag = 'Y' AND m.months_back BETWEEN 2 AND 4) / 3.0) - 1
     END                                                                                          AS payroll_change_pct,
     count(*) FILTER (WHERE m.employer_flag = 'Y' AND m.gap_flag AND m.months_back <= 3)          AS payroll_gap_months_3m,
-    sum(m.amount) FILTER (WHERE m.employer_flag = 'N' AND m.months_back <= 3)                     AS non_payroll_income_3m,
     (count(*) FILTER (WHERE m.employer_flag = 'N' AND m.months_back <= 3 AND m.amount > 0) > 0
      AND count(*) FILTER (WHERE m.employer_flag = 'N' AND m.months_back BETWEEN 4 AND 12 AND m.amount > 0) = 0)::INTEGER
                                                                                                  AS new_benefit_income_flag,

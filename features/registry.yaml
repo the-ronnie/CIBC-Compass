@@ -120,7 +120,7 @@ groups:
     entity: case
     sql: features/sql/income_signals.sql
     owner: aman
-    logic_version: 1
+    logic_version: 2   # v2: non_payroll_income_3m removed — fairness proxy check (L4-09) found r = +0.40 with age (pensions)
     freshness: monthly (month end)
     type: structured
     sources:
@@ -135,7 +135,6 @@ groups:
       - {name: payroll_avg_m2_m4, dtype: double, description: Average monthly payroll in the three months before (CAD), reason: "Payroll averaged ${value} a month before that"}
       - {name: payroll_change_pct, dtype: double, description: Latest month payroll vs prior 3-month average, reason: "Payroll changed by {value_pct} versus the previous three months"}
       - {name: payroll_gap_months_3m, dtype: int, description: Months with no payroll in the last 3, reason: "No salary was received in {value} of the last 3 months"}
-      - {name: non_payroll_income_3m, dtype: double, description: Non-payroll income (EI, CPP, transfers) in the last 3 months (CAD), reason: "${value} of non-payroll income (for example EI) in 3 months"}
       - {name: new_benefit_income_flag, dtype: int, description: Non-payroll income started in the last 3 months after none for 9 months, reason: "New benefit income (for example EI) started recently"}
       - {name: payroll_day_shift, dtype: double, description: Shift in payday (days) vs prior 3 months, reason: "Payday moved by {value} days"}
       - {name: has_salary_history, dtype: int, description: Customer has salary credit history, reason: "Salary history is available"}

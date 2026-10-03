@@ -37,6 +37,7 @@ score:
 
 evaluate:
 	python3 -m decisioning.evaluate
+	python3 -m decisioning.fairness
 
 app:
 	streamlit run app/Home.py
