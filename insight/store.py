@@ -131,6 +131,12 @@ def connect(read_only: bool = True, attach_compass: bool = False) -> duckdb.Duck
     return con
 
 
+def is_lock_error(e: BaseException) -> bool:
+    """Another process holds the DuckDB file (Linux: 'lock'; Windows: 'File is already open' / 'used by another process')."""
+    msg = str(e).lower()
+    return any(k in msg for k in ("lock", "already open", "used by another process"))
+
+
 def attach_compass(con: duckdb.DuckDBPyConnection) -> bool:
     """Attach compass.duckdb read-only as catalog `compass` (so `compass.gold.nba_recommendations` resolves).
     Returns False when the file is absent or locked by a writer; callers then answer without Layer 4 tables."""
@@ -143,7 +149,7 @@ def attach_compass(con: duckdb.DuckDBPyConnection) -> bool:
             con.execute(f"ATTACH '{COMPASS_PATH}' AS compass (READ_ONLY)")
             return True
         except duckdb.IOException as e:
-            if "lock" not in str(e).lower():
+            if not is_lock_error(e):
                 return False
             time.sleep(0.25 + 0.05 * attempt)
     return False

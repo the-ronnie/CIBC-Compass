@@ -60,3 +60,7 @@ Dev score (own approximation, leave-one-out) 0.905 on the first rerun and 0.969 
 ## Sun 4 Oct — free-model check for the SQL writer
 
 Tried other free models for the free-form SQL route (BQ-006, BQ-010, leave-one-out): `gemma-4-31b-it` takes about 6 minutes per question and still scored 0.0–0.56; `gemini-3-flash-preview` has no free quota left (refused in 3 s). `gemini-flash-lite-latest` stays the fallback. The remaining way to make that route reliable is billing or a paid key; metric, policy, call-summary and refusal routes do not depend on it.
+
+## Sun 4 Oct — cross-lane review finding
+
+Divyansh's review: DuckDB lock errors read "File is already open" on Windows, so my lock wait (audit log, compass attach) did not trigger there. Fixed with a shared `is_lock_error` that accepts both messages; `tests/test_lock_errors.py` covers Linux and Windows wording.

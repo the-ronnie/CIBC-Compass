@@ -14,7 +14,7 @@ import uuid
 
 import duckdb
 
-from insight.store import COMPASS_PATH
+from insight.store import COMPASS_PATH, is_lock_error
 
 _DDL = """
 CREATE SCHEMA IF NOT EXISTS ops;
@@ -41,7 +41,7 @@ def _open():
         try:
             return duckdb.connect(str(COMPASS_PATH))
         except duckdb.IOException as e:
-            if "lock" not in str(e).lower():
+            if not is_lock_error(e):
                 raise
             last = e
             time.sleep(0.25 + 0.05 * attempt)
