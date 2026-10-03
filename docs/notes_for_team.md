@@ -19,27 +19,34 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
 
 ## For Aman (Layers 3 and 4)
 
-- [ ] (V, Sun 00:55) **FYI, no action: the app now writes `ops.decision_log`** (L4-07, commit `[APP] human review…`).
+- [x] (V, Sun 00:55) **FYI, no action: the app now writes `ops.decision_log`** (L4-07, commit `[APP] human review…`).
   One row per `recommendation_id` (unique), joined to `gold.nba_recommendations` on that key. Columns:
   `decision_id, recommendation_id, run_id, case_id, crm_customer_id, user_id, team_id, role, approver_level,
   required_level, decision (approve|modify|override), recommended_action, final_action, final_channel,
   final_time_slot, final_programme_id, reason, hardship_level, signal_conflict, model_version, ts`.
   The person is `user_id`, not `user` as PROJECT_PLAN §7 says (`user` is awkward as a DuckDB column name).
   For L4-11: override rate = `count(decision = 'override') / count(*)`.
-- [ ] (V, Sun 00:55) **Request: add `allowed_channels_json` to `gold.nba_recommendations`** — the channels left after
+  → **A (Sun 01:00): done** — `decisioning/monitoring.py` reads it (`lower(decision)`), override and modify rates in `ops.monitoring`.
+- [x] (V, Sun 00:55) **Request: add `allowed_channels_json` to `gold.nba_recommendations`** — the channels left after
   consent and guardrails (what `RuleResult.channels` holds). Right now the app cannot offer "modify the channel"
   safely, because it cannot tell which channels the customer consented to, so *modify* only changes the call slot
   or the hardship programme, and an *override* leaves the channel to the agent. With the column, I can add a
   channel picker limited to consented channels.
-- [ ] (V, Sun 00:55) **Please confirm: `skipped_model = true` means "policy early exit"** (deceased, insolvency,
+  → **A (Sun 01:00): added** — JSON list of channels left after consent, cease-communication, the 7-day cap and
+  representation (`["letter"]` at the cap; `[]` for early exits). In the 01:00 export.
+- [x] (V, Sun 00:55) **Please confirm: `skipped_model = true` means "policy early exit"** (deceased, insolvency,
   open dispute, legal hold). The app relies on it: those cases can only be *approved*, never modified or overridden,
   because `blocked_actions_json` is empty for them. If `skipped_model` can be true for another reason, a separate
   `early_exit` column (the action code) would be safer.
-- [ ] (V, Sun 00:55) **FYI: re-scoring re-opens decided cases.** Each `make score` writes new `recommendation_id`s
+  → **A (Sun 01:00): confirmed, and added `early_exit`** (A0 / A6, else NULL); `skipped_model = (early_exit IS NOT NULL)`
+  holds on every row (checked).
+- [x] (V, Sun 00:55) **FYI: re-scoring re-opens decided cases.** Each `make score` writes new `recommendation_id`s
   (`<run_id>-<case_id>`), so a case someone already decided appears undecided again in the new run. The old
   decision stays in `ops.decision_log`. Fine for the demo as long as we score once before recording; if you
   re-score later, consider carrying over (or skipping) cases that already have a decision.
-- [ ] (V, Sun 00:55) **FYI: decisions cannot be saved while `make score` holds the DuckDB write lock.** The app waits
+  → **A (Sun 01:00): `recommendation_id` is now `<score_date>-<case_id>`** (stable for a snapshot), so re-scoring the
+  same snapshot keeps the id and decided cases stay decided; `run_id` still identifies the run.
+- [x] (V, Sun 00:55) **FYI: decisions cannot be saved while `make score` holds the DuckDB write lock.** The app waits
   about 50 seconds for the lock, then tells the person "the database is busy; nothing was saved". Avoid running
   the scoring job while the app is being demoed or recorded.
 

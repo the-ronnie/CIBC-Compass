@@ -100,7 +100,9 @@ def score_all(con, case_ids: list[str] | None = None) -> pd.DataFrame:
         rs = reasons.get(i) or []
         recs.append(
             {
-                "recommendation_id": f"{run_id}-{ctx['case_id']}",
+                # Stable per scoring day: a re-score of the same snapshot keeps the id,
+                # so cases already decided in ops.decision_log stay decided.
+                "recommendation_id": f"{snap}-{ctx['case_id']}",
                 "run_id": run_id,
                 "case_id": ctx["case_id"],
                 "crm_customer_id": ctx["crm_customer_id"],
@@ -116,7 +118,9 @@ def score_all(con, case_ids: list[str] | None = None) -> pd.DataFrame:
                 "time_slot": d.time_slot,
                 "value_cad": d.value_cad,
                 "p_cure_30d": p_cure.get(i),
-                "skipped_model": bool(r.early_exit),
+                "skipped_model": bool(r.early_exit),   # true only for a policy early exit
+                "early_exit": r.early_exit,            # A0 / A6 action code of the early exit, else NULL
+                "allowed_channels_json": json.dumps(r.channels),  # after consent, cease, cap and representation
                 "reason_summary": _summary(d.action, d.why, rs, r.fired),
                 "action_why": d.why,
                 "top_reasons_json": json.dumps(rs, default=str),
