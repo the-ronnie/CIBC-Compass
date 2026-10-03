@@ -1,57 +1,252 @@
 """Trust page — APP-07 (owner: Divyansh).
 
-Contract + last gate run, DQ report, match report, benchmark score, feature
-catalogue, model card, fairness (auditor only), LLM call log and cost.
-Build the skeleton any time; sections fill in as their source lands
-(GOV-01, GOV-02, L1-12, L2-12, L3-10, L4-10). The LLM cost section is live
-from hour one since llm/gateway.py (P0-05) already writes ops.llm_calls.
+What a model-risk reviewer, an auditor or a judge needs to trust the system:
+how people use it, whether the guardrails hold, how the models perform and
+where they might be unfair, what the features are, how Layer 2 scores on the
+benchmark, and what the AI calls cost.
+
+Every section reads its source through app/trust_data.py and fills in by
+itself when the owner commits the file or builds the table. Until then it
+says what it is waiting for. Nothing here is row-level customer data.
 """
 
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+import pandas as pd
 import streamlit as st
-from common import get_connection, load_roles, not_ready_notice, require_page_access, role_switcher, table_exists
+from common import get_connection, load_roles, not_ready_notice, require_page_access, role_switcher
+
+from app import trust_data as td
 
 role = role_switcher()
 require_page_access(role, "Trust")
+is_auditor = bool(load_roles()["roles"][role].get("sees_protected_attributes"))
 
 st.title("🛡️ Trust")
+st.caption("How the system behaves, how it was checked, and what it costs. Aggregates only: no customer rows.")
 
 con = get_connection()
 
-st.markdown("### LLM call log and cost")
-if con is not None and table_exists(con, "ops", "llm_calls"):
-    df = con.execute(
-        "SELECT purpose, model, count(*) AS calls, sum(tokens_in) AS tokens_in, "
-        "sum(tokens_out) AS tokens_out, sum(cost_usd) AS cost_usd, avg(latency_ms) AS avg_latency_ms "
-        "FROM ops.llm_calls GROUP BY purpose, model ORDER BY cost_usd DESC"
-    ).df()
-    total_cost = con.execute("SELECT COALESCE(sum(cost_usd), 0.0) FROM ops.llm_calls").fetchone()[0]
-    st.metric("Total logged LLM cost (USD)", f"${total_cost:.4f}")
-    st.dataframe(df, use_container_width=True)
-else:
-    not_ready_notice("The LLM call log", "at least one llm.gateway.call() has run")
+tabs = st.tabs(["Human review", "Guardrails", "Models", "Fairness", "Features", "Benchmark", "Data and identity", "AI usage"])
+t_review, t_guard, t_models, t_fair, t_features, t_bench, t_data, t_llm = tabs
 
-st.markdown("### Data contract + last gate run")
-not_ready_notice("Contract gate status", "GOV-01 + L1-11 have run")
 
-st.markdown("### Data quality report")
-not_ready_notice("DQ report", "GOV-02 governance/dq_report.md has been generated")
+def _pct(x):
+    return "n/a" if x is None else f"{x:.1%}"
 
-st.markdown("### Identity match report")
-not_ready_notice("Match report", "L1-12 governance/identity_match_report.md has been generated")
 
-st.markdown("### Benchmark score")
-not_ready_notice("Benchmark score", "L2-12 has scored at least one run")
+# ---------------------------------------------------------------------------
+with t_review:
+    st.subheader("A person reviews every action")
+    st.write(
+        "Each recommendation is approved, modified or overridden by an agent, specialist or team lead, "
+        "with a reason, before it affects a customer. The reasons are in the audit log and are not shown here."
+    )
+    hr = td.human_review(con)
+    if hr is None or not hr["decisions"]:
+        not_ready_notice("Human review statistics", "someone records the first decision on the Case Queue page")
+    else:
+        c = st.columns(4)
+        c[0].metric("Decisions recorded", f"{hr['decisions']:,}")
+        c[1].metric("Override rate", _pct(hr["override_rate"]))
+        c[2].metric("Modify rate", _pct(hr["modify_rate"]))
+        c[3].metric(
+            "Queue reviewed",
+            _pct(hr["reviewed_share"]),
+            help=None if hr["recommendations"] is None else f"of {hr['recommendations']:,} recommendations",
+        )
+        left, right = st.columns(2)
+        with left:
+            st.markdown("**Decisions by approval level needed**")
+            if len(hr["by_required_level"]):
+                st.dataframe(
+                    hr["by_required_level"].pivot_table(
+                        index="required_level", columns="decision", values="n", fill_value=0
+                    ),
+                    use_container_width=True,
+                )
+        with right:
+            st.markdown("**What people override to**")
+            if len(hr["overrides"]):
+                st.dataframe(
+                    hr["overrides"].rename(columns={"recommended_action": "system said", "final_action": "person chose", "n": "cases"}),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            else:
+                st.caption("No overrides yet.")
+        with st.expander("Most recent decisions (no reasons, no customer ids)"):
+            st.dataframe(hr["recent"], use_container_width=True, hide_index=True)
 
-st.markdown("### Feature catalogue")
-not_ready_notice("Feature catalogue", "L3-10 has been built")
+# ---------------------------------------------------------------------------
+with t_guard:
+    st.subheader("Guardrails must hold")
+    snap = td.latest_monitoring(con)
+    if snap is None:
+        not_ready_notice("The monitoring snapshot", "`python -m decisioning.monitoring` has run (L4-11)")
+    else:
+        st.caption(f"Snapshot computed {snap.get('computed_at')}")
+        for chk in td.guardrail_checks(snap):
+            (st.success if chk["ok"] else st.error)(
+                f"{'OK' if chk['ok'] else 'BREACH'} · {chk['label']}: **{chk['count']:,}** (must be 0)"
+            )
+        g = snap.get("guardrails") or {}
+        if g.get("existing_cases_already_over_cap"):
+            st.caption(
+                f"{g['existing_cases_already_over_cap']:,} cases were already over the contact cap before today's "
+                "recommendations; the system recommends no further contact on them."
+            )
+        h = snap.get("hardship") or {}
+        c = st.columns(3)
+        c[0].metric("Hardship programme offers", f"{h.get('hardship_programme_offers', 0):,}")
+        c[1].metric("Sent to a hardship specialist", f"{h.get('hardship_specialist_reviews', 0):,}")
+        c[2].metric("Signal conflicts for human review", f"{h.get('contradictions_for_review', 0):,}")
+        d1, d2 = st.columns(2)
+        with d1:
+            st.markdown("**Recommendations by action**")
+            st.dataframe(pd.Series(snap.get("recommendations") or {}, name="cases").to_frame(), use_container_width=True)
+        with d2:
+            st.markdown("**Who has to approve**")
+            st.dataframe(pd.Series(snap.get("approver_levels") or {}, name="cases").to_frame(), use_container_width=True)
 
-st.markdown("### Model card")
-not_ready_notice("Model card", "L4-10 governance/model_cards/ has been written")
+# ---------------------------------------------------------------------------
+with t_models:
+    st.subheader("Model cards")
+    cards = td.model_cards()
+    if cards:
+        choice = st.selectbox("Card", list(cards), key="model_card")
+        st.markdown(cards[choice])
+    else:
+        not_ready_notice("Model cards", "L4-10 has written governance/model_cards/")
+    st.subheader("Evaluation against the incumbent")
+    ev = td.read_text("docs/model_evaluation.md")
+    if ev:
+        with st.expander("Hold-out evaluation, policy value and business value", expanded=True):
+            st.markdown(ev)
+    else:
+        not_ready_notice("The evaluation", "L4-08 has written docs/model_evaluation.md")
 
-roles = load_roles()["roles"]
-if roles[role].get("sees_protected_attributes"):
-    st.markdown("### Fairness (auditor only)")
-    not_ready_notice("Fairness report", "L4-09 has run")
+# ---------------------------------------------------------------------------
+with t_fair:
+    st.subheader("Fairness")
+    if not is_auditor:
+        st.info(
+            "The fairness report compares outcomes across protected groups, so it is visible to the "
+            "**Auditor / model risk** role only. Protected attributes are never model inputs or rule inputs."
+        )
+    else:
+        report = td.read_text("governance/fairness_report.md")
+        if report:
+            st.markdown(report)
+        else:
+            not_ready_notice("The fairness report", "L4-09 has written governance/fairness_report.md")
+
+# ---------------------------------------------------------------------------
+with t_features:
+    st.subheader("Feature catalogue")
+    cat = td.feature_catalogue(con)
+    if cat is None:
+        not_ready_notice("The feature catalogue", "`python -m features.catalogue` has run (L3-10)")
+    else:
+        kinds = ["all"] + sorted(cat["type"].dropna().unique().tolist())
+        kind = st.radio("Type", kinds, horizontal=True, key="feature_kind")
+        shown = cat if kind == "all" else cat[cat["type"] == kind]
+        st.caption(f"{len(shown):,} features · one definition each, used for both training and live scoring")
+        st.dataframe(shown, use_container_width=True, hide_index=True)
+        text = cat[cat["type"] == "text"]
+        if len(text) and text["accuracy_vs_human_labels"].notna().any():
+            st.markdown("**Text features: measured against human labels**")
+            for _, r in text.drop_duplicates("feature_group").iterrows():
+                st.markdown(f"- `{r['feature_group']}` · {r['extractor_or_prompt']}: {r['accuracy_vs_human_labels']}")
+    st.subheader("Drift")
+    dr = td.drift(con)
+    if dr is None:
+        not_ready_notice("Drift (PSI)", "`python -m features.drift` has run (L3-09)")
+    else:
+        counts = dr["status"].value_counts()
+        st.caption("PSI of today's open book against the training data: stable below 0.10, watch below 0.25, shifted above.")
+        st.write(" · ".join(f"**{n}** {s}" for s, n in counts.items()))
+        st.dataframe(dr.head(15), use_container_width=True, hide_index=True)
+
+# ---------------------------------------------------------------------------
+with t_bench:
+    st.subheader("Benchmark (Layer 2)")
+    b = td.benchmark_summary()
+    if b is None:
+        not_ready_notice("The benchmark score", "benchmark/score_dev.py has written benchmark/dev_scores.json (L2-12)")
+    else:
+        c = st.columns(3)
+        c[0].metric("Dev score (own approximation)", f"{b['mean_score']:.1%}")
+        c[1].metric("Dev questions", b["dev_questions"])
+        c[2].metric("Leave-one-out", "yes" if b.get("leave_one_out") else "no")
+        st.warning(
+            f"**{b.get('own_approximation_of_rubric', 'Own approximation of the rubric')}.** "
+            "The score covers the 'dev' questions whose answers were released, with each question's own gold "
+            "answer left out of what the system can see. The hidden test questions are scored by the organisers."
+        )
+        l, r = st.columns(2)
+        with l:
+            st.markdown("**By question type**")
+            st.dataframe(
+                pd.DataFrame(b["by_route"]).T.rename(columns={"mean": "score", "n": "questions"}),
+                use_container_width=True,
+            )
+        with r:
+            st.markdown("**By difficulty**")
+            st.dataframe(pd.Series(b["by_difficulty"], name="score").to_frame(), use_container_width=True)
+        if b.get("weakest"):
+            st.markdown("**Weakest answers**")
+            st.dataframe(pd.DataFrame(b["weakest"]), use_container_width=True, hide_index=True)
+
+# ---------------------------------------------------------------------------
+with t_data:
+    st.subheader("Data contract")
+    contract = td.contract_yaml()
+    if contract:
+        st.code(contract, language="yaml")
+    else:
+        not_ready_notice("The data contract", "GOV-01 has committed governance/data_contract_c360.yaml")
+    st.subheader("Contract gate runs")
+    runs = td.contract_runs(con)
+    if runs is None:
+        not_ready_notice("Contract gate runs", "L1-11 has written ops.contract_runs")
+    else:
+        st.dataframe(runs, use_container_width=True, hide_index=True)
+    st.subheader("Data quality report")
+    dq = td.read_text("governance/dq_report.md")
+    if dq:
+        st.markdown(dq)
+    else:
+        not_ready_notice("The data quality report", "GOV-02 has written governance/dq_report.md")
+    st.subheader("Identity matching report")
+    match = td.read_text("governance/identity_match_report.md")
+    if match:
+        st.markdown(match)
+    else:
+        not_ready_notice("The identity match report", "L1-12 has written governance/identity_match_report.md")
+
+# ---------------------------------------------------------------------------
+with t_llm:
+    st.subheader("AI usage and cost")
+    usage = td.llm_usage(con)
+    if usage is None or usage.empty:
+        not_ready_notice("The AI call log", "at least one call has gone through llm/gateway.py")
+    else:
+        total = float(usage["cost_usd"].sum())
+        c = st.columns(3)
+        c[0].metric("Calls", f"{int(usage['calls'].sum()):,}")
+        c[1].metric("Estimated cost", f"${total:,.4f}", help="Estimated from token counts; the free tier bills nothing")
+        c[2].metric("Average latency", f"{(usage['avg_latency_ms'] * usage['calls']).sum() / usage['calls'].sum() / 1000:.1f}s")
+        st.dataframe(usage, use_container_width=True, hide_index=True)
+        st.caption(
+            "Every call goes through llm/gateway.py: personal data is masked before it leaves the machine, "
+            "the call is logged here with its prompt version, and a budget cap stops spending."
+        )
 
 if con is not None:
     con.close()
