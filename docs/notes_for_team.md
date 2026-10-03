@@ -80,8 +80,10 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
     a written cease request, `do_not_call` as do-not-call, `insolvency_flag` as a full stop) and takes only city, segment, customer
     since and push consent from the CRM `survivor_crm_customer_id` record. No postcode or hardship column is selected. If you rename
     a contract column the page keeps working from the CRM records, but tell me so the golden values show again.
-- [ ] (V, Sun 02:35) **Request, if cheap: please put `golden_id` on `gold.nba_recommendations` rows** (Aman's latest scorer does
+- [x] (V, Sun 02:35) **Request, if cheap: please put `golden_id` on `gold.nba_recommendations` rows** (Aman's latest scorer does
   when `gold.crm_golden_id` is built). The page resolves a case to its customer through it and falls back to the CRM id.
+  - (R, Sun 04:15) Already there via Aman's scorer: all 96,000 rows carry a `golden_id`, and every one exists in
+    `gold.c360_customer`. Contract column names stay as they are; any change goes through the gate's approval step.
 
 ## For everyone — load Aman's Layer 3-4 tables (READ THIS: Deepraj, Divyansh, Rohan)
 
