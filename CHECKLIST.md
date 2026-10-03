@@ -69,13 +69,13 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 | Phase 0 — Setup | 8 / 10 | All |
 | Layer 1 — Data Product Factory | 0 / 13 | R |
 | Layer 2 — Insight and NLP | 0 / 14 | D |
-| Layer 3 — Feature Store | 0 / 10 (+1 stretch) | A (L3-06 V, L3-07 R) |
+| Layer 3 — Feature Store | 1 / 10 (+1 stretch) | A (L3-06 V, L3-07 R) |
 | Layer 4 — Models and Decisioning | 0 / 11 | A |
 | App and platform | 2 / 9 | V |
 | Governance deliverables | 0 / 6 | R, V, A |
 | Story (demo, video, deck) | 0 / 3 | V, R |
 | Submission | 0 / 4 | R |
-| **Total** | **10 / 80** | |
+| **Total** | **11 / 80** | |
 
 ## Checkpoints
 
@@ -423,7 +423,7 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 
 ## Layer 3 — Feature Store (A; L3-06 V; L3-07 R + A)
 
-- [ ] **L3-01** · Sat 21:00 — Labels (`cure_30d`, `promise_broken`, `rpc`), label maturity ≤ 29 Aug, hold-out = last 3 mature months, treatment → A0–A7 map, `test_cell` check · *needs: L1-01*
+- [x] **L3-01** · Sat 21:00 — Labels (`cure_30d`, `promise_broken`, `rpc`), label maturity ≤ 29 Aug, hold-out = last 3 mature months, treatment → A0–A7 map, `test_cell` check · *needs: L1-01* — done (A, Sun 00:05): `python -m decisioning.labels` → `features.labels_case` (367,229 cases; train 249,923 opened ≤ 31 May, cure_30d 0.587 · **hold-out Jun–Aug 2026 80,856, cure_30d 0.272** · immature 36,450 opened after 29 Aug get NULL, never 0), `features.labels_ptp` (204,305 resolved promises, 46.2% broken), `features.labels_rpc` (825,236 outbound calls, 47.7% RPC). Historical treatment → A0–A7 in `HIST_ACTION_SQL`. Reads raw files through `features/db.py` `src.*` views until L1-01/L1-04 land (then switches automatically). **Findings for everyone:** (1) `test_cell` is a real experiment on the 146,573 `assignment_method='random'` cases and 30-day cure is flat across cells (champion 0.510, challengers 0.511/0.512, **no_contact_holdout 0.508**) → contact strategy shows ~no average uplift; our value is targeting (skip self-curers, route hardship), not "more contact". (2) Hardship wave from Apr 2026: hardship flag 4.5% → 20–30% of new cases, 30-day cure 0.61 → 0.27 (hold-out is much harder than train — expect PSI drift). (3) `strategy_code`, `current_treatment`, `treatment_path` and every non-entry case column are set *after* the outcome (EARLY-* strategies cure 100%, LATE-* 0%) — never use them as features. (4) POL-COLL-001 §5.3: National DNCL does **not** block collection calls — rules use `internal_do_not_call_flag` / `cease_communication_flag`.
 - [ ] **L3-02** · Sat 21:30 — `features/registry.yaml` + a loader that refuses protected columns/proxies · *needs: P0-06*
 - [ ] **L3-08** · v0 Sat 23:00 · full Sun 06:00 — Offline + online tables from the same SQL; parity test passes (v0: ~5 features on `raw` with `TRY_CAST`) · *needs v0: L1-01, L3-02 · full: L3-03, L3-04*
 - [ ] **L3-03** · Sun 00:30 — Structured feature SQL (DPD path, bucket, payments, income, promises, contact, bureau) parameterised by `:as_of` · *needs: L3-02, L1-04*
