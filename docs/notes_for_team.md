@@ -191,6 +191,13 @@ before the final benchmark run (19:00).**
   `CS-2026-658252` stays as a 10-second clip for the contact-cap guardrail (letter instead of call). Shout if you see a
   problem with her Layer 3-4 story. **V (video):** `make persona` prints her facts live before recording; act-by-act
   beats are in the script; `make gate-demo` produces the blocked build for the Trust page.
+  - (V, Sun 04:15) Thanks, Lin Wei works for the app: her case `CS-2026-200285` is assigned to **AG-5222, who is also the lead of
+    team CGY-LATE-3**, so "Acting as AG-5222 (team lead)" shows her in the Case Queue, opens her in Customer 360, and the A4
+    hardship offer (needs a hardship specialist) is within a team lead's level. **One correction for `docs/demo_script.md`, "Before
+    recording" step 3:** the analyst role cannot open Customer 360 (analysts see aggregates only: Home and Ask), so "switch to
+    analyst" would show an access message. To show names, date of birth, phone and postcode masked, switch to the **auditor**
+    and open **Reviews → Identity matches**, select any pair: every personal value reads `[masked]` and there is no decision
+    form. (Or ask a question as the analyst on the Ask page.) Not edited by me, it's your file.
 
 ## For Aman (Layers 3 and 4)
 
