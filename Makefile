@@ -1,4 +1,4 @@
-.PHONY: setup ingest profile curate match dq gold features train score app benchmark test check all l2store evaluate
+.PHONY: setup ingest profile curate match splink dq gold features train score app benchmark test check all l2store evaluate
 
 setup:
 	pip install -r requirements.txt
@@ -15,6 +15,9 @@ curate:
 
 match:
 	python3 -m pipelines.identity.run
+
+splink:
+	python3 -m pipelines.identity.probabilistic
 
 dq:
 	python3 -m pipelines.dq.checks
