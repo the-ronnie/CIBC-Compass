@@ -141,11 +141,40 @@ def score_file(answers_csv: Path) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def write_report(df: pd.DataFrame, answers_csv: Path, report_path: Path) -> dict:
+    """JSON report for the Trust page and the L2-12 error log: overall, by difficulty, by route, weakest questions."""
+    import json
+
+    meta_path = answers_csv.with_suffix(".meta.json")
+    meta = json.loads(meta_path.read_text()) if meta_path.exists() else {"questions": {}}
+    df = df.copy()
+    df["route"] = df["question_id"].map(lambda q: meta["questions"].get(q, {}).get("route", "unknown"))
+    report = {
+        "answers_file": answers_csv.name,
+        "own_approximation_of_rubric": "numbers 0.6 / sources 0.2 / caveats 0.2 — NOT the official scorer",
+        "leave_one_out": bool(meta.get("leave_one_out")),
+        "dev_questions": int(len(df)),
+        "mean_score": round(float(df["score"].mean()), 3),
+        "by_difficulty": {k: round(float(v), 3) for k, v in df.groupby("difficulty")["score"].mean().items()} if "difficulty" in df else {},
+        "by_route": {k: {"mean": round(float(g["score"].mean()), 3), "n": int(len(g))} for k, g in df.groupby("route")},
+        "weakest": [
+            {"question_id": r.question_id, "score": round(float(r.score), 2), "route": r.route,
+             "numbers": round(float(r.numbers), 2), "sources": round(float(r.sources), 2), "caveats": round(float(r.caveats), 2)}
+            for r in df.sort_values("score").head(5).itertuples() if r.score < 0.95
+        ],
+    }
+    report_path.write_text(json.dumps(report, indent=1))
+    return report
+
+
 def main(argv: list[str]) -> int:
     if not argv:
         print(__doc__)
         return 2
     df = score_file(Path(argv[0]))
+    if "--report" in argv:
+        i = argv.index("--report")
+        write_report(df, Path(argv[0]), Path(argv[i + 1]))
     pd.set_option("display.width", 160)
     print(df[["question_id", "difficulty", "numbers", "sources", "caveats", "score"]].round(2).to_string(index=False))
     print(f"\nmean dev score (own approximation): {df['score'].mean():.3f} over {len(df)} dev questions")

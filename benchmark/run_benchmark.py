@@ -105,6 +105,10 @@ def main(argv: list[str] | None = None) -> int:
         for r in results:
             w.writerow({k: r[k] for k in COLUMNS})
 
+    import json as _json
+
+    meta = {r["question_id"]: {"route": r["_route"], "seconds": r["_secs"], "refused": r["refused"]} for r in results}
+    out.with_suffix(".meta.json").write_text(_json.dumps({"leave_one_out": args.leave_one_out, "questions": meta}, indent=1))
     for r in results:
         print(f"{r['question_id']:8s} {r['_route']:12s} refused={r['refused']:5s} {r['_secs']:5.1f}s")
     problems = validate(out, questions)

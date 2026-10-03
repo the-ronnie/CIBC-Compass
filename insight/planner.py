@@ -20,3 +20,11 @@ def plan_metric(question: str, metric_hint: str | None = None) -> dict:
         max_tokens=2000,
     )
     return {k: v for k, v in out.items() if v not in (None, [], {}, "")} | ({"metric": out.get("metric")} if "metric" in out else {})
+
+
+def plan_drivers(question: str) -> dict:
+    return llm_util.ask_json(
+        "drivers_planner", "drivers_planner", 1,
+        {"question": question, "snapshot_date": SNAPSHOT_DEFAULT, "catalogue": metric_catalogue()},
+        tier="frontier", max_tokens=2000,
+    )

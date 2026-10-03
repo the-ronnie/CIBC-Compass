@@ -1,0 +1,52 @@
+{
+ "answers_file": "benchmark_questions_answers.csv",
+ "own_approximation_of_rubric": "numbers 0.6 / sources 0.2 / caveats 0.2 \u2014 NOT the official scorer",
+ "leave_one_out": true,
+ "dev_questions": 21,
+ "mean_score": 0.977,
+ "by_difficulty": {
+  "easy": 1.0,
+  "hard": 0.95,
+  "medium": 0.969
+ },
+ "by_route": {
+  "call_summary": {
+   "mean": 1.0,
+   "n": 2
+  },
+  "metric": {
+   "mean": 1.0,
+   "n": 10
+  },
+  "policy": {
+   "mean": 1.0,
+   "n": 4
+  },
+  "refuse": {
+   "mean": 1.0,
+   "n": 3
+  },
+  "sql": {
+   "mean": 0.76,
+   "n": 2
+  }
+ },
+ "weakest": [
+  {
+   "question_id": "BQ-006",
+   "score": 0.72,
+   "route": "sql",
+   "numbers": 0.7,
+   "sources": 1.0,
+   "caveats": 0.5
+  },
+  {
+   "question_id": "BQ-010",
+   "score": 0.8,
+   "route": "sql",
+   "numbers": 1.0,
+   "sources": 1.0,
+   "caveats": 0.0
+  }
+ ]
+}

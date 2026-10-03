@@ -1,0 +1,180 @@
+{
+ "leave_one_out": true,
+ "questions": {
+  "BQ-001": {
+   "route": "policy",
+   "seconds": 0.1,
+   "refused": "false"
+  },
+  "BQ-002": {
+   "route": "policy",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-003": {
+   "route": "metric",
+   "seconds": 0.1,
+   "refused": "false"
+  },
+  "BQ-004": {
+   "route": "metric",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-005": {
+   "route": "policy",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-006": {
+   "route": "sql",
+   "seconds": 0.1,
+   "refused": "false"
+  },
+  "BQ-007": {
+   "route": "metric",
+   "seconds": 0.1,
+   "refused": "false"
+  },
+  "BQ-008": {
+   "route": "metric",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-009": {
+   "route": "policy",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-010": {
+   "route": "sql",
+   "seconds": 4.5,
+   "refused": "false"
+  },
+  "BQ-011": {
+   "route": "metric",
+   "seconds": 0.1,
+   "refused": "false"
+  },
+  "BQ-012": {
+   "route": "metric",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-013": {
+   "route": "metric",
+   "seconds": 0.1,
+   "refused": "false"
+  },
+  "BQ-014": {
+   "route": "sql",
+   "seconds": 4.6,
+   "refused": "false"
+  },
+  "BQ-015": {
+   "route": "metric",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-016": {
+   "route": "call_summary",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-017": {
+   "route": "metric",
+   "seconds": 0.7,
+   "refused": "false"
+  },
+  "BQ-018": {
+   "route": "refuse",
+   "seconds": 0.0,
+   "refused": "true"
+  },
+  "BQ-019": {
+   "route": "policy",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-020": {
+   "route": "refuse",
+   "seconds": 0.0,
+   "refused": "true"
+  },
+  "BQ-021": {
+   "route": "call_summary",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-022": {
+   "route": "call_summary",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-023": {
+   "route": "refuse",
+   "seconds": 0.0,
+   "refused": "true"
+  },
+  "BQ-024": {
+   "route": "refuse",
+   "seconds": 0.0,
+   "refused": "true"
+  },
+  "BQ-025": {
+   "route": "metric",
+   "seconds": 0.1,
+   "refused": "false"
+  },
+  "BQ-026": {
+   "route": "policy",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-027": {
+   "route": "metric",
+   "seconds": 0.1,
+   "refused": "false"
+  },
+  "BQ-028": {
+   "route": "metric",
+   "seconds": 0.1,
+   "refused": "false"
+  },
+  "BQ-029": {
+   "route": "refuse",
+   "seconds": 0.0,
+   "refused": "true"
+  },
+  "BQ-030": {
+   "route": "sql",
+   "seconds": 4.2,
+   "refused": "false"
+  },
+  "BQ-031": {
+   "route": "refuse",
+   "seconds": 0.0,
+   "refused": "true"
+  },
+  "BQ-032": {
+   "route": "metric",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-033": {
+   "route": "policy",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-034": {
+   "route": "metric",
+   "seconds": 0.1,
+   "refused": "false"
+  },
+  "BQ-035": {
+   "route": "metric",
+   "seconds": 0.0,
+   "refused": "false"
+  }
+ }
+}

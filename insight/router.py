@@ -1,6 +1,6 @@
 """Router — L2-04. Classifies a question into the route that answers it.
 
-Routes: metric | sql | policy | call_summary | refuse. The LLM (frontier tier, structured JSON) decides;
+Routes: metric | sql | drivers | policy | call_summary | refuse. The LLM (frontier tier, structured JSON) decides;
 if it is unavailable or returns something unusable, a deterministic keyword fallback keeps Ask working
 (the answer then says the router fell back). `precheck.py` has already run before this.
 """
@@ -15,7 +15,7 @@ from insight.compiler import metric_catalogue
 from insight.schema_digest import table_blurbs
 from insight.search import CASE_ID
 
-ROUTES = {"metric", "sql", "policy", "call_summary", "refuse"}
+ROUTES = {"metric", "sql", "drivers", "policy", "call_summary", "refuse"}
 
 
 @dataclass

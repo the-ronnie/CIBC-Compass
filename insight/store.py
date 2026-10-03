@@ -131,6 +131,24 @@ def connect(read_only: bool = True, attach_compass: bool = False) -> duckdb.Duck
     return con
 
 
+def attach_compass(con: duckdb.DuckDBPyConnection) -> bool:
+    """Attach compass.duckdb read-only as catalog `compass` (so `compass.gold.nba_recommendations` resolves).
+    Returns False when the file is absent or locked by a writer; callers then answer without Layer 4 tables."""
+    if not COMPASS_PATH.exists():
+        return False
+    if con.execute("SELECT count(*) FROM duckdb_databases() WHERE database_name = 'compass'").fetchone()[0]:
+        return True
+    for attempt in range(20):
+        try:
+            con.execute(f"ATTACH '{COMPASS_PATH}' AS compass (READ_ONLY)")
+            return True
+        except duckdb.IOException as e:
+            if "lock" not in str(e).lower():
+                return False
+            time.sleep(0.25 + 0.05 * attempt)
+    return False
+
+
 if __name__ == "__main__":
     import sys
 

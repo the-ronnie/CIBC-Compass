@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from insight import audit, guard, llm_util, planner, precheck, router, search, store
+from insight import audit, drivers, guard, llm_util, planner, precheck, router, search, store
 from insight.compiler import SNAPSHOT_DEFAULT, PlanError, compile_plan, metric_catalogue
 from insight.retrieval import bank, policy
 from insight.schema_digest import table_digest
@@ -28,7 +28,7 @@ MAX_TABLE_ROWS = 60
 _CORE_TABLES = ["collections_cases", "contact_history", "promises_to_pay", "agents"]
 QUIRKS = [
     "contact_history.channel was renamed channel_v2 on 26-Sep-2026: always use COALESCE(channel_v2, channel).",
-    "contact_history has system events (channel = 'system'); exclude them when counting contacts or cost.",
+    "contact_history has system events (channel = 'system', direction = 'internal'): exclude them when counting contact ATTEMPTS or computing cost per contact, but do NOT add that filter when counting flagged events such as disputes, complaints or hardship mentions (count every row where the flag is true).",
     "Open collections cases are those with outcome IS NULL. collections_cases.current_bucket disagrees with current_dpd in ~4% of rows.",
     "Resolved promises are ptp_status IN ('kept','partially_kept','broken'); open and cancelled promises are excluded from rates.",
     "30-day cure = cure_flag AND days_to_cure <= 30, only for cases opened on or before 2026-08-29 (older than 30 days at the snapshot).",
@@ -262,6 +262,8 @@ def _route_metric(ans: Answer, con, role: str, hint: str | None, plan: dict | No
 
 def _route_sql(ans: Answer, con, role: str, rt: router.Route, leave_out: set[str]) -> Answer:
     tables = rt.tables or _CORE_TABLES
+    if any(t.startswith("gold.") for t in tables):
+        store.attach_compass(con)  # Layer 4 outputs live in compass.duckdb (read-only attach)
     schema = "\n\n".join(table_digest(t) for t in dict.fromkeys(tables + (["ops_events"] if rt.needs_docs else [])))
     examples = [{"question": b["question"], "sql": b["sql"], "note": b["trap"]}
                 for b in bank.similar(ans.question, 4, exclude=leave_out)]
@@ -296,6 +298,56 @@ def _route_sql(ans: Answer, con, role: str, rt: router.Route, leave_out: set[str
     ans.reason = f"I could not produce a valid query for this question ({last_err[:120]})."
     ans.alternative = "Try naming a certified metric (cure rate, promise-kept rate, RPC rate, average DPD...) and a period."
     return ans
+
+
+def _route_drivers(ans: Answer, con, role: str) -> Answer | None:
+    """Rate-vs-mix explanation of a change between two periods. None -> caller falls back to the SQL writer."""
+    try:
+        plan = planner.plan_drivers(ans.question)
+        if not plan.get("metric"):
+            return None
+        pa, pb = plan["period_a"], plan["period_b"]
+        res = drivers.explain_change(con, role, plan["metric"], pa, pb, plan.get("dims"))
+    except (PlanError, KeyError, ValueError, TypeError) as e:
+        ans.caveats.append(f"Drivers analysis fell back to the SQL writer: {str(e)[:120]}")
+        return None
+    if not res["dims"]:
+        return None
+    name = load_metrics_name(plan["metric"])
+    best = res["ranking"][0]
+    t = res["dims"][best]["table"].head(6).copy()
+    keep = [c for c in t.columns]
+    t = t[keep].round(3)
+    ans.plan = plan
+    ans.result = t
+    ans.tables = []
+    ans.understood_as = [f"metric: {name}", "decomposed into rate effect and mix effect", plan.get("understood_as", "")]
+    rows = []
+    for d in res["ranking"][:4]:
+        r = res["dims"][d]
+        rows.append(f"by {d}: rate effect {r['rate_effect']:+.2f}, mix effect {r['mix_effect']:+.2f}")
+    r_top, m_top = t.loc[t["rate_effect"].abs().idxmax()], t.loc[t["mix_effect"].abs().idxmax()]
+    ans.answer = (
+        f"{name} moved from {res['overall_a']:.2f} to {res['overall_b']:.2f} ({res['change']:+.2f}) between the two periods. "
+        f"Split by {best}: the largest rate effect is {r_top[best]} (rate {r_top['rate_a']:.1f} to {r_top['rate_b']:.1f}, effect {r_top['rate_effect']:+.2f}); "
+        f"the largest mix effect is {m_top[best]} (share {m_top['share_a']:.3f} to {m_top['share_b']:.3f}, effect {m_top['mix_effect']:+.2f}). "
+        "Other dimensions: " + "; ".join(rows) + ". A rate effect means groups themselves got better or worse; "
+        "a mix effect means the portfolio shifted between groups."
+        + "\n\n" + _fmt_table(t)
+    )
+    sql_a = compile_plan({"metric": plan["metric"], "group_by": [best], **pa}).sql
+    sql_b = compile_plan({"metric": plan["metric"], "group_by": [best], **pb}).sql
+    ans.sql = f"-- period A\n{sql_a}\n\n-- period B\n{sql_b}"
+    ans.caveats += ["Effects are an exact decomposition: rate effect + mix effect = the overall change (symmetric weights).",
+                    "Observational: shows where the change sits, not why customers behaved differently."]
+    ans.caveats += _incident_caveats(con, pa.get("start") or pb.get("start"), pb.get("end"), [])
+    return ans
+
+
+def load_metrics_name(mid: str) -> str:
+    from insight.compiler import load_metrics
+
+    return load_metrics()["metrics"][mid]["name"]
 
 
 def _route_policy(ans: Answer) -> Answer:
@@ -401,6 +453,11 @@ def ask(question: str, role: str = "analyst", user: dict | None = None, leave_ou
                 done = _route_metric(ans, con, role, None)
                 if done is None:
                     ans.route = "sql"
+                    _route_sql(ans, con, role, rt, leave_out or set())
+            elif rt.route == "drivers":
+                if _route_drivers(ans, con, role) is None:
+                    ans.route = "sql"
+                    rt.needs_docs = True
                     _route_sql(ans, con, role, rt, leave_out or set())
             elif rt.route == "sql":
                 _route_sql(ans, con, role, rt, leave_out or set())

@@ -68,14 +68,14 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 |---|---|---|
 | Phase 0 — Setup | 8 / 10 | All |
 | Layer 1 — Data Product Factory | 3 / 13 | R |
-| Layer 2 — Insight and NLP | 10 / 14 | D |
+| Layer 2 — Insight and NLP | 12 / 14 | D |
 | Layer 3 — Feature Store | 4 / 10 (+1 stretch) | A (L3-06 V, L3-07 R) |
 | Layer 4 — Models and Decisioning | 2 / 11 | A |
 | App and platform | 2 / 9 | V |
 | Governance deliverables | 0 / 6 | R, V, A |
 | Story (demo, video, deck) | 0 / 3 | V, R |
 | Submission | 0 / 4 | R |
-| **Total** | **29 / 80** | |
+| **Total** | **31 / 80** | |
 
 ## Checkpoints
 
@@ -416,9 +416,9 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 - [x] **L2-08** · Sun 03:00 — Policy RAG over current `reference_documents`; cites doc + section · *needs: L1-01, P0-05* — done (D): `insight/retrieval/policy.py` — section-level retrieval over current documents only, cites doc + section, flags superseded/FAQ conflicts, EN/FR routing. Corpus is ~15 KB so TF-IDF is enough (no embeddings).
 - [x] **L2-09** · Sun 04:00 — Customer search over notes/transcripts scoped to one golden_id, with citations · *needs: L1-06, P0-05* — done (D): `insight/search.py` — most recent call + notes for one case, role-scoped (own/team/portfolio), cites transcript / note ids. Scoped by case id now; switch to golden_id once `gold.identity_links` is published.
 - [x] **L2-11** · Sun 04:30 — Refusals: reason + safe alternative + `ops.audit_log`; own refusal test set · *needs: L2-03, L2-07* — done (D): every question incl. refusals writes `ops.audit_log` (`insight/audit.py`); each refusal returns reason + safe alternative; refusal tests in `tests/test_precheck.py`.
-- [ ] **L2-12** · run 1 Sun 05:15 · run 2 Sun 11:00 · run 3 Sun 14:00 — Benchmark runs scored; error log by question type; from run 2, Ask can query our scores and recommendations · *needs: L2-07, L2-11; run 2+ also L4-06* — **(WIP: Deepraj)** run 1 done Sun ~01:30: own dev score 0.93 with leave-one-out (benchmark/answers not committed yet); runs 2-3 pending.
-- [ ] **L2-13** · Sun 10:30 — Ask page: understood-as chips, SQL panel, follow-ups, refusals (with V) · *needs: L2-07, APP-01*
-- [ ] **L2-10** · Sun 12:00 — Drivers tool (rate vs mix), roll rate first · *needs: L2-05*
+- [ ] **L2-12** · run 1 Sun 05:15 · run 2 Sun 11:00 · run 3 Sun 14:00 — Benchmark runs scored; error log by question type; from run 2, Ask can query our scores and recommendations · *needs: L2-07, L2-11; run 2+ also L4-06* — **(WIP: Deepraj)** run 1 done: own dev score 0.98 with leave-one-out (`benchmark/dev_scores.json` holds per-route/difficulty accuracy for the Trust page; weakest = free-form SQL route). Ask can query `compass.gold.nba_recommendations` / `compass_model_scores` as soon as `make score` has written them (`insight/store.attach_compass`, tested on a fake DB). Runs 2-3 pending.
+- [x] **L2-13** · Sun 10:30 — Ask page: understood-as chips, SQL panel, follow-ups, refusals (with V) · *needs: L2-07, APP-01* — done (D): `app/pages/1_Ask.py` — answer + role-masked table, understood-as chips with editable plan re-run (`ask_with_plan`), 'How I got this' (SQL / sources / tables / as-of / caveats), refusals with safe alternative, refine buttons. Verified in the browser. Divyansh may restyle.
+- [x] **L2-10** · Sun 12:00 — Drivers tool (rate vs mix), roll rate first · *needs: L2-05* — done (D): `insight/drivers.py` exact rate-vs-mix decomposition (rate effect + mix effect = overall change, unit-tested), roll rate by product first, other dims ranked; wired as the `drivers` route in Ask (planner prompt `drivers_planner_v1`).
 - [ ] **L2-14** · Sun 19:00–20:15 — Final run on full + extra questions via `make benchmark`; CSV validated and committed · *needs: freeze, extra questions released*
 
 ## Layer 3 — Feature Store (A; L3-06 V; L3-07 R + A)
