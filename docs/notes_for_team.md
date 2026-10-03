@@ -76,6 +76,10 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   `std_source_customer_key` (cards, lending, core banking). The source systems it expects are `crm`, `cards`, `lending`,
   `core_banking`. If you rename any of these, tell me. For L1-10: when `gold.c360_customer` exists I will switch the profile
   and consents part to it (one function in `app/customer360_data.py`); until then it reads `curated.customers`.
+  - (V, Sun 03:45) Done: Customer 360 now reads `gold.c360_customer` (profile, consents, contact rules; `do_not_contact` shown as
+    a written cease request, `do_not_call` as do-not-call, `insolvency_flag` as a full stop) and takes only city, segment, customer
+    since and push consent from the CRM `survivor_crm_customer_id` record. No postcode or hardship column is selected. If you rename
+    a contract column the page keeps working from the CRM records, but tell me so the golden values show again.
 - [ ] (V, Sun 02:35) **Request, if cheap: please put `golden_id` on `gold.nba_recommendations` rows** (Aman's latest scorer does
   when `gold.crm_golden_id` is built). The page resolves a case to its customer through it and falls back to the CRM id.
 
