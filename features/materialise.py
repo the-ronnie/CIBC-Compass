@@ -260,7 +260,7 @@ def main() -> None:
     print(f"features.online_case: {n:,} rows, as_of {online_as_of()} ({time.time() - t0:.0f}s)")
     write_metadata(con, groups)
     parity = parity_check(con, groups=groups)
-    print(f"parity: {parity['checked']} rows re-computed, {parity['mismatches']} mismatches → "
+    print(f"parity: {parity['checked']} rows re-computed, {parity['mismatches']} mismatches -> "
           f"{'OK' if parity['ok'] else 'FAILED'}")
     print(f"done in {time.time() - t0:.0f}s")
     if not parity["ok"]:

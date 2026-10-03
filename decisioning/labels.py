@@ -227,10 +227,10 @@ def main() -> None:
     t0 = time.time()
     con = connect()
     out = build_labels(con)
-    print(f"maturity cutoff {out['maturity_cutoff']} · hold-out from {out['holdout_start']}")
+    print(f"maturity cutoff {out['maturity_cutoff']} - hold-out from {out['holdout_start']}")
     for split, n, rate, first, last in out["splits"]:
         rate_txt = "n/a" if rate is None else f"{rate:.4f}"
-        print(f"  {split:9s} {n:>8,} cases  cure_30d={rate_txt}  opened {first} → {last}")
+        print(f"  {split:9s} {n:>8,} cases  cure_30d={rate_txt}  opened {first} -> {last}")
     print(f"  promise labels: {out['ptp_labels'][0]:,} (broken rate {out['ptp_labels'][1]:.4f})")
     print(f"  RPC labels:     {out['rpc_labels'][0]:,} outbound calls (RPC rate {out['rpc_labels'][1]:.4f})")
     for split, n, rate in out["decisions"]:

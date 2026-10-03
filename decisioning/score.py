@@ -213,7 +213,7 @@ def main() -> None:
     recs, scores = score_all(con)
     print(f"scored in {time.time() - t0:.0f}s")
     write_gold(con, recs, scores)
-    print(f"gold.nba_recommendations: {len(recs):,} rows · gold.compass_model_scores: {len(scores):,} rows "
+    print(f"gold.nba_recommendations: {len(recs):,} rows - gold.compass_model_scores: {len(scores):,} rows "
           f"({time.time() - t0:.0f}s)")
     print(recs.groupby("action").size().rename(lambda a: f"{a} {ACTION_FAMILIES[a]}").to_string())
     print("hardship:", recs.hardship_level.value_counts().to_dict())

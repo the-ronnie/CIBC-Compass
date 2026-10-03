@@ -16,6 +16,7 @@ Because a source may be all-VARCHAR, feature SQL always uses TRY_CAST.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import duckdb
@@ -23,6 +24,14 @@ import yaml
 from dotenv import load_dotenv
 
 load_dotenv()
+
+# Windows consoles default to cp1252: a stray non-ASCII character in a print
+# must never crash a pipeline step (the data work is already done by then).
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(errors="replace")
+    except (AttributeError, ValueError):
+        pass
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

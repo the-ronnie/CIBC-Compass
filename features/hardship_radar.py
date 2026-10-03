@@ -221,7 +221,7 @@ def main() -> None:
     con = connect()
     n = build_radar(con)
     print(f"features.hardship_radar: {n:,} open cases ({time.time() - t0:.0f}s)")
-    print("level · text · income · cases · conflicts")
+    print("level - text - income - cases - conflicts")
     for row in summary(con):
         print("  ", row)
     for ctype, cnt in con.execute(

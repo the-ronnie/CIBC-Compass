@@ -54,4 +54,4 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     for name, n in import_folder(Path(sys.argv[1])).items():
         print(f"{name:40s} {n:>9,} rows")
-    print(f"→ {DUCKDB_PATH}")
+    print(f"-> {DUCKDB_PATH}")

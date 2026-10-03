@@ -47,7 +47,7 @@ def main() -> None:
         size = path.stat().st_size
         total += size
         print(f"{full:40s} {con.execute(f'SELECT count(*) FROM {full}').fetchone()[0]:>9,} rows  {size / 1e6:6.1f} MB")
-    print(f"→ {OUT} ({total / 1e6:.1f} MB)")
+    print(f"-> {OUT} ({total / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":
