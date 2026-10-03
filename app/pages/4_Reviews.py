@@ -33,7 +33,7 @@ st.title("🔍 Review queues")
 st.caption("Who needs a second look. Decisions are made on the Case Queue page, with a reason.")
 
 con = get_connection()
-raw = rd.load_hardship_cases(con)
+raw = rd.load_hardship_cases(con, role=role, user=user)
 identity_queue = None
 if con is not None and rd.table_exists(con, "gold", "identity_review_queue"):
     identity_queue = con.execute("SELECT * FROM gold.identity_review_queue LIMIT 500").df()

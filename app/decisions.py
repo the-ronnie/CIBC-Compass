@@ -55,7 +55,8 @@ from typing import Any, Mapping
 import duckdb
 import pandas as pd
 
-from app.masking import role_config, scope_rows
+from app.dbutil import is_lock_error
+from app.masking import role_config, scope_rows, scope_sql
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -441,7 +442,7 @@ def _open_rw(path: str) -> duckdb.DuckDBPyConnection:
         try:
             return duckdb.connect(path)
         except duckdb.IOException as e:
-            if "lock" not in str(e).lower():
+            if not is_lock_error(e):
                 raise
             last = e
             time.sleep(0.25 + 0.05 * attempt)
@@ -553,21 +554,36 @@ def record_decision(
 # the queue
 # ---------------------------------------------------------------------------
 
-def load_queue(con: duckdb.DuckDBPyConnection, include_decided: bool = False) -> pd.DataFrame:
+def load_queue(
+    con: duckdb.DuckDBPyConnection,
+    include_decided: bool = False,
+    role: str | None = None,
+    user: Mapping | None = None,
+) -> pd.DataFrame:
     """gold.nba_recommendations, best value first, with the decision (if any) joined on.
-    Rows are NOT scoped or masked here: pass the result through masking.protect()."""
+
+    With `role` (and `user`) only the rows that role may see are fetched, so an agent's click loads their
+    own cases and not the whole 96,000-row book. That is a speed-up, not the security boundary: callers
+    still pass the result through masking.protect(). Without `role` every row comes back."""
     cols = {r[0] for r in con.execute("DESCRIBE gold.nba_recommendations").fetchall()}
     order = "n.value_cad" if "value_cad" in cols else ("n.value" if "value" in cols else "n.case_id")
+    where, params = [], []
+    if role is not None:
+        cond, params = scope_sql(role, dict(user or {}), "n", available=cols)
+        if cond:
+            where.append(cond)
     if table_exists(con, "ops", "decision_log"):
+        if not include_decided:
+            where.append("d.recommendation_id IS NULL")
         sql = (
             "SELECT n.*, d.decision AS decision, d.user_id AS decided_by, d.final_action AS final_action, "
             "d.reason AS decision_reason, d.ts AS decided_at "
             "FROM gold.nba_recommendations n LEFT JOIN ops.decision_log d USING (recommendation_id)"
         )
-        if not include_decided:
-            sql += " WHERE d.recommendation_id IS NULL"
-        return con.execute(f"{sql} ORDER BY {order} DESC").df()
-    df = con.execute(f"SELECT n.* FROM gold.nba_recommendations n ORDER BY {order} DESC").df()
+        clause = f" WHERE {' AND '.join(where)}" if where else ""
+        return con.execute(f"{sql}{clause} ORDER BY {order} DESC", params).df()
+    clause = f" WHERE {' AND '.join(where)}" if where else ""
+    df = con.execute(f"SELECT n.* FROM gold.nba_recommendations n{clause} ORDER BY {order} DESC", params).df()
     for c in ("decision", "decided_by", "final_action", "decision_reason", "decided_at"):
         df[c] = None
     return df

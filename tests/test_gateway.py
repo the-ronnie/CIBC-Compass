@@ -6,7 +6,8 @@ check` stays fast, free, and runnable without an API key. A live smoke test
 see the README's "verify the gateway" section.
 """
 import importlib
-import os
+
+import duckdb
 
 import pytest
 
@@ -152,3 +153,19 @@ def test_relative_duckdb_path_resolves_against_repo_root_not_cwd(monkeypatch, tm
 
     importlib.reload(gw_module)
     assert gw_module.DUCKDB_PATH == str(gw_module.REPO_ROOT / "data" / "compass.duckdb")
+
+
+def test_gateway_waits_on_the_windows_style_lock_message(gateway, monkeypatch):
+    real, calls = duckdb.connect, []
+
+    def flaky(*a, **k):
+        calls.append(1)
+        if len(calls) < 3:
+            raise duckdb.IOException("IO Error: File is already open in " + chr(10) + "C:/Python311/python.exe (PID 24552)")
+        return real(*a, **k)
+
+    monkeypatch.setattr(gateway.duckdb, "connect", flaky)
+    monkeypatch.setattr(gateway.time, "sleep", lambda s: None)
+    con = gateway._connect()
+    con.close()
+    assert len(calls) == 3

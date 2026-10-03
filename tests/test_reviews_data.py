@@ -166,3 +166,13 @@ def test_every_conflict_type_the_detector_can_write_has_an_explanation():
     written = set(re.findall(r"THEN '([a-z_]+)'", block.rsplit("CASE", 1)[1]))
     assert written, "could not find the conflict types in features/hardship_radar.py"
     assert written <= set(rd.CONFLICT_TEXT), f"no explanation for {written - set(rd.CONFLICT_TEXT)}"
+
+
+def test_scoped_hardship_loading_matches_scope_rows(db):
+    from app.masking import scope_rows
+
+    everything = rd.load_hardship_cases(db)
+    for role, user in [("agent", {"agent_id": "AG-1"}), ("team_lead", {"team_id": "T-A"}), ("team_lead", {"team_id": "T-B"}),
+                       ("agent", {}), ("auditor", None)]:
+        loaded = set(rd.load_hardship_cases(db, role=role, user=user)["case_id"])
+        assert loaded == set(scope_rows(everything, role, user)["case_id"]), (role, user)

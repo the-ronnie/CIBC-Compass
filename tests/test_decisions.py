@@ -529,3 +529,57 @@ def test_tiers_match_roles_yaml_and_hardship_programmes():
 
     roles = yaml.safe_load((REPO_ROOT / "config" / "roles.yaml").read_text())
     assert list(dec.LEVELS) == roles["approver_levels"]
+
+
+# ---- scoped loading (speed, never the boundary) ----------------------------------
+def test_queue_is_loaded_only_for_the_scope_asked_for(db):
+    con = duckdb.connect(db, read_only=True)
+    try:
+        mine = dec.load_queue(con, role="agent", user={"agent_id": "AG-1"})
+        assert set(mine["case_id"]) == {"CS-1", "CS-2"}  # R3 belongs to AG-9
+        team = dec.load_queue(con, role="team_lead", user={"team_id": "T-A"})
+        assert set(team["case_id"]) == {"CS-1", "CS-2", "CS-3"}
+        assert dec.load_queue(con, role="agent", user={"agent_id": "AG-404"}).empty
+        assert dec.load_queue(con, role="agent", user={}).empty  # no identity: nothing, not everything
+        assert len(dec.load_queue(con)) == 3  # no role asked for: every row, to be protect()ed by the caller
+    finally:
+        con.close()
+
+
+def test_scoped_loading_never_shows_more_than_protect_would(db):
+    from app.masking import scope_rows
+
+    con = duckdb.connect(db, read_only=True)
+    try:
+        everything = dec.load_queue(con)
+        for role, user in [("agent", {"agent_id": "AG-1"}), ("team_lead", {"team_id": "T-A"}), ("agent", {})]:
+            loaded = set(dec.load_queue(con, role=role, user=user)["case_id"])
+            assert loaded == set(scope_rows(everything, role, user)["case_id"]), (role, user)
+    finally:
+        con.close()
+
+
+def test_decided_cases_stay_hidden_in_a_scoped_queue(db):
+    dec.record_decision(AGENT, "agent", "R1", "approve", REASON, db_path=db)
+    con = duckdb.connect(db, read_only=True)
+    try:
+        assert set(dec.load_queue(con, role="agent", user={"agent_id": "AG-1"})["case_id"]) == {"CS-2"}
+        both = dec.load_queue(con, include_decided=True, role="agent", user={"agent_id": "AG-1"})
+        assert set(both["case_id"]) == {"CS-1", "CS-2"}
+    finally:
+        con.close()
+
+
+def test_waits_on_the_windows_style_lock_message_too(db, monkeypatch):
+    real, calls = duckdb.connect, []
+
+    def flaky(*a, **k):
+        calls.append(1)
+        if len(calls) < 3:
+            raise duckdb.IOException("IO Error: File is already open in " + chr(10) + "C:/Python311/python.exe (PID 24552)")
+        return real(*a, **k)
+
+    monkeypatch.setattr(dec.duckdb, "connect", flaky)
+    monkeypatch.setattr(dec.time, "sleep", lambda s: None)
+    dec.record_decision(AGENT, "agent", "R1", "approve", REASON, db_path=db)
+    assert len(calls) == 3

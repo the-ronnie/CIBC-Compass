@@ -147,6 +147,13 @@ def _mask_inputs(inputs: Any) -> Any:
 # ops.llm_calls logging + budget cap
 # ---------------------------------------------------------------------------
 
+def _is_lock_error(error: BaseException) -> bool:
+    """DuckDB's "another process has the file" message differs by platform: Linux/macOS say "Could not set lock
+    on file", Windows says "File is already open in <exe> (PID n)", with no word "lock" in it."""
+    text = str(error).lower()
+    return any(marker in text for marker in ("lock", "already open", "being used by another process"))
+
+
 def _open_db() -> duckdb.DuckDBPyConnection:
     """DuckDB allows one writer process at a time; several of us (benchmark, app, pipelines) share this file,
     so wait briefly for the lock instead of failing the whole LLM call."""
@@ -155,7 +162,7 @@ def _open_db() -> duckdb.DuckDBPyConnection:
         try:
             return duckdb.connect(DUCKDB_PATH)
         except duckdb.IOException as e:
-            if "lock" not in str(e).lower():
+            if not _is_lock_error(e):
                 raise
             last = e
             time.sleep(0.25 + 0.05 * attempt)

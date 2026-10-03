@@ -14,6 +14,8 @@ from __future__ import annotations
 import duckdb
 import pandas as pd
 
+from app.masking import scope_sql
+
 CONFLICT_TEXT = {
     "text_hardship_income_stable": (
         "The customer says they have lost income (job loss, reduced pay or waiting for EI), "
@@ -44,9 +46,12 @@ def table_exists(con: duckdb.DuckDBPyConnection, schema: str, table: str) -> boo
     return bool(row and row[0])
 
 
-def load_hardship_cases(con: duckdb.DuckDBPyConnection | None) -> pd.DataFrame | None:
+def load_hardship_cases(
+    con: duckdb.DuckDBPyConnection | None, role: str | None = None, user: dict | None = None
+) -> pd.DataFrame | None:
     """features.hardship_radar joined to today's recommendation (action, approver, who it is assigned to).
-    None when either table isn't built yet. Not scoped or masked: pass it through masking.protect()."""
+    None when either table isn't built yet. With `role`, only that role's rows are fetched (speed only):
+    pass the result through masking.protect() either way."""
     if con is None or not (table_exists(con, "features", "hardship_radar") and table_exists(con, "gold", "nba_recommendations")):
         return None
     cols = {r[0] for r in con.execute("DESCRIBE gold.nba_recommendations").fetchall()}
@@ -58,6 +63,12 @@ def load_hardship_cases(con: duckdb.DuckDBPyConnection | None) -> pd.DataFrame |
     has_log = "recommendation_id" in cols and table_exists(con, "ops", "decision_log")
     log_cols = "d.decision AS decision, d.user_id AS decided_by" if has_log else "NULL AS decision, NULL AS decided_by"
     log_join = "LEFT JOIN ops.decision_log d ON d.recommendation_id = n.recommendation_id" if has_log else ""
+    where = "(r.hardship_level IN ('possible', 'clear') OR coalesce(r.signal_conflict, false))"
+    params: list = []
+    if role is not None:
+        cond, params = scope_sql(role, user, "n", available=cols)
+        if cond:
+            where += f" AND {cond}"
     return con.execute(
         f"""SELECT r.case_id, r.crm_customer_id, r.hardship_level, r.text_level, r.income_level, r.hardship_reason,
                    r.conflict_type, coalesce(r.signal_conflict, false) AS signal_conflict, r.evidence_ids,
@@ -66,8 +77,9 @@ def load_hardship_cases(con: duckdb.DuckDBPyConnection | None) -> pd.DataFrame |
             FROM features.hardship_radar r
             JOIN gold.nba_recommendations n USING (case_id)
             {log_join}
-            WHERE r.hardship_level IN ('possible', 'clear') OR coalesce(r.signal_conflict, false)
-            ORDER BY coalesce(n.value_cad, 0) DESC"""
+            WHERE {where}
+            ORDER BY coalesce(n.value_cad, 0) DESC""",
+        params,
     ).df()
 
 

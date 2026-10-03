@@ -9,12 +9,12 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
 
 import duckdb
 import pandas as pd
 import streamlit as st
 import yaml
+from dbutil import DatabaseBusy, connect_read_only
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -116,6 +116,10 @@ def _acting_as_picker(role: str) -> None:
     ids = list(labels)
     chosen = st.selectbox("Acting as", options=ids, format_func=labels.get, key=f"acting_as_{role}")
     st.session_state["acting_as"] = chosen
+    st.caption(
+        "Demo only: there is no login, so you choose who you act as. A real deployment would take this "
+        "from the bank's sign-on, and the audit log would record that identity."
+    )
 
 
 def current_user() -> dict:
@@ -153,10 +157,17 @@ def require_page_access(role: str, page_name: str) -> None:
 def get_connection() -> duckdb.DuckDBPyConnection | None:
     """Read-only connection to the shared DuckDB file, or None if it hasn't
     been built yet (`make all` not run). Pages should handle None gracefully
-    and show a "run the pipeline" notice instead of crashing."""
+    and show a "run the pipeline" notice instead of crashing.
+
+    While another process is writing to the file (a scoring or feature job) this waits several
+    seconds, then tells the person what is happening and stops the page cleanly."""
     if not Path(DUCKDB_PATH).exists():
         return None
-    return duckdb.connect(DUCKDB_PATH, read_only=True)
+    try:
+        return connect_read_only(DUCKDB_PATH, attempts=12)
+    except DatabaseBusy as e:
+        st.warning(str(e))
+        st.stop()
 
 
 def table_exists(con: duckdb.DuckDBPyConnection, schema: str, table: str) -> bool:

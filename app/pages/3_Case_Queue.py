@@ -22,8 +22,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-import json
-
 import pandas as pd
 import streamlit as st
 from common import (
@@ -71,7 +69,7 @@ if con is None or not table_exists(con, "gold", "nba_recommendations"):
     st.stop()
 
 show_decided = st.toggle("Include cases that already have a decision", value=False)
-raw = dec.load_queue(con, include_decided=show_decided)
+raw = dec.load_queue(con, include_decided=show_decided, role=role, user=user)
 con.close()
 
 visible = protect(raw, role, user)

@@ -118,6 +118,32 @@ def scope_rows(
     return df[df[col].astype(str) == str(key)].copy()
 
 
+def scope_sql(
+    role: str,
+    user: dict | None,
+    alias: str = "n",
+    agent_col: str = "assigned_agent_id",
+    team_col: str = "assigned_team",
+    available: set[str] | None = None,
+) -> tuple[str, list]:
+    """The same rule as scope_rows, as a SQL condition: (condition, params). Used to fetch only the rows a
+    person may see instead of loading the whole table and filtering in pandas. It narrows what is loaded and
+    never replaces protect(), which pages still apply to whatever they show. Fails closed like scope_rows:
+    no identity, or a table without the scope column, gives 'false'. Portfolio roles get '' (no condition)."""
+    scope = role_config(role)["scope"]
+    if scope == "portfolio":
+        return "", []
+    if scope == "own_cases":
+        col, key = agent_col, (user or {}).get("agent_id")
+    elif scope == "team_cases":
+        col, key = team_col, (user or {}).get("team_id")
+    else:
+        raise ValueError(f"unknown scope {scope!r} for role {role!r}")
+    if not key or (available is not None and col not in available):
+        return "false", []
+    return f"{alias}.{col} = ?", [str(key)]
+
+
 def mask_columns(df: pd.DataFrame, role: str) -> pd.DataFrame:
     """Drop protected attributes and mask PII / proxies per the role's flags."""
     cfg = role_config(role)

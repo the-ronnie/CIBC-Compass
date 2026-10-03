@@ -160,3 +160,54 @@ def test_protect_scopes_then_masks(cases):
 
     out = protect(cases, "agent", {"agent_id": "AG-2"})
     assert list(out["case_id"]) == ["C3"] and list(out["first_name"]) == ["Cy"]
+
+
+# ---- scope_sql: the same rule, as a WHERE condition ------------------------------
+@pytest.mark.parametrize(
+    "role, user",
+    [
+        ("agent", {"agent_id": "AG-1"}),
+        ("agent", {"agent_id": "AG-2"}),
+        ("agent", {"agent_id": "AG-404"}),
+        ("agent", {}),
+        ("agent", None),
+        ("team_lead", {"team_id": "T-A"}),
+        ("team_lead", {"team_id": "T-B"}),
+        ("team_lead", {"team_id": "T-404"}),
+        ("team_lead", {}),
+        ("analyst", {}),
+        ("data_scientist", None),
+        ("auditor", {"agent_id": "AG-1"}),
+    ],
+)
+def test_scope_sql_selects_exactly_what_scope_rows_keeps(cases, role, user):
+    """Fetching less must never mean seeing different rows: SQL scoping and pandas scoping agree."""
+    import duckdb
+
+    con = duckdb.connect(":memory:")
+    con.register("cases", cases)
+    cond, params = masking.scope_sql(role, user, "n")
+    sql = "SELECT case_id FROM cases n" + (f" WHERE {cond}" if cond else "")
+    from_sql = sorted(r[0] for r in con.execute(sql, params).fetchall())
+    from_pandas = sorted(scope_rows(cases, role, user)["case_id"])
+    con.close()
+    assert from_sql == from_pandas
+
+
+def test_scope_sql_fails_closed_without_an_identity_or_a_scope_column():
+    assert masking.scope_sql("agent", {}) == ("false", [])
+    assert masking.scope_sql("agent", None) == ("false", [])
+    assert masking.scope_sql("team_lead", {"team_id": ""}) == ("false", [])
+    assert masking.scope_sql("agent", {"agent_id": "AG-1"}, available={"case_id"}) == ("false", [])
+    assert masking.scope_sql("team_lead", {"team_id": "T-A"}, available={"assigned_agent_id"}) == ("false", [])
+
+
+def test_scope_sql_portfolio_roles_get_no_condition_and_unknown_roles_raise():
+    assert masking.scope_sql("auditor", None) == ("", [])
+    with pytest.raises(ValueError):
+        masking.scope_sql("superuser", {"agent_id": "AG-1"})
+
+
+def test_scope_sql_binds_the_key_instead_of_pasting_it_into_the_sql():
+    cond, params = masking.scope_sql("agent", {"agent_id": "AG-1' OR '1'='1"}, "n")
+    assert "OR" not in cond and params == ["AG-1' OR '1'='1"]

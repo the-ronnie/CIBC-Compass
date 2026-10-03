@@ -7,7 +7,6 @@ a customer id) may leak into what the page shows.
 import json
 
 import duckdb
-import pandas as pd
 import pytest
 
 from app import decisions as dec
