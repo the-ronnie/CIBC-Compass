@@ -146,7 +146,7 @@ box(37.3, B[2], 47.4, b_h, "Identity matching → gold.identity_links + confiden
     "3) clusters validated pair by pair; joint holders linked, not merged", fs=10.2, ec=HUMAN, lw=1.7, fc=HUMAN_BG)
 badge(84.3, B[2] + b_h - 0.3)
 box(37.3, B[3], 47.4, b_h, "gold.c360_customer · one golden_id per person\n"
-    "contract gate (DC-COLL-001, Q1–Q9) blocks a bad build;\nschema drift stops for a person to approve",
+    "gate runs Q1–Q9 from DC-COLL-360; a failing build is blocked\nschema drift alone waits for a person to approve",
     fs=10.2, ec=HUMAN, lw=1.7, fc=HUMAN_BG)
 badge(84.3, B[3] + b_h - 0.3)
 for i in range(3):
