@@ -142,8 +142,8 @@ box(37.3, B[0], 47.4, b_h, "raw → curated\nraw: 31 tables as delivered + batch
 box(37.3, B[1], 47.4, b_h, "Data-quality checks as code → ops.dq_results\n"
     "duplicates · bad dates · orphan keys · ID mismatch · drift", fs=10.2)
 box(37.3, B[2], 47.4, b_h, "Identity matching → gold.identity_links + confidence\n"
-    "1) exact keys  2) Splink: ≥0.95 link, 0.80–0.95 human review\n"
-    "3) clusters validated on strict keys; joint holders linked", fs=10.2, ec=HUMAN, lw=1.7, fc=HUMAN_BG)
+    "1) exact keys, checked  2) Splink: ≥0.95 link, 0.80–0.95 review\n"
+    "3) clusters validated pair by pair; joint holders linked, not merged", fs=10.2, ec=HUMAN, lw=1.7, fc=HUMAN_BG)
 badge(84.3, B[2] + b_h - 0.3)
 box(37.3, B[3], 47.4, b_h, "gold.c360_customer · one golden_id per person\n"
     "contract gate (DC-COLL-001, Q1–Q9) blocks a bad build;\nschema drift stops for a person to approve",
@@ -160,9 +160,9 @@ box(92.3, C[0], 47.4, c_h, "Registry · features/registry.yaml\none SQL file per
     "the loader refuses protected columns and proxies", fs=10.2)
 box(92.3, C[1], 47.4, c_h, "Structured features, one definition\noffline (point-in-time) + online latest-value tables;\n"
     "parity test: offline recompute equals online", fs=10.2)
-box(92.3, C[2], 47.4, c_h, "Text features, LLM called through the gateway\n"
-    "notes: LLM-labelled sample → TF-IDF + logistic reg. (C6)\n"
-    "transcripts: LLM extraction, evidence = the exact turn", fs=10.2)
+box(92.3, C[2], 47.4, c_h, "Text features, measured against human labels\n"
+    "notes: TF-IDF + logistic regression on the 500 labels, no LLM (C6)\n"
+    "transcripts: rules, LLM only where unsure; evidence = the exact turn", fs=10.2)
 box(92.3, C[3], 47.4, c_h, "Hardship radar: none / possible / clear, with evidence\n"
     "contradiction detector: text vs income disagree → human\nwrites the result back into the C360",
     fs=10.2, ec=HARD, lw=1.9, fc=HARD_BG)
@@ -215,17 +215,17 @@ for i, txt in enumerate(extras):
 column(201, 26, 36, 96, "APP · ONE STREAMLIT APP (C9)", APP)
 box(202.3, 104, 33.4, 12, "Python modules called directly,\nno separate API\nrole switcher · PII masked by role\nagents see only their own cases",
     fs=9.8, bold_first=False)
-box(202.3, 89, 33.4, 10, "Vulnerable-customer queue\nhardship and conflict cases go\nto a specialist, not the auto path",
+box(202.3, 89, 33.4, 10, "Hardship and conflict queue\ntext vs income conflicts and routed\ncases need a hardship specialist",
     fs=9.8, ec=HARD, lw=1.9, fc=HARD_BG)
 badge(234.2, 98.7)
-box(202.3, 71.5, 33.4, 15.5, "Case queue: human review\nthe agent approves, modifies or\noverrides every action; a reason\nis mandatory → ops.decision_log\nA4 / A6 / A7 need a hardship\nspecialist or a team lead",
+box(202.3, 71.5, 33.4, 15.5, "Case queue: human review\napprove, modify or override every\naction; a reason is mandatory\n→ ops.decision_log. Tier by what is\noffered: A4 its programme's, A6 / A7\na team lead; consented channels only",
     fs=9.8, ec=HUMAN, lw=1.9, fc=HUMAN_BG)
 badge(234.2, 86.7)
-box(202.3, 59.5, 33.4, 8, "Review queues\nidentity pairs · hardship · conflicts", fs=9.8, ec=HUMAN, lw=1.7, fc=HUMAN_BG)
+box(202.3, 59.5, 33.4, 8, "Review queues\nidentity pairs · hardship · conflicts\nboth sides shown side by side", fs=9.8, ec=HUMAN, lw=1.7, fc=HUMAN_BG)
 badge(234.2, 67.2)
 box(202.3, 48, 33.4, 10, "Ask\nunderstood-as chips · SQL panel\nrefusals shown with the reason", fs=9.8)
-box(202.3, 38, 33.4, 8.5, "Customer 360\ngolden record · sources · confidence", fs=9.8)
-box(202.3, 27.5, 33.4, 9, "Trust\ncontract · DQ · match · benchmark\nmodel card · fairness · LLM cost", fs=9.8)
+box(202.3, 38, 33.4, 8.5, "Customer 360\ncontact rules first · sources · products\nonly customers in your own queue", fs=9.8)
+box(202.3, 27.5, 33.4, 9, "Trust\nhuman review · guardrails · model cards\nfairness · benchmark · DQ · LLM cost", fs=9.8)
 
 # ------------------------------------------------------------------ flows between columns
 arrow(86, 111.5, 91, 111.5)                                   # curated / gold -> features
@@ -245,7 +245,7 @@ arrow(196, 53, 201, 53)                                       # Ask -> app
 ax.text(3, 19.2, "SHARED PLATFORM", fontsize=11, fontweight="bold", color=PLAT, va="center")
 plat = [
     "DuckDB · data/compass.duckdb\nschemas raw · curated · gold · features · ops\neach laptop builds its own with make",
-    "LLM gateway (C3)\nPII masked by regex before any call\n(Presidio too, if installed)\nhosted LLM, provider set in .env\nevery call logged to ops.llm_calls; budget cap",
+    "LLM gateway (C3)\nPII masked by regex before any call\n(Presidio hook exists, not installed)\nhosted LLM, provider set in .env\nevery call logged to ops.llm_calls; budget cap",
     "Config as contract\nprotected_columns.yaml · roles.yaml\nsettings.yaml: thresholds and dates",
     "Governance\ndata contract · DQ report · match report\nmodel cards · fairness check (auditor only)",
     "Benchmark\nsame code path as Ask → answers CSV\nno hand edits, scored on the dev answers",
@@ -254,7 +254,7 @@ for i, txt in enumerate(plat):
     box(3 + i * 47.5, 3.6, 44, 12.4, txt, fs=9.8, ec=PLAT, lw=1.2)
 
 ax.text(3, 1.0, "Design changes shown: C3 rule-based PII masking before a hosted LLM · C4 in-repo feature registry · C5 SQL files, no dbt · "
-        "C6 LLM-labelled notes feed a classifier · C7 voice cut · C8 own contract gate · C9 one Streamlit app.",
+        "C6 notes classifier trained on the public labels, no LLM labelling (free-tier quota) · C7 voice cut · C8 own contract gate · C9 one Streamlit app.",
         fontsize=9, color=MUTED, va="center")
 
 # ------------------------------------------------------------------ overflow check + save
