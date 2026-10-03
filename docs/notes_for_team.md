@@ -198,6 +198,8 @@ before the final benchmark run (19:00).**
     analyst" would show an access message. To show names, date of birth, phone and postcode masked, switch to the **auditor**
     and open **Reviews → Identity matches**, select any pair: every personal value reads `[masked]` and there is no decision
     form. (Or ask a question as the analyst on the Ask page.) Not edited by me, it's your file.
+    - (Rohan) Done: "Before recording" step 3 now says act as AG-5222 (team lead) and show masking as the auditor in
+      Reviews → Identity matches.
 
 ## For Aman (Layers 3 and 4)
 

@@ -82,6 +82,8 @@ incumbent on the hold-out, benchmark score, fairness check — numbers from `doc
 
 1. `make persona` — every number above still holds (rebuilds keep the golden_id; scores can move slightly).
 2. `make gate-demo` — the blocked build appears on the Trust page.
-3. In the app, use the **team lead** view for the decision (team leads can approve up to their level, which covers the
-   hardship-specialist approval this programme needs), and show masking by switching to **analyst** once
-   (names, DOB, phone, postcode masked).
+3. In the app, act as **AG-5222 (team lead)**: her case is assigned to AG-5222, who also leads team CGY-LATE-3, so
+   she shows in the Case Queue and the hardship-specialist approval this programme needs is within a team lead's level.
+   Show masking by switching to **auditor** → **Reviews → Identity matches** and selecting any pair: names, DOB, phone
+   and postcode read `[masked]` and there is no decision form. (Not the analyst: analysts see aggregates only — Home and
+   Ask — and cannot open Customer 360.)
