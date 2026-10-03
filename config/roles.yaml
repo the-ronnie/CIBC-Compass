@@ -1,0 +1,77 @@
+# config/roles.yaml — APP-01 (owner: Divyansh)
+#
+# The 5 app personas (PROJECT_PLAN.md §1 "Users"): agent, team lead, analyst,
+# data scientist, auditor. These are app-level access-control roles — not the
+# same thing as the dataset's own `agents.role` column (agent, senior_agent,
+# hardship_specialist, team_lead, qa_analyst) or `hardship_programs.
+# approver_level` (agent, hardship_specialist, team_lead), which are
+# case-approval gates inside the agent/team_lead personas — see
+# `approver_levels` at the bottom.
+#
+# Consumed by:
+#   - app/Home.py: role switcher, which pages render for the selected role
+#   - insight/guard.py (L2-06): SELECT allow-list of schemas per role
+#   - APP-08: column masking — every column in config/protected_columns.yaml
+#     is masked unless `sees_direct_pii` / `sees_protected_attributes` says
+#     otherwise for that role
+#
+# `app_pages` names match app/pages/*.py. APP-02 (single case page) and
+# APP-04 (case queue) are combined into one "CaseQueue" page for now — both
+# read gold.nba_recommendations; split them later if there's time.
+
+roles:
+  agent:
+    label: Collections agent
+    description: Front-line agent working their own case queue.
+    app_pages: [Home, Ask, Customer360, CaseQueue]
+    allowed_schemas: [gold, features]
+    scope: own_cases # APP-08: agents only see cases assigned to them
+    sees_direct_pii: true # needs name/phone/address to work a case
+    sees_protected_attributes: false
+    can_approve_up_to: agent
+
+  team_lead:
+    label: Team lead
+    description: Leads a team of agents; approves escalated actions, reviews queues.
+    app_pages: [Home, Ask, Customer360, CaseQueue, Reviews]
+    allowed_schemas: [gold, features]
+    scope: team_cases # their team's cases, not the whole book
+    sees_direct_pii: true
+    sees_protected_attributes: false
+    can_approve_up_to: team_lead
+
+  analyst:
+    label: Analyst
+    description: Asks plain-English questions over the C360 and portfolio metrics.
+    app_pages: [Home, Ask]
+    allowed_schemas: [gold, features]
+    scope: portfolio # aggregate/metric queries; no case-level approval actions
+    sees_direct_pii: false
+    sees_protected_attributes: false
+    can_approve_up_to: null
+
+  data_scientist:
+    label: Data scientist
+    description: Builds and reviews features, models and the feature catalogue.
+    app_pages: [Home, Ask, Trust]
+    allowed_schemas: [gold, features, ops]
+    scope: portfolio
+    sees_direct_pii: false
+    sees_protected_attributes: false # fairness numbers come pre-aggregated from L4-09; raw protected columns stay auditor-only
+    can_approve_up_to: null
+
+  auditor:
+    label: Auditor / model risk
+    description: Reviews the contract gate, DQ, match quality, fairness and LLM cost.
+    app_pages: [Home, Trust, Reviews]
+    allowed_schemas: [gold, features, ops, governance]
+    scope: portfolio
+    sees_direct_pii: false
+    sees_protected_attributes: true # read-only, for the fairness check (L4-09) only — never a model feature
+    can_approve_up_to: null
+
+# Case-approval gate inside the agent/team_lead personas (not a separate app
+# role): mirrors hardship_programs.approver_level values in the released data.
+# A hardship_specialist is an `agent`-persona user tagged with this higher
+# approval ceiling for A4/A6/A7 hardship-programme actions (L4-07).
+approver_levels: [agent, hardship_specialist, team_lead]

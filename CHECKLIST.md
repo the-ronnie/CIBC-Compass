@@ -71,11 +71,11 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 | Layer 2 — Insight and NLP | 0 / 14 | D |
 | Layer 3 — Feature Store | 0 / 10 (+1 stretch) | A (L3-06 V, L3-07 R) |
 | Layer 4 — Models and Decisioning | 0 / 11 | A |
-| App and platform | 0 / 8 | V |
+| App and platform | 1 / 8 | V |
 | Governance deliverables | 0 / 6 | R, V, A |
 | Story (demo, video, deck) | 0 / 3 | V, R |
 | Submission | 0 / 4 | R |
-| **Total** | **5 / 79** | |
+| **Total** | **6 / 79** | |
 
 ## Checkpoints
 
@@ -451,8 +451,8 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 
 ## App and platform (V)
 
-- [ ] **APP-01** · Sat 20:30 — Streamlit skeleton + role switcher driven by `config/roles.yaml` · *needs: P0-04*
-- [ ] **APP-02** · Sun 01:00 — Case page v0 with Approve → `ops.decision_log` · *needs: APP-01, L4-02*
+- [x] **APP-01** · Sat 20:30 — Streamlit skeleton + role switcher driven by `config/roles.yaml` · *needs: P0-04* — done: `app/Home.py` + 5 pages (Ask, Customer360, Case Queue, Reviews, Trust), `config/roles.yaml` (5 personas: agent, team_lead, analyst, data_scientist, auditor), role switcher persists via `st.session_state`, page access gated per `app_pages`; each page degrades to an honest "not ready, needs <X>" notice instead of fake data until its backing table exists; smoke-tested live in-browser across 3 roles, `make check` green (13 tests)
+- [ ] **APP-02** · Sun 01:00 — Case page v0 with Approve → `ops.decision_log` · *needs: APP-01, L4-02* — combined into the Case Queue page (`app/pages/3_Case_Queue.py`); approve/modify/override UI still pending L4-02
 - [ ] **APP-08** · Sun 02:00 — PII masking by role everywhere; agents see only their own cases · *needs: APP-01, P0-06*
 - [ ] **APP-03** · Sun 03:30 — Customer 360 page (source IDs + confidence, lineage, consents, hardship evidence); refresh after L1-10 · *needs: L1-06*
 - [ ] **APP-04** · Sun 10:30 — Case queue with approve / modify / override + approver levels · *needs: L4-06 (build against L4-02 v0 first)*
