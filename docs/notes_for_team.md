@@ -46,6 +46,16 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   spare capacity. Proposal: Aman or Deepraj takes GOV-02 (DQ report from `ops.dq_results` / `ops.profile`) and L1-05; I can take
   the GOV-01 contract draft (YAML from `DC-COLL-001`, self-contained). Say which you want; I will not start any of it unasked.
 
+- [ ] (V, Sun 02:35) **FYI, no action: the Customer 360 page (APP-03) reads these Layer 1 columns by name.**
+  `gold.identity_links` (`source_system, source_key, golden_id, match_method, match_probability, evidence` with
+  `linked_by` / `in_crm_extract` / `split_by_validation`, `cluster_nodes`, `link_pass`), `gold.identity_relationships`
+  (`golden_id_a, golden_id_b, related_source_system, related_source_key, relationship, evidence`), and the account tables'
+  `std_source_customer_key` (cards, lending, core banking). The source systems it expects are `crm`, `cards`, `lending`,
+  `core_banking`. If you rename any of these, tell me. For L1-10: when `gold.c360_customer` exists I will switch the profile
+  and consents part to it (one function in `app/customer360_data.py`); until then it reads `curated.customers`.
+- [ ] (V, Sun 02:35) **Request, if cheap: please put `golden_id` on `gold.nba_recommendations` rows** (Aman's latest scorer does
+  when `gold.crm_golden_id` is built). The page resolves a case to its customer through it and falls back to the CRM id.
+
 ## For everyone — load Aman's Layer 3-4 tables (READ THIS: Deepraj, Divyansh, Rohan)
 
 Aman built Layers 3-4 (features, models, next-best-action recommendations, hardship radar, evaluation,
