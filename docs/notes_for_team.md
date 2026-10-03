@@ -150,6 +150,18 @@ before the final benchmark run (19:00).**
 - `pathspec 'exports/layer4' did not match` → run `git fetch origin data-exports` first.
 - Tables look old → check `git log -1 origin/data-exports` and repeat steps 2-3.
 
+- [ ] (R, Sun 03:40) **L1-10 is live — `gold.c360_customer` (one row per `golden_id`, 1,279,547 rows) — please rebuild gold onward.**
+  `make gold` (~50 s, after `make match` and `make features`; it now runs after `features` in `make all`). Built to
+  `governance/data_contract_c360.yaml` v0.10.0 (54 columns; the build stops if the table drifts from the contract).
+  Also `gold.collections_cases` and `gold.promises_to_pay` = curated rows + `golden_id` (every row resolved).
+  **V:** the Customer 360 profile/consents can switch to it now (your one function in `app/customer360_data.py`);
+  `gold.nba_recommendations.golden_id` already matches it for all 96,000 rows. **A:** hardship columns come straight
+  from your `features.hardship_radar_customer` (95,979 customers). **Heads-up for anyone using contact flags:**
+  `do_not_contact` = written cease-communication (calls, texts, emails blocked; letters continue, POL-COLL-001 §5.4) and
+  the new `do_not_call` = internal do-not-call or cease. The National DNCL is deliberately in neither — it covers
+  telemarketing only (§5.3); my first build included it and would have blocked 29% of customers. Aman's rules already
+  had this right. `third_party_authorised` covers POA, lawyer, credit counsellor and Licensed Insolvency Trustee (§5.4).
+
 ## For Aman (Layers 3 and 4)
 
 - [x] (V, Sun 00:55) **FYI, no action: the app now writes `ops.decision_log`** (L4-07, commit `[APP] human review…`).

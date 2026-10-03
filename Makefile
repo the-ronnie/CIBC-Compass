@@ -69,4 +69,4 @@ test:
 check: test
 	@echo "make check: OK"
 
-all: ingest profile curate match dq gold features train score benchmark
+all: ingest profile curate match dq features gold train score benchmark

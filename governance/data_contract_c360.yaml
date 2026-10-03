@@ -9,7 +9,7 @@
 
 id: DC-COLL-360
 title: "Data Contract: gold.c360_customer (golden customer record)"
-version: 0.9.0
+version: 0.10.0
 status: draft
 owner: Collections Data Office
 steward: Rohan Agarwal (Layer 1 — Data Product Factory)
@@ -50,7 +50,7 @@ schema:
   - {name: crm_customer_ids, type: "VARCHAR[]", required: true, pii: none, description: "All CRM records merged into this person (duplicates)", source: gold.identity_links}
   - {name: source_ids, type: JSON, required: true, pii: none, description: "Every source key in the person, by system: {crm: [...], cards: [...], lending: [...], core_banking: [...], collections: [...]}", source: gold.identity_links}
   - {name: source_system_count, type: INTEGER, required: true, pii: none, description: "Number of distinct systems the person appears in"}
-  - {name: match_method, type: VARCHAR, required: true, pii: none, allowed: [exact, probabilistic, unlinked], description: "Weakest link method in the person (probabilistic if any record joined by Splink)"}
+  - {name: match_method, type: VARCHAR, required: true, pii: none, allowed: [exact, manual, probabilistic, unlinked], description: "Weakest link method in the person: probabilistic if any record joined by Splink, else manual if a reviewer accepted a link, else exact"}
   - {name: match_confidence_min, type: DOUBLE, required: false, pii: none, description: "Lowest link probability inside the person (1.0 = exact keys only; NULL = single record)"}
   - {name: relationship_count, type: INTEGER, required: true, pii: none, description: "Joint holders, co-borrowers and probable household members linked (never merged)", source: gold.identity_relationships}
   - {name: field_lineage, type: JSON, required: true, pii: none, description: "For each field group, the source table and rule that supplied it"}
@@ -73,10 +73,11 @@ schema:
   - {name: consent_email, type: BOOLEAN, required: false, pii: none, survivorship: "survivor CRM record"}
   - {name: consent_letter, type: BOOLEAN, required: false, pii: none, survivorship: "survivor CRM record"}
   - {name: consent_autodialer, type: BOOLEAN, required: false, pii: none, survivorship: "survivor CRM record"}
-  - {name: do_not_contact, type: BOOLEAN, required: true, pii: none, description: "TRUE if ANY merged CRM record has national DNCL, internal do-not-call or cease-communication set (most restrictive wins)"}
+  - {name: do_not_contact, type: BOOLEAN, required: true, pii: none, description: "Calls, texts and emails blocked: a written cease-communication on ANY merged CRM record (most restrictive wins). Required letters and statements continue (POL-COLL-001 §5.4)."}
+  - {name: do_not_call, type: BOOLEAN, required: true, pii: none, description: "Calls blocked: internal do-not-call or cease-communication on ANY merged CRM record. The National DNCL is deliberately NOT included: it covers telemarketing only and does not block collection calls (POL-COLL-001 §5.3)."}
   - {name: permitted_call_start_local, type: VARCHAR, required: false, pii: none, survivorship: "survivor CRM record"}
   - {name: permitted_call_end_local, type: VARCHAR, required: false, pii: none, survivorship: "survivor CRM record"}
-  - {name: third_party_authorised, type: BOOLEAN, required: false, pii: none, description: "Third party, power of attorney or legal representative on file (any merged record)"}
+  - {name: third_party_authorised, type: BOOLEAN, required: false, pii: none, description: "A representative is on file on any merged record (authorised third party, power of attorney, lawyer, credit-counselling agency or Licensed Insolvency Trustee): contact goes through them and debt details are never disclosed to others (POL-COLL-001 §5.4)"}
 
   # Legal holds and status — most restrictive across merged records
   - {name: deceased_flag, type: BOOLEAN, required: true, pii: none, survivorship: "TRUE if any merged CRM record says so"}
@@ -180,7 +181,7 @@ quality_rules:
     name: contact-safety fields are never missing
     severity: critical
     type: sql
-    sql: "SELECT count_if(do_not_contact IS NULL OR deceased_flag IS NULL OR insolvency_flag IS NULL) AS failing, count(*) AS checked FROM {table}"
+    sql: "SELECT count_if(do_not_contact IS NULL OR do_not_call IS NULL OR deceased_flag IS NULL OR insolvency_flag IS NULL) AS failing, count(*) AS checked FROM {table}"
     max_failing: 0
 
   - id: Q8
@@ -220,7 +221,7 @@ not_allowed:
   - marketing or cross-selling (same restriction as DC-COLL-001)
   - any decision that uses a protected attribute or a proxy listed in config/protected_columns.yaml
   - credit decisions outside collections
-  - contacting a customer when do_not_contact, deceased_flag or a legal hold applies
+  - contacting a customer when do_not_contact, do_not_call (for calls), deceased_flag or a legal hold applies
   - exporting customer-level rows outside the bank's environment
 
 access_by_role:   # mirrors config/roles.yaml; masking is applied in the app and the SQL guard
