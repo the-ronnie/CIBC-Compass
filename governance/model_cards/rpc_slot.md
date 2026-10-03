@@ -14,7 +14,7 @@ Outbound calls in `contact_history` (channel_v2 coalesced, REL-0926) with point-
 
 ## Performance
 
-- Hold-out (from 1 Jun 2026): AUC **0.713** on 421,477 rows (trained on 403,759; base rate 0.477)
+- Hold-out (from 1 Jun 2026): AUC **0.714** on 421,477 rows (trained on 403,759; base rate 0.477)
 - Inputs: `answer_rate_prior_30d`, `rpc_count_prior_30d`, `attempt_number_case`, `dpd_at_contact`, `time_band`, `day_of_week` — no protected attributes or proxies.
 
 ## Governance
