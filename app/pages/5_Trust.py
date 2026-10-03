@@ -163,6 +163,15 @@ with t_features:
             st.markdown("**Text features: measured against human labels**")
             for _, r in text.drop_duplicates("feature_group").iterrows():
                 st.markdown(f"- `{r['feature_group']}` · {r['extractor_or_prompt']}: {r['accuracy_vs_human_labels']}")
+    st.subheader("Text features: agent notes")
+    note_report = td.read_text("docs/note_classifier_eval.md")
+    if note_report:
+        st.caption("A small classifier over 760,594 agent notes, measured on the 500 public human labels with "
+                   "cross-validation. It feeds the hardship radar and writes no note text.")
+        with st.expander("Measured accuracy, confusion matrix and caveats", expanded=False):
+            st.markdown(note_report)
+    else:
+        not_ready_notice("The notes classifier evaluation", "`python -m features.text.notes` has run (L3-06)")
     st.subheader("Drift")
     dr = td.drift(con)
     if dr is None:
