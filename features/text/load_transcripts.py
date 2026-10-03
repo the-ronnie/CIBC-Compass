@@ -15,7 +15,24 @@ from features.db import DATA_DIR, _table_exists, connect
 
 def load_turns(con) -> int:
     if _table_exists(con, "raw", "call_transcript_turns"):
-        con.execute("CREATE OR REPLACE TABLE features.transcript_turns AS SELECT * FROM raw.call_transcript_turns")
+        # L1-01 keeps turn-level columns only; call-level ones come from call_transcripts.
+        con.execute(
+            """
+            CREATE OR REPLACE TABLE features.transcript_turns AS
+            SELECT t.transcript_id::VARCHAR AS transcript_id, c.contact_id, c.case_id, c.crm_customer_id,
+                   TRY_CAST(c.call_start_ts AS TIMESTAMP) AS call_start_ts,
+                   TRY_CAST(c.call_end_ts AS TIMESTAMP)   AS call_end_ts,
+                   c.language,
+                   TRY_CAST(t.turn_index AS INTEGER)       AS turn_index,
+                   t.speaker,
+                   TRY_CAST(t.start_sec AS DOUBLE)         AS start_sec,
+                   TRY_CAST(t.end_sec AS DOUBLE)           AS end_sec,
+                   t.text,
+                   TRY_CAST(t.sentiment_score AS DOUBLE)   AS sentiment_score
+            FROM raw.call_transcript_turns t
+            LEFT JOIN src.call_transcripts c ON c.transcript_id::VARCHAR = t.transcript_id::VARCHAR
+            """
+        )
     else:
         pattern = (DATA_DIR / "files" / "transcripts" / "*" / "*" / "*.json").as_posix()
         con.execute(

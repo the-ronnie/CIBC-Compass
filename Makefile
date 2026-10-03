@@ -24,6 +24,7 @@ features:
 	python3 -m features.text.load_transcripts
 	python3 -m features.text.transcripts
 	python3 -m features.materialise
+	python3 -m features.hardship_radar
 
 train:
 	python3 -m decisioning.train
