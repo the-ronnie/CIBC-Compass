@@ -25,7 +25,7 @@ groups:
     entity: case
     sql: features/sql/case_entry.sql
     owner: aman
-    logic_version: 2
+    logic_version: 3
     freshness: on case open
     type: structured
     sources:
@@ -170,6 +170,59 @@ groups:
       - {name: prior_cases_total, dtype: int, description: Earlier collections cases with a recorded outcome, reason: "{value} earlier collections cases"}
       - {name: prior_cure_30d_rate, dtype: double, description: Share of earlier cases cured within 30 days, reason: "Cured {value_pct} of earlier cases within 30 days"}
       - {name: prior_hardship_case, dtype: int, description: Any earlier case with recorded hardship, reason: "Hardship was recorded on an earlier case"}
+
+  - name: payment_behaviour
+    entity: case
+    sql: features/sql/payment_behaviour.sql
+    owner: aman
+    logic_version: 2   # v2: lateness as known on the decision date (no later-filled fields)
+    freshness: monthly statements / instalment due dates
+    type: structured
+    sources:
+      - card_statements.card_account_id
+      - card_statements.due_date
+      - card_statements.min_paid_flag
+      - card_statements.first_payment_after_due_date
+      - card_statements.cash_advances_amount
+      - loan_instalments.loan_id
+      - loan_instalments.due_date
+      - loan_instalments.pad_attempt_date
+      - loan_instalments.pad_result
+      - loan_instalments.paid_date
+      - account_monthly_snapshot.account_id
+      - account_monthly_snapshot.crm_customer_id
+    features:
+      - {name: card_min_paid_rate_6m, dtype: double, description: Share of card statements in 6 months with the minimum paid by the due date, reason: "Paid the card minimum on time {value_pct} of the time in 6 months"}
+      - {name: card_avg_days_late_6m, dtype: double, description: Average days late on card statements (6m), reason: "Card payments averaged {value} days late in 6 months"}
+      - {name: card_cash_advance_6m, dtype: int, description: Took a card cash advance in 6 months, reason: "Took a cash advance on the card recently"}
+      - {name: pad_nsf_6m, dtype: int, description: Pre-authorised loan debits returned NSF (6m), reason: "{value} loan payments bounced (NSF) in 6 months"}
+      - {name: loan_late_instalments_6m, dtype: int, description: Late / unpaid / partly paid loan instalments (6m), reason: "{value} loan instalments late or unpaid in 6 months"}
+
+  - name: bureau
+    entity: case
+    sql: features/sql/bureau.sql
+    owner: aman
+    logic_version: 1
+    freshness: semi-annual (April / October pulls)
+    type: structured
+    sources:
+      - bureau_history.bank_subject_ref
+      - bureau_history.pull_date
+      - bureau_history.hit_status
+      - bureau_history.risk_score
+      - bureau_history.inquiries_hard_6m
+      - bureau_history.delinquent_trades_count
+      - bureau_history.revolving_utilisation
+      - deposit_accounts.src_customer_ref
+      - deposit_accounts.deposit_account_id
+      - salary_credit_history.deposit_account_id
+      - salary_credit_history.crm_customer_id
+    features:
+      - {name: bureau_score, dtype: int, description: Bureau risk score at the latest pull, reason: "Bureau score is {value}"}
+      - {name: bureau_score_change, dtype: int, description: Change in bureau score vs the previous pull, reason: "Bureau score moved {value} points since the previous pull"}
+      - {name: bureau_inquiries_6m, dtype: int, description: Hard inquiries in the 6 months before the pull, reason: "{value} new credit inquiries"}
+      - {name: bureau_delinquent_trades, dtype: int, description: Trades 30+ days late at the pull, reason: "{value} other credit accounts are 30+ days late"}
+      - {name: bureau_revolving_utilisation, dtype: double, description: Utilisation across all revolving trades (bureau), reason: "Revolving credit across all lenders is {value_pct} used"}
 
   - name: call_signals
     entity: case

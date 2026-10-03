@@ -1,0 +1,30 @@
+-- Feature group: bureau (entity: customer, point-in-time) — logic v1
+-- Semi-annual bureau pulls (April / October). The bureau is keyed by the core
+-- banking CIF; features._cif_map links CIF -> CRM through the deposit accounts
+-- that receive salary credits (replaced by gold.identity_links once published).
+-- Only pulls dated before as_of_date.
+-- {spine}: case_id, crm_customer_id, as_of_date
+WITH b AS (
+    SELECT m.crm_customer_id, TRY_CAST(h.pull_date AS DATE) AS pull_date,
+           TRY_CAST(h.risk_score AS INTEGER)              AS risk_score,
+           TRY_CAST(h.inquiries_hard_6m AS INTEGER)       AS inquiries,
+           TRY_CAST(h.delinquent_trades_count AS INTEGER) AS delinquent_trades,
+           TRY_CAST(h.revolving_utilisation AS DOUBLE)    AS utilisation
+    FROM src.bureau_history h JOIN features._cif_map m ON m.cif = h.bank_subject_ref
+    WHERE h.hit_status = 'hit'
+),
+ranked AS (
+    SELECT s.case_id, s.as_of_date, b.risk_score, b.inquiries, b.delinquent_trades, b.utilisation,
+           row_number() OVER (PARTITION BY s.case_id, s.as_of_date ORDER BY b.pull_date DESC) AS rn
+    FROM {spine} s
+    JOIN b ON b.crm_customer_id = s.crm_customer_id AND b.pull_date < s.as_of_date
+)
+SELECT s.case_id, s.as_of_date,
+       max(r.risk_score) FILTER (WHERE r.rn = 1)                                              AS bureau_score,
+       max(r.risk_score) FILTER (WHERE r.rn = 1) - max(r.risk_score) FILTER (WHERE r.rn = 2)  AS bureau_score_change,
+       max(r.inquiries) FILTER (WHERE r.rn = 1)                                               AS bureau_inquiries_6m,
+       max(r.delinquent_trades) FILTER (WHERE r.rn = 1)                                       AS bureau_delinquent_trades,
+       max(r.utilisation) FILTER (WHERE r.rn = 1)                                             AS bureau_revolving_utilisation
+FROM {spine} s
+LEFT JOIN ranked r USING (case_id, as_of_date)
+GROUP BY s.case_id, s.as_of_date

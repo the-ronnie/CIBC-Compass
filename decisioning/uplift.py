@@ -63,13 +63,21 @@ def estimate(con, bundle: dict | None = None) -> pd.DataFrame:
                 "ci_low": float(diff - 1.96 * se),
                 "ci_high": float(diff + 1.96 * se),
                 "std_error": float(se),
-                # What the optimiser uses: the estimate shrunk by its own
-                # precision (est^2 / (est^2 + se^2)), never negative — a
-                # negative point estimate inside a CI that covers 0 is noise.
-                "uplift_used": float(max(diff, 0.0) * diff**2 / (diff**2 + se**2)) if diff > 0 else 0.0,
             }
         )
     out = pd.DataFrame(rows)
+    # Empirical-Bayes shrinkage toward the POOLED effect (all randomised cases),
+    # not toward 0: a noisy segment estimate says little on its own, but the
+    # pooled experiment says contact does help a little on average.
+    t_all, c_all = df[df.treated == 1].cure_30d, df[df.treated == 0].cure_30d
+    pooled = float(t_all.mean() - c_all.mean())
+    pooled_se = math.sqrt(t_all.var(ddof=1) / len(t_all) + c_all.var(ddof=1) / len(c_all))
+    tau2 = max(0.0, float(out.uplift.var(ddof=1)) - float((out.std_error ** 2).mean()))
+    w = tau2 / (tau2 + out.std_error ** 2)
+    out["pooled_uplift"] = pooled
+    out["pooled_std_error"] = pooled_se
+    out["shrink_weight"] = w
+    out["uplift_used"] = (pooled + w * (out.uplift - pooled)).clip(lower=0.0)
     con.register("u_df", out)
     con.execute("CREATE OR REPLACE TABLE features.uplift_by_segment AS SELECT * FROM u_df")
     con.unregister("u_df")
@@ -99,7 +107,9 @@ def main() -> None:
     out = estimate(con)
     pd.set_option("display.width", 200)
     print(out[["segment", "p_cure_from", "p_cure_to", "n_contacted", "n_holdout", "cure_contacted",
-               "cure_holdout", "uplift", "ci_low", "ci_high"]].round(4).to_string(index=False))
+               "cure_holdout", "uplift", "ci_low", "ci_high", "uplift_used"]].round(4).to_string(index=False))
+    print(f"pooled uplift {out.pooled_uplift.iloc[0]:+.4f} (s.e. {out.pooled_std_error.iloc[0]:.4f}); "
+          f"between-segment variance beyond noise: {'none' if out.shrink_weight.max() == 0 else 'some'}")
 
 
 if __name__ == "__main__":

@@ -31,7 +31,12 @@ from features.registry import load_registry
 
 ARTIFACTS = REPO_ROOT / "artifacts"
 MODEL_NAME = "compass_cure_30d"
-MODEL_VERSION = "1.0.0"
+MODEL_VERSION = "1.1.0"
+# Every source must exist for the whole training window, or "feature missing"
+# becomes a proxy for "an old case" (card statements keep only the last 24
+# cycles; bureau pulls and month-end snapshots start late 2023). From Jan 2025
+# all of them, with their 6-12 month look-backs, are populated.
+TRAIN_FROM = "2025-01-01"
 PARAMS = {
     "objective": "binary",
     "learning_rate": 0.05,
@@ -67,11 +72,11 @@ def to_matrix(df: pd.DataFrame, cols: list[str], cats: list[str], categories: di
 def load_training(con) -> pd.DataFrame:
     """Decision snapshots (case at 0/7/14/30/45/60 days) with their 30-day labels."""
     return con.execute(
-        """
+        f"""
         SELECT o.*, d.cure_30d, d.split, d.age, d.randomised, d.test_cell, d.hist_action
         FROM features.offline_case o
         JOIN features.labels_decision d USING (case_id, as_of_date)
-        WHERE d.split IN ('train', 'holdout')
+        WHERE d.split IN ('train', 'holdout') AND d.as_of_date >= DATE '{TRAIN_FROM}'
         ORDER BY o.as_of_date
         """
     ).fetchdf()

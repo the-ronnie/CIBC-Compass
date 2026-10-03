@@ -55,6 +55,29 @@ def stage_contacts(con: duckdb.DuckDBPyConnection) -> int:
     return con.execute("SELECT count(*) FROM features._stg_contacts").fetchone()[0]
 
 
+def stage_maps(con: duckdb.DuckDBPyConnection) -> dict:
+    """Key bridges the payment and bureau groups need until gold.identity_links
+    (L1) replaces them: account -> CRM from the monthly snapshots, and core
+    banking CIF -> CRM through the deposit accounts that receive salary credits."""
+    con.execute(
+        "CREATE OR REPLACE TABLE features._acct_map AS "
+        "SELECT DISTINCT account_id, crm_customer_id FROM src.account_monthly_snapshot"
+    )
+    con.execute(
+        """
+        CREATE OR REPLACE TABLE features._cif_map AS
+        SELECT DISTINCT d.src_customer_ref AS cif, s.crm_customer_id
+        FROM (SELECT DISTINCT deposit_account_id, crm_customer_id FROM src.salary_credit_history) s
+        JOIN src.deposit_accounts d USING (deposit_account_id)
+        WHERE d.src_customer_ref IS NOT NULL
+        """
+    )
+    return {
+        "accounts": con.execute("SELECT count(*) FROM features._acct_map").fetchone()[0],
+        "cifs": con.execute("SELECT count(*) FROM features._cif_map").fetchone()[0],
+    }
+
+
 def ensure_text_tables(con: duckdb.DuckDBPyConnection) -> None:
     """Text features read features.text_signals_calls (features/text/transcripts.py).
     On a machine where that hasn't run yet, create it empty so the text
@@ -192,6 +215,7 @@ def main() -> None:
     groups = load_registry()  # refuses protected columns before anything runs
     print(f"registry OK: {sum(len(g.features) for g in groups)} features in {len(groups)} groups")
     ensure_text_tables(con)
+    print(f"key bridges: {stage_maps(con)}")
     n = stage_contacts(con)
     print(f"staged {n:,} contacts ({time.time() - t0:.0f}s)")
 

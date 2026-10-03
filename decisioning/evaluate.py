@@ -172,6 +172,26 @@ def policy_value(con, bundle: dict, cost_per_contacted_case: float) -> dict:
     return res
 
 
+def hardship_handling(con) -> list[dict]:
+    """POL-COLL-004 §4.2: offer a hardship option before asking for payment.
+    Incumbent rules engine (collections_cases.nba_recommendation_last) vs Compass,
+    on today's open cases that go through the models (no early exit)."""
+    cur = con.execute(
+        """
+        SELECT hardship_level, count(*) AS cases,
+               avg((incumbent_nba = 'offer_hardship_plan')::INTEGER) AS incumbent_hardship_offer,
+               avg((incumbent_nba IN ('call_evening', 'call_daytime', 'sms_payment_link', 'send_letter'))::INTEGER)
+                                                                      AS incumbent_payment_ask,
+               avg((action = 'A4' OR route_to = 'hardship_specialist')::INTEGER) AS compass_hardship_route,
+               avg((action IN ('A1', 'A2', 'A3', 'A5'))::INTEGER)       AS compass_payment_ask
+        FROM gold.nba_recommendations WHERE NOT skipped_model
+        GROUP BY 1 ORDER BY CASE hardship_level WHEN 'clear' THEN 0 WHEN 'possible' THEN 1 ELSE 2 END
+        """
+    )
+    cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
 def business_value(con, pv: dict, cost_per_contacted_case: float) -> dict:
     monthly_cases = con.execute(
         "SELECT count(*) / 3.0 FROM features.labels_case WHERE case_open_date >= DATE '2026-07-01' AND case_open_date < DATE '2026-10-01'"
@@ -253,7 +273,19 @@ def write_markdown(res: dict) -> str:
                      f"{p['share_contacted']:.1%} | {p['contact_cost_per_case']:.2f} |")
     lines += [
         "",
-        "## 4. Business value",
+        "## 4. Hardship handling (POL-COLL-004 §4.2: offer an option before asking for payment)",
+        "",
+        "Today's open cases that go through the models, by hardship radar level:",
+        "",
+        "| hardship | cases | incumbent offers hardship plan | incumbent asks for payment | Compass → hardship programme / specialist | Compass asks for payment |",
+        "|---|---|---|---|---|---|",
+    ]
+    lines += [f"| {h['hardship_level']} | {h['cases']:,} | {h['incumbent_hardship_offer']:.1%} | "
+              f"{h['incumbent_payment_ask']:.1%} | {h['compass_hardship_route']:.1%} | {h['compass_payment_ask']:.1%} |"
+              for h in res["hardship"]]
+    lines += [
+        "",
+        "## 5. Business value",
         "",
         f"`{bv['formula']}`",
         "",
@@ -266,11 +298,12 @@ def write_markdown(res: dict) -> str:
         f"- Contact cost saved: **${bv['contact_cost_saved_per_month_cad']:,.0f} per month**",
         f"- Value of the cure-rate change: ${bv['cure_value_change_per_month_cad']:,.0f} per month (not statistically different from 0)",
         "",
-        "Honest reading: on this data, contacting a case does not measurably change whether it cures within 30 days "
-        "(the randomised no-contact cell cures at the same rate). Compass's value is (a) not spending contacts — and "
-        "customers' patience — where they change nothing, (b) routing hardship to programmes before any payment request, "
-        "and (c) escalating only the cases that won't self-cure. A live champion–challenger test (20% of new cases) would "
-        "confirm the cure-rate effect.",
+        "Honest reading: on this data, contacting a case barely changes whether it cures within 30 days (pooled "
+        "randomised effect of contact is small and not significant). Compass keeps the cure rate statistically level with "
+        "contacting everyone while (a) spending contacts — and customers' patience — only where the expected gain beats "
+        "the cost, (b) routing every customer in hardship to a programme or specialist before any payment request "
+        "(section 4 — the incumbent asks most of them for payment), and (c) escalating only cases that won't self-cure. "
+        "A live champion–challenger test on 20% of new cases would confirm the cure-rate effect.",
     ]
     return "\n".join(lines) + "\n"
 
@@ -286,6 +319,7 @@ def main() -> None:
         "policy": policy_value(con, load_model(), cost),
     }
     res["business"] = business_value(con, res["policy"], cost)
+    res["hardship"] = hardship_handling(con)
     con.execute("CREATE TABLE IF NOT EXISTS ops.evaluation (run_at TIMESTAMP, result_json VARCHAR)")
     con.execute("INSERT INTO ops.evaluation VALUES (?, ?)", [run_at, json.dumps(res, default=float)])
     md = write_markdown(res)

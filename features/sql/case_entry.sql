@@ -1,8 +1,8 @@
--- Feature group: case_entry (entity: case) — logic v2
+-- Feature group: case_entry (entity: case) — logic v3
 -- What the bank knew about the case at the decision date: entry-time columns
 -- plus the case's state at its current age. State uses the point-in-time
 -- snapshots dpd_at_day_N / overdue_at_day_N (filled only once the case reaches
--- day N), taking the latest N <= days in collections — the same rule for
+-- day N), taking the latest N < days in collections (strictly before the decision day) — the same rule for
 -- training rows (case at day 0/7/14/30/45/60) and for today's open cases.
 -- Never current_dpd / strategy_code / treatment_path: they are written after
 -- the decision and would leak.
@@ -40,9 +40,9 @@ SELECT
     prior_cases_12m,
     (case_open_reason = 'returned_pad')::INTEGER                       AS returned_pad_flag,
     age                                                                AS days_in_collections,
-    CASE WHEN age >= 90 THEN d90 WHEN age >= 60 THEN d60 WHEN age >= 45 THEN d45 WHEN age >= 30 THEN d30
-         WHEN age >= 21 THEN d21 WHEN age >= 14 THEN d14 WHEN age >= 7 THEN d7 ELSE entry_dpd END AS case_dpd_latest,
-    CASE WHEN age >= 90 THEN o90 WHEN age >= 60 THEN o60 WHEN age >= 45 THEN o45 WHEN age >= 30 THEN o30
-         WHEN age >= 21 THEN o21 WHEN age >= 14 THEN o14 WHEN age >= 7 THEN o7 ELSE entry_overdue END
+    CASE WHEN age > 90 THEN d90 WHEN age > 60 THEN d60 WHEN age > 45 THEN d45 WHEN age > 30 THEN d30
+         WHEN age > 21 THEN d21 WHEN age > 14 THEN d14 WHEN age > 7 THEN d7 ELSE entry_dpd END AS case_dpd_latest,
+    CASE WHEN age > 90 THEN o90 WHEN age > 60 THEN o60 WHEN age > 45 THEN o45 WHEN age > 30 THEN o30
+         WHEN age > 21 THEN o21 WHEN age > 14 THEN o14 WHEN age > 7 THEN o7 ELSE entry_overdue END
       / nullif(entry_overdue, 0)                                       AS overdue_vs_entry
 FROM x

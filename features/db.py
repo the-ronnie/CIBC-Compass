@@ -55,6 +55,8 @@ PARQUET_TABLES = [
     "salary_credit_history",
     "account_monthly_snapshot",
     "bureau_history",
+    "card_statements",
+    "loan_instalments",
 ]
 
 
