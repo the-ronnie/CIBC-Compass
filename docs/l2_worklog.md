@@ -43,3 +43,7 @@ Free-tier quota can run out during the 19:00 extra-questions run, so Layer 2 deg
 - Policy answers fall back to the best-matching excerpt with its citation; call summaries fall back to the customer's own turns.
 - Measured with `LLM_API_KEY="" LLM_CACHE=off` and leave-one-out: own dev score 0.78 without any LLM vs 0.98 with it. Free-form SQL questions (e.g. BQ-006, BQ-010, BQ-030) cannot be served without the LLM and are refused, never guessed.
 - The rules were written while looking at the dev questions, so the 10/10 on dev metric questions is optimistic for unseen phrasings.
+
+## Sun 4 Oct — Layer 4 export handed to Aman
+
+Layer 4 cannot be rebuilt on this laptop (full raw ingest needs ~10 GB; ~6 GB free). Handed off in the CHECKLIST hand-offs table: Aman exports `gold.nba_recommendations` and `gold.compass_model_scores` as Parquet; `python -m insight.import_gold <folder>` loads them here (a few MB). Until then only the fake-database test covers the Layer 4 read path. Benchmark runs 2-3 continue on what fits here.
