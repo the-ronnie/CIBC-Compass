@@ -35,6 +35,7 @@ make check                       # unit tests + SQL-guard tests + contract check
 
 - **`make check` red on `main`?** Don't build on top of it. Look at `git log` for who merged last, tell them in the team chat, and help fix it first. A broken `main` blocks all four lanes.
 - **An upstream stage changed?** (`pipelines/`, `features/sql/`, `config/field_mapping.yaml`, or someone posted "gold changed".) Rebuild your local DuckDB from that stage onward, for example `make gold features`. Local databases are not shared; each laptop builds its own.
+- **Layer 3-4 tables (Deepraj, Divyansh, Rohan): load Aman's export, don't rebuild.** They are on the GitHub branch `data-exports`; exact steps, who needs which tables, and how to tell when to re-import are in [`docs/notes_for_team.md`](docs/notes_for_team.md) → "For everyone — load Aman's Layer 3-4 tables". Re-import whenever `git log -1 origin/data-exports` shows a newer export, and before the video and the 19:00 benchmark run.
 - **Until P0-04 lands** (repo skeleton with `make check`), step 2 is just `git pull`.
 - Check the organisers' doubts channel for **dataset corrections**. If the data changed, re-download it and tell the team.
 

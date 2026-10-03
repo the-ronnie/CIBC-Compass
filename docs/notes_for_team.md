@@ -46,22 +46,76 @@ Format: `- [ ] (V, Sun 00:55) what, why, what you would suggest`
   spare capacity. Proposal: Aman or Deepraj takes GOV-02 (DQ report from `ops.dq_results` / `ops.profile`) and L1-05; I can take
   the GOV-01 contract draft (YAML from `DC-COLL-001`, self-contained). Say which you want; I will not start any of it unasked.
 
-## For everyone — Layer 3-4 tables without rebuilding (A, Sun 02:24)
+## For everyone — load Aman's Layer 3-4 tables (READ THIS: Deepraj, Divyansh, Rohan)
 
-Laptops that can't run Layers 1-4 (disk / time) can load Aman's built tables. They live on the separate
-branch **`data-exports`** (never merged into main; main stays code-only). From your `CIBC-Compass` folder:
+Aman built Layers 3-4 (features, models, next-best-action recommendations, hardship radar, evaluation,
+fairness, monitoring) on his laptop. **Your laptop does not have these tables unless you load them.** They are
+published as Parquet files on a separate GitHub branch, **`data-exports`** — never merged into `main`, so `main`
+stays code-only. Nobody needs to message Aman: everything you need is here.
+
+### Who must do this, and why
+
+| Who | Must load? | You need these tables for |
+|---|---|---|
+| **Divyansh** | **Yes** | Case Queue (approve / modify / override), Reviews (hardship + contradiction tabs), Trust page (models, fairness, features, monitoring), and the demo video — without them those pages show "not ready" |
+| **Deepraj** | **Yes** | Ask questions over `gold.nba_recommendations` / `gold.compass_model_scores` (L2-12 runs 2-3, L2-14 final benchmark) |
+| **Rohan** | **Yes** | L1-10 `gold_enrich`: copy `features.hardship_radar_customer` into `gold.c360_customer`; L1-13 demo persona (`docs/persona_candidates.md`) |
+
+### How (5 minutes, from the root of your `CIBC-Compass` folder)
+
+1. Get the latest code first (the import script lives on `main`):
+
+       git checkout main
+       git pull --rebase origin main
+
+2. Download the data branch and put its files in `exports/layer4/` (this does **not** switch your branch and
+   does not touch your code; `exports/` is gitignored, so it can never be committed by accident):
+
+       git fetch origin data-exports
+       git restore --source origin/data-exports --worktree -- exports/layer4
+
+3. Close the Streamlit app and anything else using `data/compass.duckdb` (DuckDB allows one writer), then load:
+
+       python3 -m decisioning.import_exports exports/layer4      # Windows: python -m ...
+
+   It prints one line per table with its row count and ends with the database path. You should see
+   `gold.nba_recommendations 96,000 rows` and `features.hardship_radar_customer 95,979 rows` among 14 tables.
+   It only creates or replaces these 14 tables in **your own** `data/compass.duckdb`; your Layer 1 / Layer 2
+   tables are untouched. No rebuild, no dataset download needed.
+
+4. Delete the downloaded files (optional — the data is now in your DuckDB file):
+
+       rm -r exports          # Windows PowerShell: Remove-Item -Recurse exports
+
+5. Do **not** commit anything for this step — there is nothing to commit.
+
+### Then, per person
+
+- **Divyansh:** `make app` → Case Queue / Reviews / Trust now show real cases. Demo persona: case `CS-2026-658252`
+  (golden ID `G1EDE77D6145`), see `docs/persona_candidates.md`.
+- **Deepraj:** your existing `insight.store.attach_compass` reads the gold tables directly; re-run your benchmark
+  runs. (`python -m insight.import_gold exports/layer4` also still works for the two gold tables.)
+- **Rohan:** in `gold_enrich`, `LEFT JOIN features.hardship_radar_customer USING (golden_id)` fills
+  `hardship_level`, `hardship_reason`, `hardship_evidence_ids`, `hardship_signal_conflict` with the contract's
+  survivorship already applied. (You can also rebuild Layers 3-4 yourself: `make features train score evaluate`.)
+
+### When to do it again
+
+Aman re-publishes after every re-score. Each publish is a new commit on `data-exports` named
+`[L4] Layer 3-4 data export, <date time>`. To see the latest one:
 
     git fetch origin data-exports
-    git restore --source origin/data-exports --worktree -- exports/layer4
-    python -m decisioning.import_exports exports/layer4
+    git log -1 --format="%s" origin/data-exports
 
-That loads 13 tables into your `data/compass.duckdb`: `gold.nba_recommendations`, `gold.compass_model_scores`,
-`features.hardship_radar`, `features.case_context`, `features.feature_catalogue_trust`, `features.drift_psi`,
-`features.uplift_by_segment`, `features.best_call_slot`, `features.ptp_break_scores`, `ops.monitoring`,
-`ops.evaluation`, `ops.fairness_results`, `ops.model_runs` (≈ 43 MB download). `exports/` is gitignored; delete it
-after importing. Deepraj's `python -m insight.import_gold exports/layer4` still works for the two gold tables.
-Close the app (or anything holding the DuckDB write lock) while importing. Aman re-publishes after each re-score
-(`python -m decisioning.export_gold && python -m decisioning.publish_exports`) and posts here.
+If that date is newer than your last import, repeat steps 2-4. **Re-import before recording the demo video and
+before the final benchmark run (19:00).**
+
+### If something goes wrong
+
+- `No module named decisioning` → you skipped step 1, or you are not in the repo root.
+- `data/compass.duckdb stayed locked` → close the app / other Python processes, then retry step 3.
+- `pathspec 'exports/layer4' did not match` → run `git fetch origin data-exports` first.
+- Tables look old → check `git log -1 origin/data-exports` and repeat steps 2-3.
 
 ## For Aman (Layers 3 and 4)
 
