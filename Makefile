@@ -55,7 +55,7 @@ evaluate:
 	$(PYTHON) -m decisioning.model_card
 
 app:
-	streamlit run app/Home.py
+	$(PYTHON) -m streamlit run app/Home.py
 
 benchmark:
 	$(PYTHON) -m benchmark.run_benchmark
