@@ -279,5 +279,15 @@ def feature_card(p: AppPage, *, is_allowed: bool, stat: str | None, who_can: lis
             )
 
 
+def open_case_in_queue(case_id: str, label: str = "Decide this case in the case queue", key: str | None = None) -> None:
+    """A button that opens the case queue with this case already found (its "Find a case" box)."""
+    if st.button(label, key=key or f"open_case_{case_id}"):
+        st.session_state["cq_open"] = case_id
+        try:
+            st.switch_page(page("CaseQueue").path)
+        except StreamlitAPIException:
+            st.caption(f"Open the case queue and find {case_id}.")
+
+
 def footer(text: str) -> None:
     st.markdown(f'<div class="cc-footer">{html.escape(text)}</div>', unsafe_allow_html=True)

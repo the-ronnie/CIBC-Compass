@@ -216,6 +216,8 @@ with t_cases:
                 st.caption(" · ".join(bits))
             if pd.notna(case.get("decision")):
                 st.info(f"Decided: **{case['decision']}** by {case['decided_by']}.")
+            else:
+                ui.open_case_in_queue(case["case_id"], key=f"c360_decide_{case['case_id']}")
             r = radar[radar["case_id"] == case["case_id"]]
             if len(r):
                 r = r.iloc[0]
@@ -236,7 +238,6 @@ with t_cases:
                         st.markdown("What their money shows")
                         for line in rd.describe_money(r):
                             st.markdown(f"- {line}")
-    ui.nav_link("pages/3_Case_Queue.py", "Open the case queue to decide", ":material/checklist:")
 
 # ---------------------------------------------------------------------------
 with t_related:

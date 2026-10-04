@@ -155,7 +155,7 @@ with t_conflict:
                     if pd.notna(row.get("decision")):
                         st.info(f"Already decided: **{row['decision']}** by {row['decided_by']}.")
                     else:
-                        ui.nav_link("pages/3_Case_Queue.py", "Open the case queue to decide this case", ":material/checklist:")
+                        ui.open_case_in_queue(row["case_id"], key=f"rv_decide_{row['case_id']}")
 
 # ---------------------------------------------------------------------------
 with t_hardship:

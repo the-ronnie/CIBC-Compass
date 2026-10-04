@@ -111,20 +111,35 @@ st.caption(
     f"{len(visible):,} cases visible to this role"
     + (f" · acting as {user['agent_id']} ({user['team_id']})" if user["agent_id"] else "")
 )
-queue = st.radio(
-    "Queue",
-    ["standard", "vulnerable"],
-    format_func=lambda q: (
-        f"Standard queue ({int((~vulnerable).sum()):,})"
-        if q == "standard"
-        else f"Hardship and conflicts — vulnerable-customer queue ({int(vulnerable.sum()):,})"
-    ),
-    horizontal=True,
-)
-queue_df = visible[vulnerable if queue == "vulnerable" else ~vulnerable]
-if queue_df.empty:
-    st.info("No cases in this queue.")
-    st.stop()
+incoming = st.session_state.pop("cq_open", None)  # set by "Decide this case" on Customer 360 and the review queues
+if incoming:
+    st.session_state["cq_find"] = incoming
+find = st.text_input(
+    "Find a case", key="cq_find", placeholder="Case ID, e.g. CS-2026-200285",
+    help="Searches both queues. A single match opens straight away.",
+).strip()
+if find:
+    queue = "search"
+    queue_df = visible[visible["case_id"].astype(str).str.contains(find, case=False, regex=False)]
+    if queue_df.empty:
+        st.info(f"No case matching {find} among the cases visible to this role"
+                + ("." if show_decided else " (cases that already have a decision are hidden: use the switch above)."))
+        st.stop()
+else:
+    queue = st.radio(
+        "Queue",
+        ["standard", "vulnerable"],
+        format_func=lambda q: (
+            f"Standard queue ({int((~vulnerable).sum()):,})"
+            if q == "standard"
+            else f"Hardship and conflicts — vulnerable-customer queue ({int(vulnerable.sum()):,})"
+        ),
+        horizontal=True,
+    )
+    queue_df = visible[vulnerable if queue == "vulnerable" else ~vulnerable]
+    if queue_df.empty:
+        st.info("No cases in this queue.")
+        st.stop()
 
 shown = queue_df.head(MAX_ROWS_SHOWN)
 if len(queue_df) > len(shown):
@@ -155,6 +170,8 @@ event = st.dataframe(
     },
 )
 selected = event.selection.rows
+if find and len(shown) == 1 and not selected:  # one match: open it without a click
+    selected = [0]
 if not selected or selected[0] >= len(shown):
     st.caption("Select a case above to review it.")
     st.stop()
@@ -181,13 +198,15 @@ st.caption(" · ".join(f for f in facts if f))
 where = f"**{row['channel']}**" + (f" in the **{row['time_slot']}** slot" if pd.notna(row.get("time_slot")) else "")
 st.markdown(f"### Recommended: {action} — {dec.ACTIONS[action]}")
 st.markdown(f"Via {where} · expected value **${row['value_cad']:,.2f}**" if pd.notna(row.get("value_cad")) else f"Via {where}")
+if pd.notna(row.get("incumbent_nba")):
+    st.markdown(f"Today's rules engine would: **{str(row['incumbent_nba']).replace('_', ' ')}**")
 st.write(row.get("reason_summary") or "")
 
 if (row.get("hardship_level") or "none") in ("possible", "clear"):
     ev = row.get("hardship_evidence_ids")
     st.warning(
         f"**Financial hardship: {row['hardship_level']}.** "
-        + (f"Reason on file: {row['hardship_reason']}. " if pd.notna(row.get("hardship_reason")) else "")
+        + (f"Reason on file: {str(row['hardship_reason']).replace('_', ' ')}. " if pd.notna(row.get("hardship_reason")) else "")
         + (f"Evidence: {ev}." if isinstance(ev, str) and ev else "")
     )
 if pd.notna(row.get("signal_conflict")) and bool(row["signal_conflict"]):
