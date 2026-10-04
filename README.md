@@ -51,7 +51,8 @@ git clone https://github.com/the-ronnie/CIBC-Compass.git && cd CIBC-Compass
 make setup                 # pip install -r requirements.txt; creates .env from .env.example
 ```
 
-Put your key in `.env` (`LLM_API_KEY=...`; never commit `.env`). Then download the dataset into `data/maple_data/`
+`.env.example` already holds a Gemini key provided for judging, so `make setup` gives you a working `.env`; to use
+your own key, change `LLM_API_KEY=` in `.env` (never commit `.env`). Then download the dataset into `data/maple_data/`
 (gitignored), so that `data/maple_data/maple_collections_release/README.md` exists:
 
 ```bash
