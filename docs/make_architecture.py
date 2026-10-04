@@ -1,4 +1,7 @@
-"""Builds docs/architecture.png and docs/architecture.pdf — GOV-03 (owner: Divyansh).
+"""Builds docs/architecture_detailed.png and .pdf, the detailed matplotlib view — GOV-03 (owner: Divyansh).
+
+The main diagram, docs/architecture.png / .pdf, is the PlantUML version (docs/architecture.puml, Rohan's call, Sun 18:05).
+This script writes to its own file names so it can never overwrite it.
 
     python docs/make_architecture.py
 
@@ -282,6 +285,6 @@ for t, u, label in _pairs:
         print(f"HEADER CLASH  [{label}]  title ends {tb.x1:.1f}, caption starts {ub.x0:.1f}")
 print(f"{len(_checks)} text blocks + {len(_boxes)} boxes checked, {overflow} problem(s)")
 
-fig.savefig(OUT / "architecture.png", dpi=150, facecolor=PAPER)
-fig.savefig(OUT / "architecture.pdf", facecolor=PAPER)
-print("wrote docs/architecture.png and docs/architecture.pdf")
+fig.savefig(OUT / "architecture_detailed.png", dpi=150, facecolor=PAPER)
+fig.savefig(OUT / "architecture_detailed.pdf", facecolor=PAPER)
+print("wrote docs/architecture_detailed.png and docs/architecture_detailed.pdf")

@@ -234,6 +234,8 @@ before the final benchmark run (19:00).**
   same layers and review points, plus a Future scope group with the voice features we cut (C7). Your `docs/make_architecture.py`
   still draws the earlier version, so please don't re-run it over the new PNG; the old image is in git history (`git show
   ffff154~1:docs/architecture.png`). If the video shows the diagram, use the new one.
+  - (V, Sun 18:20) Fine by me. To make it safe, `docs/make_architecture.py` now writes `docs/architecture_detailed.png` /
+    `.pdf` instead, so it can never overwrite yours. The recorded video does not show the diagram.
 
 ## For everyone — README draft is up (GOV-04)
 
