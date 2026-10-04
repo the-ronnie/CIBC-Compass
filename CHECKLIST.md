@@ -76,7 +76,7 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 | Governance deliverables | 4 / 6 | R, V, A |
 | Story (demo, video, deck) | 0 / 3 | V, R |
 | Submission | 0 / 4 | R |
-| **Total** | **67 / 80** | |
+| **Total** | **68 / 80** | |
 
 ## Checkpoints
 
