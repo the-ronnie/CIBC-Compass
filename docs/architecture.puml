@@ -1,7 +1,7 @@
 @startuml Compass_Architecture
 ' ============================================================
 '  Compass Collections 360: architecture as built
-'  Team Richie Rich · CIBC palette. Rendered: docs/architecture_plantuml.png
+'  Team Richie Rich · CIBC palette. Rendered: docs/architecture.png (+ .pdf)
 ' ============================================================
 
 !theme plain

@@ -228,6 +228,13 @@ before the final benchmark run (19:00).**
        README (GOV-04) it is worth saying "clone outside a synced folder (OneDrive, Dropbox); first `make ingest` can take over an hour
        otherwise", or giving a way to skip the transcript files.
 
+## For Divyansh
+
+- [ ] (R, Sun 18:05) **FYI: `docs/architecture.png` / `.pdf` is now the PlantUML version** (source `docs/architecture.puml`), Rohan's call:
+  same layers and review points, plus a Future scope group with the voice features we cut (C7). Your `docs/make_architecture.py`
+  still draws the earlier version, so please don't re-run it over the new PNG; the old image is in git history (`git show
+  ffff154~1:docs/architecture.png`). If the video shows the diagram, use the new one.
+
 ## For everyone — README draft is up (GOV-04)
 
 - [x] (V, Sun 17:45) **Rohan: I edited your `docs/demo_script.md` for the video (STORY-02), at Divyansh's request; revert anything you don't like.**

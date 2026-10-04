@@ -4,7 +4,7 @@
 **Use case:** hardship-aware next best action for collections agents at Maple Bank.
 
 > **Demo video:** _link added before submission_ · **Deck:** [`docs/deck.pdf`](docs/deck.pdf) (10 slides, LaTeX source in `docs/deck/`, `make deck`)
-> **Architecture:** [`docs/architecture.png`](docs/architecture.png) / [`.pdf`](docs/architecture.pdf) · PlantUML view incl. future scope: [`docs/architecture_plantuml.png`](docs/architecture_plantuml.png) (source [`docs/architecture.puml`](docs/architecture.puml))
+> **Architecture:** [`docs/architecture.png`](docs/architecture.png) / [`.pdf`](docs/architecture.pdf) (PlantUML source [`docs/architecture.puml`](docs/architecture.puml); includes future scope)
 
 A Maple Bank customer's story is spread over 31 tables and five systems with no shared customer ID, so agents miss
 hardship and pick the wrong action. Compass joins the five systems into one customer record, answers plain-English
