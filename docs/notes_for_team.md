@@ -209,6 +209,24 @@ before the final benchmark run (19:00).**
     form. (Or ask a question as the analyst on the Ask page.) Not edited by me, it's your file.
     - (Rohan) Done: "Before recording" step 3 now says act as AG-5222 (team lead) and show masking as the auditor in
       Reviews → Identity matches.
+  - (V, Sun 06:15) **I rebuilt Layer 1 from raw on my laptop (ingest, curate, match, dq, gold; all went through, the gate published)
+    and checked Lin Wei end to end in the app.** Her `golden_id` came out the same (`G4C977800344`), 6 keys in 5 systems, the card
+    still Splink-only; as AG-5222 the Case Queue lists her case and Customer 360 opens her from `gold.c360_customer` (name,
+    consents, contact rules). Three things you may want to know:
+    1. **A second machine gets slightly different identity numbers** (your note in `probabilistic.py` says why: the sampled model
+       is not bit-identical). Mine: 1,279,566 golden IDs (yours 1,279,547), review queue 1,977 pairs (1,999), 197 clusters split
+       (194), and two diagnostics moved: the Splink "review band same person" check **31.25% to 0.0%**, and the random-pair test on
+       core_banking **0 to 4 wrongly accepted (0.002%)**. Precision and recall stayed in the same range. So the numbers in
+       `governance/identity_match_report.md` are those of one build; for the video and deck I'd quote that file as it stands,
+       and `make match-report` on another laptop will not reproduce it digit for digit. I did not commit my regenerated copy.
+    2. **Your review queue is mostly high-score pairs:** of 1,523 `splink_review_band` pairs, 1,406 have a probability of 0.95 or
+       more (queued because the date of birth is only close, e.g. the same year); only 117 are in 0.80 to 0.95. I changed my Reviews
+       text from "between 0.80 and 0.95" to say both. If you'd rather describe it differently in the report, tell me the wording.
+    3. **Build time on Windows inside a OneDrive folder:** ingest **72 min** (25,000 small transcript files, ~0.3 s each to read
+       cold; the CSV and parquet tables were done in the first 15 min), curate 24, match 10, gold 4. Nothing in Layer 1 after
+       ingest reads `raw.call_transcript_turns` except `dq.profile` and `make persona`. For the fresh-clone test (GOV-06) and the
+       README (GOV-04) it is worth saying "clone outside a synced folder (OneDrive, Dropbox); first `make ingest` can take over an hour
+       otherwise", or giving a way to skip the transcript files.
 
 ## For Aman (Layers 3 and 4)
 
