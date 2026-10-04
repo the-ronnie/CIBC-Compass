@@ -322,7 +322,7 @@ before the final benchmark run (19:00).**
 
 ## For Deepraj (Layer 2)
 
-- [ ] (V, Sun 13:30) **FYI, optional: the app has a new look and a grouped sidebar; your Ask page already gets both** (they come from `role_switcher()`, which it calls; no change to your file). The one difference left is the page heading: the other pages use a shared header (section label, title, purpose, who is signed in, 'How to use this page'). If you want Ask to match, replace its `st.title(...)` and `st.caption(...)` lines with:
+- [ ] (V, Sun 12:55) **FYI, optional: the app has a new look and a grouped sidebar; your Ask page already gets both** (they come from `role_switcher()`, which it calls; no change to your file). The one difference left is the page heading: the other pages use a shared header (section label, title, purpose, who is signed in, 'How to use this page'). If you want Ask to match, replace its `st.title(...)` and `st.caption(...)` lines with:
 
       import ui
       ui.page_header("Ask", ui.who_label(role, load_roles()["roles"], current_user()), how_to=[
