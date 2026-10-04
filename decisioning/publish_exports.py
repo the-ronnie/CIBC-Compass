@@ -33,9 +33,8 @@ DEST = "exports/layer4"
 README = """# Layer 3-4 data export (data, not code)
 
 Built by Aman (Layers 3-4) on curated data with golden IDs. **Deepraj, Divyansh and Rohan: load this into your
-own `data/compass.duckdb`** — full instructions (who needs what, when to re-import, troubleshooting) are on `main`
-in `docs/notes_for_team.md`, section "For everyone — load Aman's Layer 3-4 tables". Short version, from the root
-of your CIBC-Compass folder on `main`:
+own `data/compass.duckdb`** (the steps are also in the docstring of `decisioning/import_exports.py` on `main`).
+From the root of your CIBC-Compass folder on `main`:
 
     git pull --rebase origin main
     git fetch origin data-exports

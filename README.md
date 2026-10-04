@@ -3,8 +3,15 @@
 **Team Richie Rich** · Rohan Agarwal · Deepraj Choudhary · Aman Uniyal · Divyansh Pipersaniya
 **Use case:** hardship-aware next best action for collections agents at Maple Bank.
 
-> **Demo video:** _link added before submission_ · **Deck:** [`docs/deck.pdf`](docs/deck.pdf) (10 slides, LaTeX source in `docs/deck/`, `make deck`)
-> **Architecture:** [`docs/architecture.png`](docs/architecture.png) / [`.pdf`](docs/architecture.pdf) (PlantUML source [`docs/architecture.puml`](docs/architecture.puml); includes future scope)
+## Where to find the key files
+
+| What | Where |
+|---|---|
+| Architecture diagram (PNG and PDF; PlantUML source in `docs/architecture.puml`) | [`architecture.png`](architecture.png) · [`architecture.pdf`](architecture.pdf) |
+| Data contract for the golden C360 (YAML, built from `DC-COLL-001`) | [`governance/data_contract_c360.yaml`](governance/data_contract_c360.yaml) |
+| Data quality report (issues, records affected, how each was fixed) | [`governance/dq_report.md`](governance/dq_report.md) |
+| Benchmark answers (the `labels/benchmark_answers_template.csv` format: all released questions plus the 15 extra) | [`submission/benchmark_answers.csv`](submission/benchmark_answers.csv) |
+| Run instructions · what changed from our design · AI tools used | this README: [section 1](#1-how-to-run), [section 4](#4-what-changed-from-our-design-and-why), [section 5](#5-ai-tools-we-used-and-for-what) |
 
 A Maple Bank customer's story is spread over 31 tables and five systems with no shared customer ID, so agents miss
 hardship and pick the wrong action. Compass joins the five systems into one customer record, answers plain-English
@@ -268,7 +275,7 @@ The organisers allow changes as long as we say what changed and why. These were 
 | Deliverable | Where |
 |---|---|
 | Code, README | this repo |
-| Architecture diagram | [`docs/architecture.png`](docs/architecture.png), [`.pdf`](docs/architecture.pdf) |
+| Architecture diagram | [`architecture.png`](architecture.png), [`architecture.pdf`](architecture.pdf) |
 | Data contract (golden C360, built from DC-COLL-001) | [`governance/data_contract_c360.yaml`](governance/data_contract_c360.yaml) |
 | Data quality report | [`governance/dq_report.md`](governance/dq_report.md) |
 | Benchmark answers | [`submission/benchmark_answers.csv`](submission/benchmark_answers.csv): all released questions plus the 15 extra ones, in the `labels/benchmark_answers_template.csv` format, written by `make benchmark` (no hand edits) |

@@ -23,7 +23,7 @@ cannot leave a wrong number in the video. Employer names are shown as `[employer
 
 The plan asks for an open case, ≥ 3 source IDs including at least one probabilistic link, a broken promise, hardship
 evidence in a note or call, and an income drop in deposits. Lin Wei meets all five. Aman's shortlist
-(`docs/persona_candidates.md`) had three strong cases, but every one of their records links by exact keys alone, so
+had three strong cases, but every one of their records links by exact keys alone, so
 none shows fuzzy matching. Lin Wei carries **every data problem Layer 1 fixed, in one person** (below).
 
 **Secondary clip (10 s, Layer 4):** Aman's top candidate `CS-2026-658252` (golden_id `G1EDE77D6145`) shows the one
