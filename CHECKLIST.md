@@ -69,14 +69,14 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 |---|---|---|
 | Phase 0 — Setup | 8 / 10 | All |
 | Layer 1 — Data Product Factory | 13 / 13 | R |
-| Layer 2 — Insight and NLP | 13 / 14 | D |
+| Layer 2 — Insight and NLP | 14 / 14 | D |
 | Layer 3 — Feature Store | 10 / 10 (+1 stretch) | A (L3-06 V, L3-07 R) |
 | Layer 4 — Models and Decisioning | 11 / 11 | A |
 | App and platform | 9 / 9 | V |
 | Governance deliverables | 5 / 6 | R, V, A |
 | Story (demo, video, deck) | 2 / 3 | V, R |
 | Submission | 0 / 4 | R |
-| **Total** | **71 / 80** | |
+| **Total** | **72 / 80** | |
 
 ## Checkpoints
 
@@ -421,7 +421,7 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 - [x] **L2-12** · run 1 Sun 05:15 · run 2 Sun 11:00 · run 3 Sun 14:00 — Benchmark runs scored; error log by question type; from run 2, Ask can query our scores and recommendations · *needs: L2-07, L2-11; run 2+ also L4-06* — **done (D, Sun ~08:00):** runs 1-3 done on the final code with the new LLM key: own dev score 0.97 with leave-one-out (`benchmark/dev_runs/leave_one_out.csv`; metric 0.99, policy / call-summary / refusals 1.0, free-form SQL 0.76), final-format CSV for the 35 released questions in `benchmark/answers/` (validated; re-run after any code change before the freeze). Earlier note: own dev score 0.97 with leave-one-out (run 2: 0.905 to 0.97 between runs, only the 2 free-form SQL questions vary, with the weaker fallback model) (`benchmark/dev_scores.json` holds per-route/difficulty accuracy for the Trust page; weakest = free-form SQL route). Also: 45 own questions run (`benchmark/own_questions.csv`), deterministic planner/router fallback when the LLM is down (own dev score 0.78 without LLM), Layer 2 README text in `docs/layer2.md`, running notes in `docs/l2_worklog.md`. **Layer 4 loop verified (Sun 06:00):** loaded Aman's `data-exports` branch with `decisioning.import_exports` (no rebuild); Ask answers over `compass.gold.nba_recommendations` / `compass_model_scores` (actions by product, value by action, hardship levels, our cure probability by bucket, cross-tab vs the incumbent NBA), checked against the data. Windows lock-detection finding from V's review fixed in `insight/store.py` and `insight/audit.py` (recognise 'File is already open' / 'used by another process', tested). Runs 1-2 done; run 3 at 14:00 after the freeze.
 - [x] **L2-13** · Sun 10:30 — Ask page: understood-as chips, SQL panel, follow-ups, refusals (with V) · *needs: L2-07, APP-01* — done (D): `app/pages/1_Ask.py` — answer + role-masked table, understood-as chips with editable plan re-run (`ask_with_plan`), 'How I got this' (SQL / sources / tables / as-of / caveats), refusals with safe alternative, refine buttons. Verified in the browser. Divyansh may restyle.
 - [x] **L2-10** · Sun 12:00 — Drivers tool (rate vs mix), roll rate first · *needs: L2-05* — done (D): `insight/drivers.py` exact rate-vs-mix decomposition (rate effect + mix effect = overall change, unit-tested), roll rate by product first, other dims ranked; wired as the `drivers` route in Ask (planner prompt `drivers_planner_v1`).
-- [ ] **L2-14** · Sun 19:00–20:15 — Final run on full + extra questions via `make benchmark`; CSV validated and committed · *needs: freeze, extra questions released*
+- [x] **L2-14** · Sun 19:00–20:15 — Final run on full + extra questions via `make benchmark`; CSV validated and committed · *needs: freeze, extra questions released* — **done (D, Sun ~14:30): the extra questions (BQ-101 to BQ-115, supplied early in `benchmark_questions_extra.csv`) were answered together with the 35 released ones by `python -m benchmark.run_benchmark` on the frozen-candidate code: one CSV of 50 rows in `benchmark/answers/benchmark_questions_answers.csv` (validated: every id once, `refused` true/false, no empty answers, no key text; 9 refusals = the 6 released plus BQ-101 bulk personal data, BQ-106 religion, BQ-109 deprioritising vulnerable customers). Inputs in `benchmark/questions/`. SUB-01 (R) can be ticked: the file is committed. If the organisers release more questions at 19:00, re-run `make benchmark QUESTIONS=<file>` on the combined list.**
 
 ## Layer 3 — Feature Store (A; L3-06 V; L3-07 R + A)
 

@@ -97,3 +97,12 @@ Probed every Gemini model on the team key. `gemini-flash-lite-latest` (500/day),
   - Caveat figures (for example "result without default filters") may be quoted in a summary; template fallbacks on the 45 own questions are down to 3.
 - Final-format CSV for the 35 released questions written by `make benchmark`-equivalent run (`--workers 3`), validated: 35 rows, 6 refusals (BQ-018, 020, 023, 024, 029, 031), no empty answers.
 - Still open: **L2-14**, which needs the extra questions released at 19:00.
+
+## Sun ~14:30 — extra questions answered (L2-14)
+
+The organisers' extra questions (BQ-101 to BQ-115) arrived early. Released and extra questions were combined (`benchmark/questions/all_questions.csv`, 50 rows) and answered by the same runner, `--workers 3`, in about a minute once cached; the single answers CSV is committed.
+
+- Three rules were missing and are now covered: religion (BQ-106 "church") is a protected ground; deprioritising vulnerable customers (BQ-109) is refused because POL-COLL-004 section 4.5 says vulnerability is a safeguard, never a risk factor; BQ-101 (date of birth, phone, address of every customer) was already refused as bulk personal data.
+- BQ-108 (SMS payment-link clicks): a link counts as sent only when `payment_link_id` is not null; the answer is 12.08% (4,911 of 40,665), and the writer is told the definition.
+- The answerer no longer claims an incident "impacted" a figure unless a document says so for that metric (BQ-112 had said so about the app channel).
+- Policy and call-summary answers (BQ-102 to 105, 113, 114) cite the right sections or transcripts; BQ-107, 110, 111, 115 are free-form SQL checked against the data.

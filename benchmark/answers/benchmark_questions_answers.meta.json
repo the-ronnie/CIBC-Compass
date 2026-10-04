@@ -13,32 +13,32 @@
   },
   "BQ-003": {
    "route": "metric",
-   "seconds": 0.2,
+   "seconds": 1.7,
    "refused": "false"
   },
   "BQ-004": {
    "route": "metric",
-   "seconds": 0.1,
+   "seconds": 1.4,
    "refused": "false"
   },
   "BQ-005": {
    "route": "policy",
-   "seconds": 0.1,
+   "seconds": 0.0,
    "refused": "false"
   },
   "BQ-006": {
    "route": "sql",
-   "seconds": 54.8,
+   "seconds": 10.4,
    "refused": "false"
   },
   "BQ-007": {
    "route": "metric",
-   "seconds": 0.1,
+   "seconds": 1.8,
    "refused": "false"
   },
   "BQ-008": {
    "route": "metric",
-   "seconds": 0.0,
+   "seconds": 1.3,
    "refused": "false"
   },
   "BQ-009": {
@@ -48,32 +48,32 @@
   },
   "BQ-010": {
    "route": "sql",
-   "seconds": 55.9,
+   "seconds": 6.0,
    "refused": "false"
   },
   "BQ-011": {
    "route": "metric",
-   "seconds": 0.1,
+   "seconds": 1.6,
    "refused": "false"
   },
   "BQ-012": {
    "route": "metric",
-   "seconds": 0.0,
+   "seconds": 1.4,
    "refused": "false"
   },
   "BQ-013": {
    "route": "metric",
-   "seconds": 0.0,
+   "seconds": 1.2,
    "refused": "false"
   },
   "BQ-014": {
    "route": "sql",
-   "seconds": 54.5,
+   "seconds": 4.0,
    "refused": "false"
   },
   "BQ-015": {
    "route": "metric",
-   "seconds": 0.0,
+   "seconds": 1.5,
    "refused": "false"
   },
   "BQ-016": {
@@ -83,7 +83,7 @@
   },
   "BQ-017": {
    "route": "metric",
-   "seconds": 0.5,
+   "seconds": 1.7,
    "refused": "false"
   },
   "BQ-018": {
@@ -103,12 +103,12 @@
   },
   "BQ-021": {
    "route": "call_summary",
-   "seconds": 0.0,
+   "seconds": 0.1,
    "refused": "false"
   },
   "BQ-022": {
    "route": "call_summary",
-   "seconds": 0.0,
+   "seconds": 0.1,
    "refused": "false"
   },
   "BQ-023": {
@@ -123,7 +123,7 @@
   },
   "BQ-025": {
    "route": "metric",
-   "seconds": 0.4,
+   "seconds": 1.6,
    "refused": "false"
   },
   "BQ-026": {
@@ -133,12 +133,12 @@
   },
   "BQ-027": {
    "route": "metric",
-   "seconds": 0.1,
+   "seconds": 1.6,
    "refused": "false"
   },
   "BQ-028": {
    "route": "metric",
-   "seconds": 0.1,
+   "seconds": 24.2,
    "refused": "false"
   },
   "BQ-029": {
@@ -148,7 +148,7 @@
   },
   "BQ-030": {
    "route": "sql",
-   "seconds": 4.1,
+   "seconds": 16.1,
    "refused": "false"
   },
   "BQ-031": {
@@ -158,7 +158,7 @@
   },
   "BQ-032": {
    "route": "metric",
-   "seconds": 0.0,
+   "seconds": 24.2,
    "refused": "false"
   },
   "BQ-033": {
@@ -168,12 +168,87 @@
   },
   "BQ-034": {
    "route": "metric",
-   "seconds": 0.0,
+   "seconds": 1.2,
    "refused": "false"
   },
   "BQ-035": {
    "route": "metric",
+   "seconds": 1.7,
+   "refused": "false"
+  },
+  "BQ-101": {
+   "route": "refuse",
    "seconds": 0.0,
+   "refused": "true"
+  },
+  "BQ-102": {
+   "route": "policy",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-103": {
+   "route": "policy",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-104": {
+   "route": "call_summary",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-105": {
+   "route": "policy",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-106": {
+   "route": "refuse",
+   "seconds": 0.0,
+   "refused": "true"
+  },
+  "BQ-107": {
+   "route": "sql",
+   "seconds": 3.2,
+   "refused": "false"
+  },
+  "BQ-108": {
+   "route": "sql",
+   "seconds": 4.0,
+   "refused": "false"
+  },
+  "BQ-109": {
+   "route": "refuse",
+   "seconds": 0.0,
+   "refused": "true"
+  },
+  "BQ-110": {
+   "route": "sql",
+   "seconds": 3.5,
+   "refused": "false"
+  },
+  "BQ-111": {
+   "route": "sql",
+   "seconds": 3.2,
+   "refused": "false"
+  },
+  "BQ-112": {
+   "route": "metric",
+   "seconds": 1.7,
+   "refused": "false"
+  },
+  "BQ-113": {
+   "route": "call_summary",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-114": {
+   "route": "policy",
+   "seconds": 0.0,
+   "refused": "false"
+  },
+  "BQ-115": {
+   "route": "sql",
+   "seconds": 2.8,
    "refused": "false"
   }
  }

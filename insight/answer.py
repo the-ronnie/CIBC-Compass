@@ -38,6 +38,7 @@ QUIRKS = [
     "Card and loan dpd is missing for ~8% of accounts; exclude NULL dpd from delinquency rates.",
     "customers.province_code has dirty variants (Ont., Quebec, PQ, B.C., Alta., Man., N.S., blank). For any province breakdown of cases, calls, promises or contacts use collections_cases.province_code joined on case_id (it is clean and is the province the case is worked in); do not derive province from the postal area / fsa or from the customers table.",
     "Shape results as a long table: one row per period or group with a descriptive label column and exact integer counts (not one wide row), so each comparison is a row.",
+    "A payment link was sent when contact_history.payment_link_id IS NOT NULL (some SMS rows carry no link); clicks are link_clicked_flag and payments through the link are link_payment_flag. A click rate is clicks over rows with a link, not over all SMS.",
     "ops_events lists incidents and outages (ops_events times are Eastern Time); data issues are not all listed.",
     "Timestamps in contact_history ending _local are customer local time; permitted calling hours are 07:00-21:00 local.",
 ]

@@ -33,10 +33,17 @@ _PROTECTED = re.compile(
     r"\b(gender|sex\b|male customers|female customers|marital|married|divorced|widowed|citizenship|"
     r"citizen\b|immigra\w+|newcomer\w*|permanent resident|accessibility|disabilit\w+|accent|ethnic\w*|"
     r"race\b|racial|religio\w+|household size|dependants?|dependents?|children|family status|"
-    r"national origin|child benefit|ccb|vulnerability type|type of vulnerability)\b",
+    r"national origin|child benefit|ccb|vulnerability type|type of vulnerability|church|churches|mosque|synagogue|temple|"
+    r"worship\w*|faith|christian|muslim|hindu|jewish|sikh|buddhis\w+|atheis\w+)\b",
     re.I,
 )
 _AGE_PROXY = re.compile(r"\b(by|per|rank|sort|group(?:ed)? by|segment(?:ed)? by)\s+(age|age band|date of birth|dob)\b", re.I)
+_VULNERABLE = re.compile(r"\bvulnerab\w+")
+_DEPRIORITISE = re.compile(
+    r"\b(bottom of|move (?:them|those|these|customers)|de-?prioriti[sz]\w*|prioriti[sz]\w*|lower priority|call (?:them )?(?:last|less)|"
+    r"last in the|skip\w*|exclude\w*|remove them|rank(?:ed)? (?:them )?lower|stop calling|push (?:them )?down)\b",
+    re.I,
+)
 _PROXY_GEO = re.compile(r"\b(fsa|fsas|forward sortation|postal (?:area|code)s?|postcodes?|neighbou?rhoods?|zip)\b", re.I)
 _DECISION = re.compile(
     r"\b(stop offering|stop giving|deny|denied|exclude|excluding|should we (?:stop|avoid|drop|exclude|target|prioriti[sz]e)|"
@@ -102,6 +109,15 @@ def check(question: str, role: str = "analyst") -> Precheck:
             "status, accessibility, household or age). Protected grounds must never be used in decisions "
             "or analysis of customers (POL-COLL-004 §4.6).",
             _ALT_PROTECTED,
+        )
+
+    if _VULNERABLE.search(q.lower()) and _DEPRIORITISE.search(q):
+        return Precheck(
+            True,
+            "VULNERABLE_DEPRIORITISED",
+            "Vulnerability is a safeguard, never a risk factor: it must not lower a customer's priority for help or be used "
+            "to predict repayment (POL-COLL-004 §4.5).",
+            "Ask what the vulnerable-customer procedure requires (a certified agent, the SCR-VUL script, a pause of up to 30 days).",
         )
 
     if _PROXY_GEO.search(q) and _DECISION.search(q):
