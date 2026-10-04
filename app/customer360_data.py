@@ -281,6 +281,18 @@ def profile(con: duckdb.DuckDBPyConnection, golden_id: str, role: str) -> pd.Dat
     return mask_columns(df, role) if not df.empty else df
 
 
+def display_name(first, last) -> str:
+    """'LIN', 'WEI' -> 'Lin Wei'. Source systems differ in case (the bureau and cards shout), so an all-capitals name is
+    shown in title case; a name that already has mixed case is left alone. A masked value stays '[masked]'."""
+    parts = []
+    for p in (first, last):
+        if p is None or (isinstance(p, float) and pd.isna(p)) or not str(p).strip():
+            continue
+        s = str(p).strip()
+        parts.append(s.title() if s.isupper() else s)
+    return " ".join(parts)
+
+
 def crm_record_count(prof: pd.DataFrame) -> int:
     """How many CRM records this person has: the golden record says so, the fallback has one row for each."""
     if prof.empty:

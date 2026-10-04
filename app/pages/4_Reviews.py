@@ -3,7 +3,7 @@
 Three queues for the people who oversee the system:
   * Contradictions  — the customer's words and their money disagree (L3-07); both sides side by side
   * Hardship cases  — everyone the radar rates possible or clear, and what the system recommends
-  * Identity matches — candidate pairs between 0.80 and 0.95 match probability (L1-09, waiting on Layer 1)
+  * Identity matches — candidate pairs a person must decide: 0.80 to 0.95 match probability, or a high score with a date of birth that is only close (L1-09)
 
 This page only reads. The decision on a case is made, with a reason, on the Case Queue page.
 Rows are scoped and masked by masking.protect() before anything is shown (APP-08/09), and only
@@ -157,8 +157,9 @@ with t_identity:
         st.success(flash)
     st.write(
         "Two records that might be the same customer, but the matcher is not sure enough to merge them on its own "
-        "(a match probability between 0.80 and 0.95), or a link that the clustering refused because the records "
-        "conflict. A person decides. Below 0.80 records are not linked; at 0.95 and above they are linked automatically."
+        "(a match probability between 0.80 and 0.95, or higher where the date of birth is only close), or a link that the "
+        "clustering refused because the records conflict. A person decides. Below 0.80 records are not linked; "
+        "at 0.95 and above, with agreeing dates of birth, they are linked automatically."
     )
     icon = get_connection()
     try:

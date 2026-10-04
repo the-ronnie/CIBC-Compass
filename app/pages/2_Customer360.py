@@ -124,7 +124,7 @@ with t_profile:
         with left:
             st.markdown("**Details**")
             rows = [
-                ("Name", " ".join(str(newest.get(k, "")) for k in ("first_name", "last_name")).strip()),
+                ("Name", c3.display_name(newest.get("first_name"), newest.get("last_name"))),
                 ("Date of birth", newest.get("date_of_birth")),
                 ("Phone", newest.get("primary_phone_e164")),
                 ("Email", newest.get("email")),

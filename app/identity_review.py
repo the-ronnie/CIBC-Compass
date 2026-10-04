@@ -2,7 +2,8 @@
 
 Layer 1 queues the pairs of records that a person should decide (pipelines/identity/review.py, L1-09):
 
-    splink_review_band        the matcher scored the pair 0.80 to 0.95: probably the same person, not sure enough to merge
+    splink_review_band        the matcher scored the pair 0.80 to 0.95, or higher with a date of birth that is only close
+                              (e.g. the same year): probably the same person, not sure enough to merge
     kept_apart_by_validation  a link the clustering refused because the two records' date of birth or given name conflict
 
 Accept = "these are the same person": the two customers are merged now (match_method 'manual') and on every
@@ -33,7 +34,8 @@ from app.masking import mask_columns, role_config
 MIN_REASON_CHARS = 8
 DECISIONS = ("accepted", "rejected")
 REASON_TEXT = {
-    "splink_review_band": "The matcher scored this pair between 0.80 and 0.95: likely the same person, but not sure enough to merge on its own.",
+    "splink_review_band": "The matcher thinks this is probably the same person (a score between 0.80 and 0.95, or a higher score where the "
+                          "date of birth is only close, such as the same year), but not sure enough to merge on its own.",
     "kept_apart_by_validation": "A link between these two records was refused because their date of birth or given name conflict, "
                                 "or because merging would put two conflicting records in one customer.",
 }

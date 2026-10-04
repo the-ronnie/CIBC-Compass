@@ -358,3 +358,11 @@ def test_a_written_cease_request_stops_calls_texts_and_emails_but_not_letters():
 def test_insolvency_stops_all_collection_contact(flag):
     rules = c3.contact_rules({flag: True})
     assert rules[0].startswith("STOP") and "all collection contact stops" in rules[0]
+
+
+@pytest.mark.parametrize("first, last, expected", [
+    ("LIN", "WEI", "Lin Wei"), ("Lin", "Wei", "Lin Wei"), ("lin d", "wei", "lin d wei"), ("MARY-ANNE", "O'BRIEN", "Mary-Anne O'Brien"),
+    ("[masked]", "[masked]", "[masked] [masked]"), (None, "WEI", "Wei"), ("LIN", float("nan"), "Lin"), ("", " ", ""),
+])
+def test_display_name_tidies_shouting_but_leaves_mixed_case_alone(first, last, expected):
+    assert c3.display_name(first, last) == expected
