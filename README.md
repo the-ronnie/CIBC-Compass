@@ -266,7 +266,7 @@ The organisers allow changes as long as we say what changed and why. These were 
 | Rohan (Layer 1, governance) | **Claude Code** (Anthropic), in the terminal | Writing and debugging the Layer 1 pipelines (ingest, profiling, curation, the three identity passes, golden record, contract gate) and their tests; profiling the data to find the issues in the DQ report; drafting the data contract, the DQ and identity report narratives, `docs/layer1.md`, the demo script and this README; keeping the checklist and team notes up to date | Every design decision (what counts as a match, how to read the contact policy, what the gate blocks), the field-mapping approval, choosing the demo persona, and review of every change before it was pushed. Numbers in the docs come from the pipeline's own outputs, not from the assistant |
 | Deepraj (Layer 2) | _to be confirmed by Deepraj_ | | |
 | Aman (Layers 3–4) | _to be confirmed by Aman_ | | |
-| Divyansh (app, platform) | _to be confirmed by Divyansh_ | | |
+| Divyansh (app, platform) | **Claude Code** (Anthropic), in the terminal | Writing and testing the Streamlit app (pages, roles and masking, Customer 360, case queue and decision rules, review queues, Trust page, the Overview and theme), the LLM gateway, the notes classifier, the architecture diagram; reviewing the code against the real data; keeping the checklist and team notes current | The review rules and who may decide what, the access and masking rules, the UI design choices, and review of every change before it was pushed |
 
 **Our rules for AI help:** the release is synthetic and the organisers allow it to be sent to any API, so the coding
 assistant could read query output while debugging; the system's own LLM calls still mask personal details first, as
