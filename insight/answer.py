@@ -36,7 +36,7 @@ QUIRKS = [
     "Agents with no row in agents (self-serve / vendor) have NULL site; promises_to_pay.agent_id may be NULL.",
     "account_monthly_snapshot.month_end_date has mixed formats (YYYY-MM-DD, DD/MM/YYYY, YYYYMMDD) and dpd is missing for ~8% of rows.",
     "Card and loan dpd is missing for ~8% of accounts; exclude NULL dpd from delinquency rates.",
-    "customers.province_code has dirty variants (Ont., Quebec, PQ, B.C., Alta., Man., N.S., blank): for province breakdowns of cases or contacts use collections_cases.province_code, which is clean.",
+    "customers.province_code has dirty variants (Ont., Quebec, PQ, B.C., Alta., Man., N.S., blank). For any province breakdown of cases, calls, promises or contacts use collections_cases.province_code joined on case_id (it is clean and is the province the case is worked in); do not derive province from the postal area / fsa or from the customers table.",
     "Shape results as a long table: one row per period or group with a descriptive label column and exact integer counts (not one wide row), so each comparison is a row.",
     "ops_events lists incidents and outages (ops_events times are Eastern Time); data issues are not all listed.",
     "Timestamps in contact_history ending _local are customer local time; permitted calling hours are 07:00-21:00 local.",
@@ -110,7 +110,8 @@ _MONTHS = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|
 def _strip_dates(text: str) -> str:
     """Remove calendar dates ('2026-09-28', 'September 28, 2026', '15 Sep', 'Q3 2026') so day numbers and years
     in a summary are not mistaken for data values. Every other number is still checked against the rows."""
-    t = re.sub(r"\d{4}-\d{2}-\d{2}", " ", text)
+    t = re.sub(r"\b[A-Z]{2,6}(?:-[A-Z]{2,6})*-(?:\d{4}-)?\d{3,6}\b", " ", text)   # ids: IR-2026-0923, INC-0923, POL-COLL-004, CS-2026-614370
+    t = re.sub(r"\d{4}-\d{2}-\d{2}", " ", t)
     t = re.sub(rf"\d{{1,2}}(?:\s*(?:-|to|and)\s*\d{{1,2}})?\s+{_MONTHS}(?:,?\s*\d{{4}})?", " ", t, flags=re.I)  # 28 Sep 2026, 15-22 Sep
     t = re.sub(rf"{_MONTHS}\s+\d{{1,2}}(?!\d)(?:\s*(?:-|to|and)\s*\d{{1,2}}(?!\d))?(?:,?\s*\d{{4}})?", " ", t, flags=re.I)  # September 28, 2026
     t = re.sub(rf"{_MONTHS}\s+\d{{4}}\b", " ", t, flags=re.I)                        # September 2026
@@ -220,7 +221,8 @@ def _summarise(question: str, df: pd.DataFrame, understood: list[str], caveats: 
         out = llm_util.ask_json("answerer", "answerer", 1, payload, tier="light", max_tokens=1200)
         text = str(out.get("answer", "")).strip()
         doc_text = " ".join(d["text"] for d in (documents or []))
-        if text and numbers_match_rows(text, df, question + " " + doc_text):
+        # figures in the caveats (for example the result without default filters) are system-computed, so quoting them is fine
+        if text and numbers_match_rows(text, df, question + " " + doc_text + " " + " ".join(caveats)):
             return text
     except Exception:
         pass
@@ -282,6 +284,10 @@ def _route_metric(ans: Answer, con, role: str, hint: str | None, plan: dict | No
     try:
         plan = plan or planner.plan_metric(ans.question, hint)
         if not plan.get("metric"):
+            return None
+        # a plan that admits it cannot cover the question is not an answer: let the SQL writer handle it
+        if re.search(r"not available|unavailable|cannot|can't|not supported|not a dimension", str(plan.get("understood_as", "")), re.I):
+            ans.caveats.append("Certified metric could not cover the requested split; a custom query was written instead.")
             return None
         comp = compile_plan(plan)
         df, res = guard.run(con, comp.sql, role)

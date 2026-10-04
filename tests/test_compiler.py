@@ -97,3 +97,9 @@ def test_our_model_wording_selects_compass_tables(monkeypatch):
     assert "gold.compass_model_scores" in t and "model_scores" not in t
     t2 = router._prefer_compass_tables("What are the incumbent model scores by bucket?", ["model_scores"])
     assert t2 == ["model_scores"]
+
+
+def test_document_and_incident_ids_are_not_data_values():
+    df = pd.DataFrame({"day": ["2026-09-23", "2026-09-24"], "calls": [6088, 6252]})
+    assert numbers_match_rows("Calls fell to 6,088 and 6,252 because of incident INC-0923 (see IR-2026-0923, POL-COLL-004).", df)
+    assert not numbers_match_rows("Calls fell to 3,044 (IR-2026-0923).", df)

@@ -1,13 +1,13 @@
 {
- "answers_file": "benchmark_questions_answers.csv",
+ "answers_file": "leave_one_out.csv",
  "own_approximation_of_rubric": "numbers 0.6 / sources 0.2 / caveats 0.2 \u2014 NOT the official scorer",
  "leave_one_out": true,
  "dev_questions": 21,
- "mean_score": 0.964,
+ "mean_score": 0.972,
  "by_difficulty": {
   "easy": 1.0,
-  "hard": 0.968,
-  "medium": 0.931
+  "hard": 0.925,
+  "medium": 0.968
  },
  "by_route": {
   "call_summary": {
@@ -15,7 +15,7 @@
    "n": 2
   },
   "metric": {
-   "mean": 1.0,
+   "mean": 0.99,
    "n": 10
   },
   "policy": {
@@ -27,24 +27,32 @@
    "n": 3
   },
   "sql": {
-   "mean": 0.625,
+   "mean": 0.755,
    "n": 2
   }
  },
  "weakest": [
   {
    "question_id": "BQ-006",
-   "score": 0.38,
+   "score": 0.71,
    "route": "sql",
-   "numbers": 0.3,
+   "numbers": 0.85,
    "sources": 1.0,
    "caveats": 0.0
   },
   {
    "question_id": "BQ-010",
-   "score": 0.87,
+   "score": 0.8,
    "route": "sql",
-   "numbers": 0.95,
+   "numbers": 1.0,
+   "sources": 1.0,
+   "caveats": 0.0
+  },
+  {
+   "question_id": "BQ-028",
+   "score": 0.9,
+   "route": "metric",
+   "numbers": 1.0,
    "sources": 1.0,
    "caveats": 0.5
   }

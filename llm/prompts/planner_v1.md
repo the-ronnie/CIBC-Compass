@@ -17,6 +17,7 @@ Choose the ONE metric from the catalogue that matches the question (use the hint
 }
 
 Rules:
+- If the question names NO period, set start and end to null. Never default them to the snapshot date: a missing period means all data, and an invented end date silently drops rows.
 - Resolve relative dates against 2026-09-28: "September 2026" = 2026-09-01..2026-09-30; "July-September 2026" = 2026-07-01..2026-09-28 (data ends 2026-09-28); "in 2026" = 2026-01-01..2026-09-28; "12 months to 28 September 2026" = start 2025-09-28, end 2026-09-28; "today" = snapshot.
 - Dimension names must be spelled exactly as in the catalogue. "by agent site" -> site; "by customer province" -> province; "by hour of day" -> contact_hour_local (or hour); "by product" -> product; "by queue" -> queue; "by current bucket" -> bucket; "by channel" -> channel.
 - "Randomised cases / pilot / experiment" -> filters {"randomised": true}. Strategy comparison (champion vs challengers) -> group_by ["test_cell"] with filters {"randomised": true, "test_cell": ["champion","challenger_A","challenger_B"]}.
@@ -25,5 +26,6 @@ Rules:
 - Roll rate: params {"from_bucket": "1-30", "start_month_end": "YYYY-MM-DD", "end_month_end": "YYYY-MM-DD"} using month-end dates; group_by ["product"] if asked by product.
 - Delinquency: params {"domain": "card"|"loan"}; "card accounts" -> card.
 - Write-offs / charge-offs: set start and end; the result is split by product automatically.
+- If the question compares groups defined by something that is NOT one of the chosen metric's `dims` or `filters` (for example agent attributes such as certification, or customer attributes), or needs a join the compiler cannot do, do NOT approximate: return {"metric": null, "understood_as": "why"} so a custom query is written instead.
 - If no catalogue metric fits, return {"metric": null, "understood_as": "why"}.
 Return ONLY the JSON object.

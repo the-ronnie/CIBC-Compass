@@ -17,7 +17,7 @@ def plan_metric(question: str, metric_hint: str | None = None) -> dict:
             "planner",
             1,
             {"question": question, "snapshot_date": SNAPSHOT_DEFAULT, "metric_hint": metric_hint, "catalogue": metric_catalogue()},
-            tier="frontier",
+            tier="light",
             max_tokens=2000,
         )
     except Exception:  # LLM unavailable (quota / outage): deterministic planner for the common shapes
@@ -34,5 +34,5 @@ def plan_drivers(question: str) -> dict:
     return llm_util.ask_json(
         "drivers_planner", "drivers_planner", 1,
         {"question": question, "snapshot_date": SNAPSHOT_DEFAULT, "catalogue": metric_catalogue()},
-        tier="frontier", max_tokens=2000,
+        tier="light", max_tokens=2000,
     )

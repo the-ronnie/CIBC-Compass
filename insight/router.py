@@ -97,7 +97,7 @@ def route(question: str, role: str) -> Route:
                 "metrics": [{k: m[k] for k in ("metric", "name", "definition", "synonyms")} for m in metric_catalogue()],
                 "tables": table_blurbs(),
             },
-            tier="frontier",
+            tier="light",  # classification: the lite models have a much larger free quota
             max_tokens=1500,
         )
         r = out.get("route")

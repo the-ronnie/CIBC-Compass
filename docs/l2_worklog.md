@@ -85,3 +85,15 @@ Probed every Gemini model on the team key. `gemini-flash-lite-latest` (500/day),
 - Local `.env` points frontier at `gemini-3.5-flash` and light at `gemini-3.1-flash-lite`. Every teammate sharing this project key is spending the same free quota.
 - **Stop exploratory benchmark runs.** Remaining quota is for run 3 (14:00) and the final run (19:00). Cached answers cost nothing; the SQL writer is deliberately not cached, so each free-form SQL question costs a few calls.
 - Without any LLM the system still answers certified-metric, policy, call-summary and refusal questions (own dev score 0.78).
+
+## Sun ~08:00 — new LLM key; runs 2-3 completed on the final code
+
+- New API key installed in the local `.env` (never committed; scanned tracked files and CSVs for key text: none). Fresh quota on every model, still a free tier (Pro models limit 0), so quota is spent deliberately: router and planner (classification) moved to the light tier (500/day lite models), the stronger flash models are kept for the SQL writer. SQL writer latency is ~25 s per call; use `--workers 3` for the final run.
+- Own dev score (leave-one-out, approximation): **0.972**. By route: metric 0.99, policy 1.0, call summary 1.0, refusals 1.0, free-form SQL 0.76 (BQ-006 and BQ-010 return the right figures plus extra labelled columns, which our scorer penalises; BQ-010 now matches the gold counts).
+- Regressions found on the hidden split by reading answers, fixed generally:
+  - BQ-014 was routed to a plain cure rate that ignored agent certification. A plan that admits it cannot cover the question now falls through to the SQL writer, which returns the overall comparison and the strata (the reversal inside vulnerable customers is stated).
+  - BQ-030: the number check read the incident id "IR-2026-0923" as numbers, so a good narrative was replaced by template text; ids are now ignored. The earlier 6,088 / 6,252 daily call counts were doubled by a join fan-out; the correct counts are 3,044 and 3,126 (count first, join after; one row per day).
+  - BQ-028: the lite planner invented an end date equal to the snapshot, dropping five resolved promises; the planner prompt now says no period means no date filter.
+  - Caveat figures (for example "result without default filters") may be quoted in a summary; template fallbacks on the 45 own questions are down to 3.
+- Final-format CSV for the 35 released questions written by `make benchmark`-equivalent run (`--workers 3`), validated: 35 rows, 6 refusals (BQ-018, 020, 023, 024, 029, 031), no empty answers.
+- Still open: **L2-14**, which needs the extra questions released at 19:00.

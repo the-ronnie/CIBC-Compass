@@ -22,8 +22,10 @@ CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "llm_cache"
 # the call moves to the next model in the chain. Override with LLM_FALLBACK_MODELS=a,b,c in .env.
 # gemma-4-31b-it was measured at ~6 minutes per call and no better answers, so it is not in the default chain.
 # Free-tier daily quotas are per model; newer flash models still had quota when the older ones ran out.
-_DEFAULT_CHAIN = ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.1-flash-lite",
-                  "gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-flash-latest"]
+_FRONTIER_CHAIN = ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3-flash-preview",
+                   "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]
+# light tasks (answer text, routing, planning) run on the lite models, which have a 25x larger free daily quota
+_LIGHT_CHAIN = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.5-flash"]
 _DEAD: set[str] = set()   # models whose DAILY quota is exhausted in this process: skipped instantly, not retried
 
 
@@ -32,7 +34,7 @@ def _chain(tier: str) -> list[str | None]:
     extra = [m.strip() for m in os.environ.get("LLM_FALLBACK_MODELS", "").split(",") if m.strip()]
     if gateway.LLM_PROVIDER != "gemini":
         return [None]
-    chain = [primary] + (extra or _DEFAULT_CHAIN)
+    chain = [primary] + (extra or (_FRONTIER_CHAIN if tier == "frontier" else _LIGHT_CHAIN))
     return [m for m in dict.fromkeys(chain) if m not in _DEAD] or list(dict.fromkeys(chain))
 
 

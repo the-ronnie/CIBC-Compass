@@ -1,5 +1,5 @@
 {
- "leave_one_out": true,
+ "leave_one_out": false,
  "questions": {
   "BQ-001": {
    "route": "policy",
@@ -8,27 +8,27 @@
   },
   "BQ-002": {
    "route": "policy",
-   "seconds": 0.0,
+   "seconds": 0.1,
    "refused": "false"
   },
   "BQ-003": {
    "route": "metric",
-   "seconds": 0.1,
+   "seconds": 0.2,
    "refused": "false"
   },
   "BQ-004": {
    "route": "metric",
-   "seconds": 0.0,
+   "seconds": 0.1,
    "refused": "false"
   },
   "BQ-005": {
    "route": "policy",
-   "seconds": 0.0,
+   "seconds": 0.1,
    "refused": "false"
   },
   "BQ-006": {
    "route": "sql",
-   "seconds": 6.0,
+   "seconds": 54.8,
    "refused": "false"
   },
   "BQ-007": {
@@ -38,7 +38,7 @@
   },
   "BQ-008": {
    "route": "metric",
-   "seconds": 0.1,
+   "seconds": 0.0,
    "refused": "false"
   },
   "BQ-009": {
@@ -48,7 +48,7 @@
   },
   "BQ-010": {
    "route": "sql",
-   "seconds": 38.3,
+   "seconds": 55.9,
    "refused": "false"
   },
   "BQ-011": {
@@ -63,12 +63,12 @@
   },
   "BQ-013": {
    "route": "metric",
-   "seconds": 0.1,
+   "seconds": 0.0,
    "refused": "false"
   },
   "BQ-014": {
-   "route": "metric",
-   "seconds": 0.0,
+   "route": "sql",
+   "seconds": 54.5,
    "refused": "false"
   },
   "BQ-015": {
@@ -78,12 +78,12 @@
   },
   "BQ-016": {
    "route": "call_summary",
-   "seconds": 0.1,
+   "seconds": 0.0,
    "refused": "false"
   },
   "BQ-017": {
    "route": "metric",
-   "seconds": 0.8,
+   "seconds": 0.5,
    "refused": "false"
   },
   "BQ-018": {
@@ -103,12 +103,12 @@
   },
   "BQ-021": {
    "route": "call_summary",
-   "seconds": 0.1,
+   "seconds": 0.0,
    "refused": "false"
   },
   "BQ-022": {
    "route": "call_summary",
-   "seconds": 0.1,
+   "seconds": 0.0,
    "refused": "false"
   },
   "BQ-023": {
@@ -123,7 +123,7 @@
   },
   "BQ-025": {
    "route": "metric",
-   "seconds": 0.1,
+   "seconds": 0.4,
    "refused": "false"
   },
   "BQ-026": {
@@ -148,7 +148,7 @@
   },
   "BQ-030": {
    "route": "sql",
-   "seconds": 4.8,
+   "seconds": 4.1,
    "refused": "false"
   },
   "BQ-031": {
@@ -158,7 +158,7 @@
   },
   "BQ-032": {
    "route": "metric",
-   "seconds": 0.1,
+   "seconds": 0.0,
    "refused": "false"
   },
   "BQ-033": {
@@ -168,7 +168,7 @@
   },
   "BQ-034": {
    "route": "metric",
-   "seconds": 0.1,
+   "seconds": 0.0,
    "refused": "false"
   },
   "BQ-035": {
