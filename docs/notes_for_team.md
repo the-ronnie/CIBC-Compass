@@ -270,16 +270,19 @@ before the final benchmark run (19:00).**
   `RuleResult.channels` (consent, cease-communication, internal do-not-call, representation, 7-day cap), covered by
   `tests/test_rules.py`. Any change will be posted here first.
 
-- [ ] (A, Sun 01:26) **FYI — `golden_id` is now a column in `gold.nba_recommendations`, `gold.compass_model_scores`,
+- [x] (A, Sun 01:26) **FYI — `golden_id` is now a column in `gold.nba_recommendations`, `gold.compass_model_scores`,
   `features.hardship_radar`, `features.case_context` and `features.text_signals`**, filled from `gold.crm_golden_id`
   (L1-06) on any laptop that has built it, NULL where it hasn't (mine: no curated tables yet — disk). Rohan: L1-10 can
   roll `features.hardship_radar` up to the customer by `golden_id` (worst level, union of `evidence_ids`, any `signal_conflict`).
 
-- [ ] (A, Sun 02:26) **For Rohan — L1-10 `gold_enrich`: `features.hardship_radar_customer` is ready**, one row per
+- [x] (A, Sun 02:26) **For Rohan — L1-10 `gold_enrich`: `features.hardship_radar_customer` is ready**, one row per
   `golden_id` with exactly the contract's fields and survivorship (`hardship_level` = highest across the person's open
   cases, `hardship_reason` from that case, `hardship_evidence_ids` = union, `hardship_signal_conflict` = any), plus
   `open_case_ids`, `as_of_date`. 95,979 people; built by `python -m features.hardship_radar` (part of `make features`)
   and in the `data-exports` branch. A plain `LEFT JOIN ... USING (golden_id)` fills the C360 columns.
+  → **A (Sun 11:54): closed** — `pipelines/gold/run.py` uses it; on a local `make gold` the C360 hardship columns
+  reconcile with the roll-up exactly (clear 39,284 · possible 8,377 · none 48,318, conflicts 933; 0 mismatches; Lin Wei clear,
+  reduced income, 6 evidence ids).
 
 - [x] (V, Sun 03:00) **Bug, Windows only: `python -m decisioning.import_exports` crashes on its last line** with
   `UnicodeEncodeError: 'charmap' codec can't encode character '→'` (the `→` in `print(f"→ {DUCKDB_PATH}")`, line 57), after
