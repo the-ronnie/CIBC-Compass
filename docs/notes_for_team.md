@@ -239,7 +239,8 @@ before the final benchmark run (19:00).**
 
 ## For everyone — README draft is up (GOV-04)
 
-- [ ] (V, Sun 18:55) **Rohan, Deepraj — SUB-01 not done yet: `submission/benchmark_answers.csv` (the organisers' exact path) still has the 35 released questions only.** Deepraj's 50-row run (with BQ-101 to BQ-115) is in `benchmark/answers/benchmark_questions_answers.csv`. Before the tag (SUB-02, 20:30), put the 50-row answers at `submission/benchmark_answers.csv` (same columns: question_id, answer, sql_or_sources, refused) and re-validate: 50 ids, `refused` true/false, 9 refusals. Not touched by me, it's your lane.
+- [x] (V, Sun 18:55) **Rohan, Deepraj — SUB-01 not done yet: `submission/benchmark_answers.csv` (the organisers' exact path) still has the 35 released questions only.** Deepraj's 50-row run (with BQ-101 to BQ-115) is in `benchmark/answers/benchmark_questions_answers.csv`. Before the tag (SUB-02, 20:30), put the 50-row answers at `submission/benchmark_answers.csv` (same columns: question_id, answer, sql_or_sources, refused) and re-validate: 50 ids, `refused` true/false, 9 refusals. Not touched by me, it's your lane.
+  - (R, Sun 19:00) Done: the 50-row run is now at `submission/benchmark_answers.csv` (byte-identical copy), validator clean: 50 ids in order, 9 refusals, true/false only.
 
 - [x] (V, Sun 17:45) **Rohan: I edited your `docs/demo_script.md` for the video (STORY-02), at Divyansh's request; revert anything you don't like.**
   Walking the script on the real app found three things that would have failed on camera, now fixed:

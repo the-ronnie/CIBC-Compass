@@ -75,8 +75,8 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 | App and platform | 9 / 9 | V |
 | Governance deliverables | 5 / 6 | R, V, A |
 | Story (demo, video, deck) | 2 / 3 | V, R |
-| Submission | 0 / 4 | R |
-| **Total** | **72 / 80** | |
+| Submission | 1 / 4 | R |
+| **Total** | **73 / 80** | |
 
 ## Checkpoints
 
@@ -480,7 +480,7 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 
 ## Submission (R)
 
-- [ ] **SUB-01** · Sun 20:15 — Benchmark CSV (all released + extra questions) committed **at exactly `submission/benchmark_answers.csv`** (organisers' rule) · *needs: L2-14* — path ready (R, Sun 17:30): `make benchmark` now writes there; seeded with the current 35-answer system run, validated against the template
+- [x] **SUB-01** · Sun 20:15 — Benchmark CSV (all released + extra questions) committed **at exactly `submission/benchmark_answers.csv`** (organisers' rule) · *needs: L2-14* — path ready (R, Sun 17:30): `make benchmark` now writes there; seeded with the current 35-answer system run, validated against the template — **done (R, Sun 19:00):** Deepraj's 50-row system run (35 released + BQ-101..BQ-115) copied byte-for-byte to `submission/benchmark_answers.csv`; validated against `benchmark/questions/all_questions.csv`: 50 ids in order, template columns, `refused` only true/false (9 refusals), no empty answers
 - [ ] **SUB-02** · Sun 20:30 — Final commit, tag `v1.0-submission`, pushed and visible on GitHub · *needs: SUB-01, GOV-04 final*
 - [ ] **SUB-03** · Sun 20:30 — Organisers added as collaborators · *needs: organiser instructions*
 - [ ] **SUB-04** · Sun 20:50 — Form submitted (repo, video link, deck PDF); confirmation screenshot saved · *needs: SUB-02, STORY-02, STORY-03* · fill the form with placeholders by Sun 18:00
@@ -494,7 +494,7 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 - [x] Every customer-affecting action has a human approve/override step, and it is logged — **verified by A, Sun 05:25:** `needs_human_review` is true on all 96,000 recommendations; approve / modify / override with a mandatory reason is written to `ops.decision_log` by V's `app/decisions.py` (L4-07, tested in `tests/test_decisions.py`)
 - [x] No protected attribute or blocked proxy in any feature or model (registry check + grep) — **verified by A, Sun 05:25:** `features/registry.py` loads and refuses protected / proxy / routing-only columns; the 59 model features and the promise-break and RPC-slot inputs contain none; grep of `features/sql/*.sql` for every blocked column name returns nothing (the case-age alias was renamed `case_age_days`); fairness proxy check: 0 flagged
 - [x] Hardship is flagged and routed to a human / hardship programme — **verified by A, Sun 05:25:** every possible / clear hardship case is A4 (eligible programme), routed to a hardship specialist, or a policy early exit — 0 exceptions; 0 hardship cases are asked for payment (A1/A2/A3/A5); 934 radar contradictions go to the Reviews page
-- [ ] Benchmark CSV produced by running the system; no hand edits; every `question_id` present; `refused` is `true`/`false`
+- [x] Benchmark CSV produced by running the system; no hand edits; every `question_id` present; `refused` is `true`/`false` — **verified by R, Sun 19:00:** produced by `benchmark.run_benchmark` (L2-14), byte-identical copy at the required path, validator clean
 
 **Layer "must show"**
 - [x] L1: raw → curated → golden pipeline code; matching across all 5 source systems with match confidence; DQ checks — **verified by R, Sun 14:40:** `pipelines/` ingest → curate → identity (3 passes) → gold through the contract gate; `gold.identity_links` covers crm, cards, lending, core_banking (bureau via the 10-digit CIF) with `match_method`, `match_probability` and `evidence` on every link; precision 99.5% / recall 99.46%; 41 DQ checks in `ops.dq_results`
@@ -507,7 +507,7 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 - [x] `docs/architecture.png` / `.pdf` matches what we built — **verified by R, Sun 14:40:** shows the 3 identity passes, the gate on DC-COLL-360 Q1–Q9, notes classifier without LLM labels (C6), voice cut (C7), hardship routing and every human-review point as built
 - [x] `governance/data_contract_c360.yaml` present and used by the gate — **verified by R, Sun 14:40:** DC-COLL-360 v0.10.0, 54 columns, Q1–Q9; `pipelines/gold/run.py` loads it and `gate.py` runs its rules on every `make gold` (`ops.contract_runs`)
 - [x] `governance/dq_report.md` lists each issue, records affected, handling — **verified by R, Sun 14:40:** generated from `ops.dq_results`: every check with records affected, records checked, % and handling, plus the narrative
-- [ ] `submission/benchmark_answers.csv` final (exact path and template format required by the organisers; released + 15 extra questions)
+- [x] `submission/benchmark_answers.csv` final (exact path and template format required by the organisers; released + 15 extra questions) — **verified by R, Sun 19:00** (50 rows)
 - [x] No data, `.duckdb`, `.env` or keys committed (`git ls-files | grep -E "data/|\.duckdb|\.env$"` returns nothing) — **verified by R, Sun 14:40:** returns nothing; no key-like string (Gemini / Anthropic / OpenAI patterns, `LLM_API_KEY=` values) anywhere in the full history; largest tracked file is the architecture PNG (0.8 MB)
 - [x] All four members have commits in the history — **verified by R, Sun 14:40:** Aman 33, Deepraj 14, Divyansh 40, Rohan 36
 
