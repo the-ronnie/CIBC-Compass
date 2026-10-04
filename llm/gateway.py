@@ -248,7 +248,9 @@ def _call_gemini(model: str, system: str, user_content: str, max_tokens: int) ->
     headers = {"x-goog-api-key": LLM_API_KEY}
     resp = None
     for attempt in range(4):  # short backoff on rate limits / transient server errors
-        resp = requests.post(url, headers=headers, json=body, timeout=90)
+        # (connect, read): a short connect timeout so an unreachable address (seen with IPv6 on Windows) is skipped
+        # in seconds instead of stalling the page for minutes; the model still gets 90 s to answer.
+        resp = requests.post(url, headers=headers, json=body, timeout=(5, 90))
         if resp.status_code in (500, 502, 503, 504) or (resp.status_code == 429 and "PerMinute" in resp.text):
             time.sleep(2 ** attempt * 3)
             continue
