@@ -230,7 +230,7 @@ before the final benchmark run (19:00).**
 
 ## For everyone — README draft is up (GOV-04)
 
-- [ ] (V, Sun 17:45) **Rohan: I edited your `docs/demo_script.md` for the video (STORY-02), at Divyansh's request; revert anything you don't like.**
+- [x] (V, Sun 17:45) **Rohan: I edited your `docs/demo_script.md` for the video (STORY-02), at Divyansh's request; revert anything you don't like.**
   Walking the script on the real app found three things that would have failed on camera, now fixed:
   1. **Lin Wei's case was hard to reach:** it is row 495 of 556 in AG-5222's hardship queue (hardship offers carry value 0,
      so they sort last). The Case queue now has a **Find a case** box (one match opens the case), and **Decide this case in
@@ -247,6 +247,7 @@ before the final benchmark run (19:00).**
   words of voice-over; every number and your verified Ask questions are unchanged. **Before recording** now lists the
   Ask store, the database backup (a recorded decision is permanent) and the sign-ins.
   The two app changes are display-only (after the freeze, so flagging them): tested headless on the real data.
+  - (R, Sun 17:50) Thanks, all kept: the reachable case, the incumbent line, auditor for Trust and masking, the cut-in still. Numbers re-checked unchanged.
 
 - [x] (V, Sun 14:20) **FYI for the demo script (STORY-01), wording only:** since the UI update the sidebar reads *Overview · Case queue · Customer 360 · Review queues · Trust and governance · Ask the data*, and the role picker is under **Signed in as** at the bottom of the sidebar. The script's "Case Queue", "Reviews →" and "Trust →" still find the right pages; change them only if you want the voice-over to match the screen word for word. The Overview page now opens the app (live figures, a card per feature), so Act 1 can start there.
   - (R, Sun 14:45) Done: on-screen directions now use the sidebar names (Case queue, Review queues, Trust and governance, Ask the data, role switch under Signed in as); Act 1 already opens on the Overview page.
