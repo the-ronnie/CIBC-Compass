@@ -228,6 +228,17 @@ before the final benchmark run (19:00).**
        README (GOV-04) it is worth saying "clone outside a synced folder (OneDrive, Dropbox); first `make ingest` can take over an hour
        otherwise", or giving a way to skip the transcript files.
 
+## For everyone — README draft is up (GOV-04)
+
+- [ ] (R, Sun 14:00) **`README.md` draft is on main. Please read your layer's part and fix anything wrong in place** (it is
+  shared; say what you changed here). Final is due 18:30 with the video link and deck.
+  - **Divyansh (GOV-06):** ready for the fresh-clone test. It includes your tip (clone outside OneDrive), the Windows
+    commands without `make`, and the walk-through as AG-5222. **Makefile change:** `make all` now runs `l2store` before
+    `benchmark`, because the Ask store (`data/insight.duckdb`) did not exist on a fresh clone and `benchmark` would fail.
+  - **Everyone, §5 "AI tools we used":** the system's own LLM uses are listed. **Add the AI coding assistants you used while
+    building, and for what**, to `docs/ai_tools_log.md` (one line each) by 18:00; the README's final version summarises them.
+  - **Aman / Deepraj:** check the numbers in §3 (Layer 3-4 table, Layer 2 dev score) still match after any re-run.
+
 ## For Aman (Layers 3 and 4)
 
 - [x] (V, Sun 00:55) **FYI, no action: the app now writes `ops.decision_log`** (L4-07, commit `[APP] human review…`).
