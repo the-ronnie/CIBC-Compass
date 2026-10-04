@@ -1,0 +1,188 @@
+@startuml Compass_Architecture
+' ============================================================
+'  Compass Collections 360: architecture as built
+'  Team Richie Rich · CIBC palette. Rendered: docs/architecture_plantuml.png
+' ============================================================
+
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Helvetica"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam roundCorner 10
+skinparam nodesep 25
+skinparam ranksep 40
+skinparam linetype ortho
+skinparam ArrowColor #A6192E
+skinparam ArrowThickness 1.4
+
+skinparam package {
+  BorderColor #A6192E
+  BorderThickness 1.5
+  FontColor #7A1C2E
+  FontStyle bold
+  FontSize 14
+  BackgroundColor #FFFFFF
+}
+skinparam rectangle {
+  BorderColor #2B2826
+  BackgroundColor #FFFFFF
+  FontColor #2B2826
+}
+skinparam database {
+  BorderColor #7A1C2E
+  BackgroundColor #F6F4F3
+}
+skinparam rectangle<<control>> {
+  BackgroundColor #FBEFF1
+  BorderColor #A6192E
+  BorderThickness 2
+  FontColor #7A1C2E
+}
+skinparam rectangle<<source>> {
+  BorderColor #6B6461
+}
+skinparam rectangle<<future>> {
+  BackgroundColor #FFFFFF
+  BorderColor #9A918D
+  BorderStyle dashed
+  FontColor #6B6461
+}
+hide stereotype
+
+title <size:20><b>Compass Collections 360</b></size>\n<size:12><color:#6B6461>Hardship-aware next best action for collections agents · architecture as built</color></size>
+
+package "Sources\n31 tables · no shared customer ID" as SRC #FFFFFF;line:2B2826 {
+  rectangle "CRM\n1.02M records" <<source>> as CRM
+  rectangle "Cards" <<source>> as CARDS
+  rectangle "Lending" <<source>> as LEND
+  rectangle "Core banking + bureau\n10-digit CIF" <<source>> as CORE
+  rectangle "Collections\ncases, contacts, promises" <<source>> as COLL
+  rectangle "Text\n25K call transcripts\n760K agent notes" <<source>> as TEXT
+  rectangle "Policies and scripts\nPOL-COLL-001 / 004" <<source>> as DOCS
+  CRM -[hidden]down-> CARDS
+  CARDS -[hidden]down-> LEND
+  LEND -[hidden]down-> CORE
+  CORE -[hidden]down-> COLL
+  COLL -[hidden]down-> TEXT
+  TEXT -[hidden]down-> DOCS
+}
+
+package "Layer 1 · Data Product Factory" as L1 {
+  rectangle "raw: ingest as delivered\n+ lineage columns" as RAW
+  rectangle "curated: typed, standardised\nquarantine with reason" as CUR
+  rectangle "41 data-quality checks\nops.dq_results" as DQ
+  rectangle "Pass 1: exact keys\nchecked against identity" as ID1
+  rectangle "Pass 2: Splink\nprobabilistic matching" as ID2
+  rectangle "Pass 3: clusters validated\npair by pair" as ID3
+  rectangle "Contract gate\nDC-COLL-360 · rules Q1-Q9" <<control>> as GATE
+  database "gold.c360_customer\none golden_id per person" as C360
+  RAW -down-> CUR
+  CUR -down-> DQ
+  DQ -down-> ID1
+  ID1 -down-> ID2
+  ID2 -down-> ID3
+  ID3 -down-> GATE
+  GATE -down-> C360
+}
+
+package "Layer 3 · Feature Store" as L3 {
+  rectangle "registry.yaml + SQL per group\nrefuses protected attributes and proxies" as REG
+  rectangle "Structured features\nDPD, payments, income, promises, bureau" as STRUCT
+  rectangle "Text features\ncalls: rules + LLM for ambiguous cases\nnotes: TF-IDF classifier" as TXT
+  database "Offline table\npoint-in-time" as OFF
+  database "Online table\nlive cases" as ON
+  rectangle "Hardship radar\nnone / possible / clear + evidence" as RADAR
+  rectangle "Contradiction detector\nwords vs money disagree" <<control>> as CONTRA
+  REG -down-> STRUCT
+  STRUCT -down-> TXT
+  TXT -down-> OFF
+  OFF -down-> ON
+  ON -down-> RADAR
+  RADAR -down-> CONTRA
+}
+
+package "Layer 4 · Models and Decisioning" as L4 {
+  rectangle "Guardrails first\nconsent, cease, 3-in-7 cap, insolvency" <<control>> as RULES
+  rectangle "Hardship policy\noffer a programme before payment" as HARD
+  rectangle "Calibrated LightGBM\ncure 30d, promise break, best time slot" as MODELS
+  rectangle "Value optimiser\nactions A0-A7" as OPT
+  rectangle "Explanations\nSHAP top 3 + fact-checked LLM wording" as EXPL
+  database "gold.nba_recommendations" as NBA
+  RULES -down-> HARD
+  HARD -down-> MODELS
+  MODELS -down-> OPT
+  OPT -down-> EXPL
+  EXPL -down-> NBA
+}
+
+package "Streamlit app · 5 roles" as APP {
+  rectangle "Case queue: a person decides\napprove / modify / override + reason" <<control>> as HUMAN
+  rectangle "Customer 360" as C360P
+  rectangle "Review queues\nidentity, hardship, contradictions" <<control>> as REV
+  rectangle "Ask the data" as ASKP
+  rectangle "Trust and governance\ngate runs, DQ, models, fairness" as TRUST
+  HUMAN -[hidden]down-> C360P
+  C360P -[hidden]down-> REV
+  REV -[hidden]down-> ASKP
+  ASKP -[hidden]down-> TRUST
+}
+
+SRC -right-> L1
+L1 -right-> L3
+L3 -right-> L4
+L4 -right-> APP
+
+package "Layer 2 · Insight and NLP (Ask)" as L2 {
+  rectangle "Rule pre-check\nprotected, bulk PII, legal" <<control>> as PRE
+  rectangle "LLM router" as ROUTER
+  rectangle "Planner to compiler\ncertified metrics, no AI" as PLAN
+  rectangle "sqlglot guard\nSELECT only, role allow-list" <<control>> as GUARD
+  rectangle "Answer + number check\nSQL, sources, caveats" as ANS
+  rectangle "Policy retrieval\ncites document and section" as RAG
+  PRE -right-> ROUTER
+  ROUTER -right-> PLAN
+  PLAN -right-> GUARD
+  GUARD -right-> ANS
+  ROUTER -down-> RAG
+  RAG -right-> ANS
+}
+
+package "Future scope" as FUT #FAFAFA;line:9A918D;line.dashed {
+  rectangle "Voice features from call audio\ntalk/silence, interruptions, pace\n<i>cut in the build (C7): only 2,000 of 25,000 calls recorded;</i>\n<i>must be shown not to act as a proxy for accent</i>" <<future>> as VOICE
+  rectangle "Champion-challenger pilot\n20% of new cases" <<future>> as PILOT
+  rectangle "Local small model\nfor masking and customer search" <<future>> as SLM
+  rectangle "Monthly recalibration\ndrift-triggered retraining" <<future>> as RECAL
+  rectangle "Independent model validation\nOSFI E-23 style" <<future>> as VALID
+  VOICE -[hidden]down-> PILOT
+  PILOT -[hidden]down-> SLM
+  SLM -[hidden]down-> RECAL
+  RECAL -[hidden]down-> VALID
+}
+
+package "Shared platform" as PLAT #FFFFFF;line:2B2826 {
+  rectangle "LLM gateway\nmasks personal details, logs every call" as LLMGW
+  database "ops logs\ndecisions, questions, LLM calls, contract runs" as LOGS
+  rectangle "Governance\ndata contract, DQ report, model cards, fairness" as GOV
+  LLMGW -[hidden]right-> LOGS
+  LOGS -[hidden]right-> GOV
+}
+
+L1 -[hidden]down-> L2
+L2 -[hidden]right-> FUT
+L2 -[hidden]down-> PLAT
+
+C360 -down-> PLAN : customer record
+NBA -down-> PLAN : recommendations
+ANS -up-> ASKP : answers
+HUMAN ..> LOGS : every decision logged
+NBA ..> PILOT : pilot
+
+legend bottom left
+  |= Style |= Meaning |
+  | <back:#FBEFF1><color:#7A1C2E> pink box </color></back> | a person reviews or the system blocks |
+  | <back:#F6F4F3> grey cylinder </back> | stored table |
+  | <color:#6B6461> dashed box </color> | future scope |
+endlegend
+
+@enduml
