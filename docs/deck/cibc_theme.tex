@@ -1,0 +1,77 @@
+% Pitch-deck theme in the CIBC palette (same reds as the app, .streamlit/config.toml): one idea per slide,
+% typography first, no boxes. Used by docs/deck/deck.tex.
+\makeatletter
+\usepackage[T1]{fontenc}
+\usepackage{textcomp,newunicodechar}
+\newunicodechar{→}{\ensuremath{\rightarrow}}
+\newunicodechar{−}{\textminus}
+\newunicodechar{×}{\ensuremath{\times}}
+\newunicodechar{·}{\textperiodcentered}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{ragged2e,booktabs,array,tabularx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\hyphenpenalty=10000\exhyphenpenalty=10000
+
+% ---- CIBC palette --------------------------------------------------------
+\definecolor{cibcred}{HTML}{A6192E}   % primary (app primaryColor)
+\definecolor{burgundy}{HTML}{7A1C2E}  % dark
+\definecolor{brightred}{HTML}{C41F3E} % highlight on dark slides
+\definecolor{ink}{HTML}{2B2826}       % text
+\definecolor{stone}{HTML}{6B6461}     % secondary text
+\definecolor{faint}{HTML}{9A918D}     % sources
+\definecolor{line}{HTML}{E3DDDA}      % rules
+\definecolor{sand}{HTML}{F6F4F3}      % panel tint
+\definecolor{rose}{HTML}{F3D9DE}      % soft red on dark slides
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{structure}{fg=cibcred}
+\setbeamersize{text margin left=1.15cm,text margin right=1.15cm}
+\setlength{\parindent}{0pt}
+
+% Section label + headline instead of a frame title: \slidehead{01 · Problem}{Headline sentence}
+\newcommand{\slidehead}[2]{%
+  {\color{cibcred}\scriptsize\bfseries\MakeUppercase{#1}}\par\vspace{1.6mm}
+  {\color{ink}\fontsize{19}{22.5}\selectfont\bfseries #2\par}\vspace{4mm}}
+\newcommand{\red}[1]{{\color{cibcred}#1}}
+\newcommand{\soft}[1]{{\color{stone}#1}}
+
+% Big number with a caption under it: \hero{value}{caption}
+\newcommand{\hero}[2]{%
+  {\color{cibcred}\fontsize{40}{42}\selectfont\bfseries #1}\par\vspace{1.5mm}
+  {\color{stone}\small #2\par}}
+% Smaller stat: \stat{value}{caption}
+\newcommand{\stat}[2]{%
+  {\color{ink}\fontsize{17}{19}\selectfont\bfseries #1}\par\vspace{0.8mm}
+  {\color{stone}\scriptsize #2\par}}
+
+% Footer: thin red tick, sources (small) and page number
+\newcommand{\sourceline}{}
+\newcommand{\sources}[1]{\renewcommand{\sourceline}{#1}}
+\setbeamertemplate{footline}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=south west,font=\fontsize{5}{6}\selectfont,text=faint,inner sep=0,text width=0.8\paperwidth,align=left]
+      at ([xshift=1.15cm,yshift=0.32cm]current page.south west) {\sourceline};
+    \node[anchor=south east,font=\scriptsize\bfseries,text=cibcred,inner sep=0]
+      at ([xshift=-1.15cm,yshift=0.30cm]current page.south east) {\insertframenumber};
+  \end{tikzpicture}}
+% Short red bar top-left on every light slide
+\setbeamertemplate{background}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[cibcred] ([xshift=1.15cm,yshift=-0.55cm]current page.north west) rectangle ++(0.9cm,0.09cm);
+  \end{tikzpicture}}
+
+% Full-bleed dark slide: \begin{darkslide} ... \end{darkslide}
+\newenvironment{darkslide}{%
+  \setbeamertemplate{background}{\tikz[remember picture,overlay]\fill[burgundy] (current page.south west) rectangle (current page.north east);}%
+  \setbeamercolor{normal text}{fg=white}\usebeamercolor[fg]{normal text}%
+  \setbeamertemplate{footline}{}}{}
+
+\pgfplotsset{cibcbars/.style={axis line style={draw=none},tick style={draw=none},
+  nodes near coords,nodes near coords style={font=\footnotesize\bfseries,color=ink},
+  /pgf/number format/.cd,fixed,fixed zerofill,precision=3,assume math mode=true}}
+\makeatother
