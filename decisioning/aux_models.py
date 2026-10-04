@@ -25,8 +25,9 @@ import lightgbm as lgb
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
+from decisioning.context import build_case_context
 from decisioning.train import ARTIFACTS
-from features.db import connect
+from features.db import _table_exists, connect
 
 SPLIT_DATE = "2026-06-01"
 PARAMS = {"objective": "binary", "learning_rate": 0.05, "num_leaves": 31, "min_child_samples": 200,
@@ -122,6 +123,9 @@ def train_rpc(con) -> dict:
     b = _train(df, "rpc", RPC_NUM, RPC_CAT, "rpc_slot")
 
     # Best band per open case on the next business day (Tue 29 Sep 2026).
+    # On a fresh build `make train` runs before `make score`, which is what normally builds the context.
+    if not _table_exists(con, "features", "case_context"):
+        build_case_context(con)
     latest = con.execute(
         """
         WITH last AS (
