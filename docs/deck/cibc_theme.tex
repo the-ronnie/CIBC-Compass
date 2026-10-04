@@ -36,17 +36,19 @@
 % Section label + headline instead of a frame title: \slidehead{01 · Problem}{Headline sentence}
 \newcommand{\slidehead}[2]{%
   {\color{cibcred}\scriptsize\bfseries\MakeUppercase{#1}}\par\vspace{1.6mm}
-  {\color{ink}\fontsize{19}{22.5}\selectfont\bfseries #2\par}\vspace{4mm}}
+  {\color{ink}\fontsize{17.5}{20.5}\selectfont\bfseries #2\par}\vspace{3mm}}
+% Lead paragraph under the headline, written for an executive reader
+\newcommand{\lead}[1]{\vspace{-1mm}\begin{minipage}{0.9\textwidth}\RaggedRight\color{stone}\small #1\end{minipage}\par\vspace{3.5mm}}
 \newcommand{\red}[1]{{\color{cibcred}#1}}
 \newcommand{\soft}[1]{{\color{stone}#1}}
 
 % Big number with a caption under it: \hero{value}{caption}
 \newcommand{\hero}[2]{%
-  {\color{cibcred}\fontsize{40}{42}\selectfont\bfseries #1}\par\vspace{1.5mm}
+  {\color{cibcred}\fontsize{34}{36}\selectfont\bfseries #1}\par\vspace{1mm}
   {\color{stone}\small #2\par}}
 % Smaller stat: \stat{value}{caption}
 \newcommand{\stat}[2]{%
-  {\color{ink}\fontsize{17}{19}\selectfont\bfseries #1}\par\vspace{0.8mm}
+  {\color{ink}\fontsize{15}{17}\selectfont\bfseries #1}\par\vspace{0.6mm}
   {\color{stone}\scriptsize #2\par}}
 
 % Footer: thin red tick, sources (small) and page number
