@@ -38,7 +38,7 @@ act says otherwise. Numbers are from the committed reports; `make persona` re-ch
 
 ### 1 · 0:00–0:35 — The problem
 
-**On screen:** Overview page (Compass header, live figures), then the Case Queue with Lin Wei's case selected,
+**On screen:** Overview page (Compass header, live figures), then the Case queue with Lin Wei's case selected,
 the incumbent's action visible.
 
 **Say:**
@@ -50,7 +50,7 @@ the incumbent's action visible.
 ### 2 · 0:35–1:25 — Layer 1: messy rows → one customer
 
 **On screen:** *Open customer 360* → tab **Where we know them from** → expand the records one by one; zoom on the
-card record (capitals, `16-07-1984`, `587429xxx65`) and its match method. Then **Trust → Data and identity → contract
+card record (capitals, `16-07-1984`, `587429xxx65`) and its match method. Then **Trust and governance → Data and identity → contract
 gate runs**: the blocked `protected_column` build with its explanation, and the published build above it.
 
 Her records as delivered (for the zoom shots):
@@ -74,7 +74,7 @@ Her records as delivered (for the zoom shots):
 
 ### 3 · 1:25–2:20 — Layer 2: Ask
 
-**On screen:** switch role to **analyst** → **Ask**. Type each question **exactly as written in "Ask questions,
+**On screen:** under **Signed in as** (bottom of the sidebar) switch to **analyst** → **Ask the data**. Type each question **exactly as written in "Ask questions,
 verified" below** (the verified answers are cached, so the recording reproduces them); open **How I got this** on the first.
 
 **Say:**
@@ -88,7 +88,7 @@ verified" below** (the verified answers are cached, so the recording reproduces 
 
 ### 4 · 2:20–3:00 — Layer 3: her features
 
-**On screen:** back to **team lead (AG-5222)** → Case Queue → **Hardship and conflicts** queue → `CS-2026-200285`.
+**On screen:** back to **team lead (AG-5222)** → Case queue → **Hardship and conflicts** queue → `CS-2026-200285`.
 Zoom on the hardship banner (*Financial hardship: clear · reduced income · evidence ids*).
 
 **Say:**
@@ -117,7 +117,7 @@ team lead** → choose **Approve**, type a reason, **Record decision**. Then a 1
 
 ### 6 · 4:15–5:00 — Trust and value
 
-**On screen:** **Trust** page tabs in turn: **Models** (Compass vs incumbent), **Guardrails** (0 breaches),
+**On screen:** **Trust and governance** page tabs in turn: **Models** (Compass vs incumbent), **Guardrails** (0 breaches),
 **Fairness** (as auditor), **Benchmark**. End on the Overview page.
 
 **Say:**
@@ -149,7 +149,7 @@ bucket. Both passed to Deepraj in `docs/notes_for_team.md`.
 | shifts cut, salary not since July | call `2510520` turn 8; last salary credit 24 Jul 2026, payroll −100% | `make persona` |
 | 31 tables, 5 systems | 31 | `docs/layer1.md` |
 | merges 99.5% precise | 99.5% (target 98%) | `governance/identity_match_report.md` |
-| gate blocked a gender column | `protected_column` demo run, Q3/Q4 failed | Trust → contract gate runs (`make gate-demo`) |
+| gate blocked a gender column | `protected_column` demo run, Q3/Q4 failed | Trust and governance → contract gate runs (`make gate-demo`) |
 | 35.7% cure rate, personal loans | 35.68%, 52,259 cases | Ask answer (verified above) |
 | POL-COLL-004 §4.2 | hardship option before payment | Ask answer (verified above) |
 | 5–9 pm call, term extension, hardship specialist | A4 HP-LOAN-EXT, slot 17–21 | `make persona` |
@@ -163,7 +163,7 @@ bucket. Both passed to Deepraj in `docs/notes_for_team.md`.
 1. `make persona` — every number above still holds (rebuilds keep the golden_id; scores can move slightly).
 2. `make gate-demo` — the blocked build appears on the Trust page.
 3. In the app, act as **AG-5222 (team lead)**: her case is assigned to AG-5222, who also leads team CGY-LATE-3, so
-   she shows in the Case Queue and the hardship-specialist approval this programme needs is within a team lead's level.
-   Show masking by switching to **auditor** → **Reviews → Identity matches** and selecting any pair: names, DOB, phone
+   she shows in the Case queue and the hardship-specialist approval this programme needs is within a team lead's level.
+   Show masking by switching to **auditor** → **Review queues → Identity matches** and selecting any pair: names, DOB, phone
    and postcode read `[masked]` and there is no decision form. (Not the analyst: analysts see aggregates only — Home and
    Ask — and cannot open Customer 360.)

@@ -230,7 +230,8 @@ before the final benchmark run (19:00).**
 
 ## For everyone — README draft is up (GOV-04)
 
-- [ ] (V, Sun 14:20) **FYI for the demo script (STORY-01), wording only:** since the UI update the sidebar reads *Overview · Case queue · Customer 360 · Review queues · Trust and governance · Ask the data*, and the role picker is under **Signed in as** at the bottom of the sidebar. The script's "Case Queue", "Reviews →" and "Trust →" still find the right pages; change them only if you want the voice-over to match the screen word for word. The Overview page now opens the app (live figures, a card per feature), so Act 1 can start there.
+- [x] (V, Sun 14:20) **FYI for the demo script (STORY-01), wording only:** since the UI update the sidebar reads *Overview · Case queue · Customer 360 · Review queues · Trust and governance · Ask the data*, and the role picker is under **Signed in as** at the bottom of the sidebar. The script's "Case Queue", "Reviews →" and "Trust →" still find the right pages; change them only if you want the voice-over to match the screen word for word. The Overview page now opens the app (live figures, a card per feature), so Act 1 can start there.
+  - (R, Sun 14:45) Done: on-screen directions now use the sidebar names (Case queue, Review queues, Trust and governance, Ask the data, role switch under Signed in as); Act 1 already opens on the Overview page.
 - [ ] (R, Sun 14:00) **`README.md` draft is on main. Please read your layer's part and fix anything wrong in place** (it is
   shared; say what you changed here). Final is due 18:30 with the video link and deck.
   - **Divyansh (GOV-06):** ready for the fresh-clone test. It includes your tip (clone outside OneDrive), the Windows
