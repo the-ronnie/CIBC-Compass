@@ -18,7 +18,8 @@ if str(REPO_ROOT) not in sys.path:
 
 import pandas as pd
 import streamlit as st
-from common import current_user, get_connection, not_ready_notice, require_page_access, role_switcher
+import ui
+from common import current_user, get_connection, load_roles, not_ready_notice, require_page_access, role_switcher
 from masking import protect
 
 from app import customer360_data as c3
@@ -29,8 +30,17 @@ role = role_switcher()
 require_page_access(role, "Customer360")
 user = current_user()
 
-st.title("👤 Customer 360")
-st.caption("Everything we know about one customer, in one place.")
+ui.page_header(
+    "Customer360",
+    ui.who_label(role, load_roles()["roles"], user),
+    how_to=[
+        "Type a case ID (CS-2026-…), a CRM customer ID, a golden ID or an account key, or pick one of your cases.",
+        "Read the contact rules at the top before any contact: they come from the golden customer record.",
+        "Use the tabs for the profile and consents, every source record and how sure the match is, products, "
+        "open cases with the hardship evidence, and related people (linked, never merged).",
+        "You can open a customer only if one of their open cases is in your own queue (your team's, for a team lead).",
+    ],
+)
 
 con = get_connection()
 if not c3.ready(con):
@@ -84,8 +94,14 @@ rels = c3.relationships(con, golden_id)
 radar = c3.hardship(con, cases["case_id"].tolist())
 con.close()
 
-st.subheader(f"Customer {golden_id}")
-st.caption(c3.confidence_label(summary))
+_first = prof.iloc[0] if len(prof) else {}
+_name = c3.display_name(_first.get("first_name"), _first.get("last_name")) if len(prof) else ""
+if _name and "[masked]" not in _name:  # the name only for roles that may see it
+    st.subheader(_name)
+    st.caption(f"Golden ID {golden_id} · " + c3.confidence_label(summary))
+else:
+    st.subheader(f"Customer {golden_id}")
+    st.caption(c3.confidence_label(summary))
 m = st.columns(4)
 m[0].metric("Source records", f"{summary['records']:,}")
 m[1].metric("Systems", f"{summary['systems']:,}", help="CRM, cards, lending, core banking")
@@ -220,7 +236,7 @@ with t_cases:
                         st.markdown("What their money shows")
                         for line in rd.describe_money(r):
                             st.markdown(f"- {line}")
-    st.page_link("pages/3_Case_Queue.py", label="Open the Case Queue to decide", icon="📋")
+    ui.nav_link("pages/3_Case_Queue.py", "Open the case queue to decide", ":material/checklist:")
 
 # ---------------------------------------------------------------------------
 with t_related:

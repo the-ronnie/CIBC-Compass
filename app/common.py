@@ -8,6 +8,7 @@ config/roles.yaml instead of being re-implemented per page.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import duckdb
@@ -41,9 +42,12 @@ def load_settings() -> dict:
 
 
 def role_switcher() -> str:
-    """Sidebar role selector, shared across every page. Returns the selected
-    role key (e.g. "agent"); the choice is kept in st.session_state so it
-    survives navigation between pages."""
+    """Page set-up plus the sidebar, shared across every page: theme, grouped navigation and the
+    "Signed in as" panel (role, and who you act as). Returns the selected role key (e.g. "agent"); the choice
+    is kept in st.session_state so it survives navigation between pages. Every page calls this first."""
+    import ui  # app/ui.py: page registry, theme and sidebar
+
+    ui.setup_page(ui.page_for_file(sys._getframe(1).f_code.co_filename))
     roles = load_roles()["roles"]
     labels = {key: cfg["label"] for key, cfg in roles.items()}
 
@@ -51,9 +55,13 @@ def role_switcher() -> str:
         st.session_state["role"] = os.environ.get("APP_DEFAULT_ROLE", "agent")
 
     with st.sidebar:
-        st.markdown("### Role")
+        ui.sidebar_brand()
+        nav = st.container()  # drawn after the role is read below, so a role change updates the menu at once
+        panel = st.container()
+    with panel:
+        st.markdown('<div class="cc-navhead">Signed in as</div>', unsafe_allow_html=True)
         selected_label = st.selectbox(
-            "Viewing as",
+            "Role",
             options=list(labels.values()),
             index=list(labels.keys()).index(st.session_state["role"])
             if st.session_state["role"] in labels
@@ -62,6 +70,8 @@ def role_switcher() -> str:
         st.session_state["role"] = next(k for k, v in labels.items() if v == selected_label)
         st.caption(roles[st.session_state["role"]]["description"])
         _acting_as_picker(st.session_state["role"])
+    with nav:
+        ui.sidebar_nav(st.session_state["role"], roles)
 
     return st.session_state["role"]
 
@@ -123,10 +133,7 @@ def _acting_as_picker(role: str) -> None:
         format_func=labels.get, key=f"acting_as_{role}",
     )
     st.session_state["acting_as"] = chosen
-    st.caption(
-        "Demo only: there is no login, so you choose who you act as. A real deployment would take this "
-        "from the bank's sign-on, and the audit log would record that identity."
-    )
+    st.caption("Demo only: no login, so you pick who you act as. In production this comes from the bank's sign-on.")
 
 
 def current_user() -> dict:
@@ -151,13 +158,17 @@ def current_user() -> dict:
 def require_page_access(role: str, page_name: str) -> None:
     """Stop rendering the page with a clear message if `role` isn't allowed
     to see `page_name` (per config/roles.yaml `app_pages`)."""
+    import ui
+
     roles = load_roles()["roles"]
     allowed = roles.get(role, {}).get("app_pages", [])
     if page_name not in allowed:
+        who = ", ".join(ui.roles_with_access(page_name, roles)) or "no role"
         st.warning(
-            f"The **{roles[role]['label']}** role doesn't have access to this page. "
-            f"Pages available: {', '.join(allowed)}."
+            f"**{ui.page(page_name).label}** is not available to the **{roles[role]['label']}** role. "
+            f"It is open to: {who}. Change the role in the sidebar, or go back to the Overview."
         )
+        ui.nav_link(ui.page("Home").path, "Back to the Overview", ":material/home:")
         st.stop()
 
 

@@ -1,0 +1,16 @@
+# Streamlit settings for `make app` (run from the repo root). Owner: Divyansh (APP).
+# The colours mirror the tokens at the top of app/ui.py; app/ui.py also injects them as CSS, so the app keeps
+# its look if it is started from another folder and this file is not picked up.
+
+[theme]
+base = "light"
+primaryColor = "#A6192E"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F6F4F3"
+textColor = "#2B2826"
+font = "sans serif"
+
+[client]
+# The sidebar navigation is drawn by app/ui.py: grouped by task, with the pages a role cannot open shown locked.
+showSidebarNavigation = false
+toolbarMode = "minimal"

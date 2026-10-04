@@ -19,7 +19,8 @@ if str(REPO_ROOT) not in sys.path:
 
 import pandas as pd
 import streamlit as st
-from common import current_user, get_connection, not_ready_notice, require_page_access, role_switcher
+import ui
+from common import current_user, get_connection, load_roles, not_ready_notice, require_page_access, role_switcher
 from masking import protect
 
 from app import decisions as dec
@@ -31,8 +32,17 @@ role = role_switcher()
 require_page_access(role, "Reviews")
 user = current_user()
 
-st.title("🔍 Review queues")
-st.caption("Who needs a second look. Case decisions are made on the Case Queue page; identity pairs are decided here, with a reason.")
+ui.page_header(
+    "Reviews",
+    ui.who_label(role, load_roles()["roles"], user),
+    how_to=[
+        "Contradictions: what the customer said disagrees with what their money shows. Select a case to see both sides "
+        "and the evidence, then decide it on the case queue.",
+        "Hardship cases: everyone the radar rates possible or clear, the programme offered, and who must approve it.",
+        "Identity matches: two records that may be one customer. A team lead merges them or keeps them apart, with a "
+        "reason; other roles can look but not decide.",
+    ],
+)
 
 con = get_connection()
 raw = rd.load_hardship_cases(con, role=role, user=user)
@@ -46,6 +56,28 @@ if raw is not None:
     visible = protect(raw, role, user)
 
 TEXT_KINDS, MONEY_KINDS = ("call:", "note:", "contact:", "case:"), ("income:", "deposit:")
+COLUMN_LABELS = {
+    "case_id": "Case",
+    "conflict_type": "Contradiction",
+    "hardship_level": st.column_config.TextColumn("Hardship", help="none, possible or clear (hardship radar)"),
+    "hardship_reason": "Reason",
+    "action_name": "Recommended action",
+    "approver_level": "Approval needed",
+    "route_to": "Routed to",
+    "signal_conflict": st.column_config.CheckboxColumn("Conflict"),
+    "decision": "Decision",
+}
+
+
+def _readable(df):
+    """Display copy with plain words instead of codes; the rows and their order are unchanged."""
+    out = df.copy()
+    if "conflict_type" in out:
+        out["conflict_type"] = out["conflict_type"].map(rd.conflict_label)
+    for col in ("hardship_reason", "approver_level", "route_to"):
+        if col in out:
+            out[col] = out[col].map(lambda v: v.replace("_", " ") if isinstance(v, str) else v)
+    return out
 
 
 def _split_evidence(ids):
@@ -69,15 +101,16 @@ with t_conflict:
         _scope_note(visible)
         conflicts = visible[visible["signal_conflict"]]
         summary = rd.conflict_summary(visible)
-        c = st.columns(3)
+        c = st.columns(4)
         c[0].metric("Cases with a contradiction", f"{summary['conflicts']:,}")
         c[1].metric("Still waiting for a person", f"{summary['undecided_conflicts']:,}")
-        c[2].metric("Types", ", ".join(f"{n:,} {t.replace('_', ' ')}" for t, n in summary["by_type"].items()) or "none")
+        for col, kind in zip(c[2:], rd.CONFLICT_SHORT):
+            col.metric(rd.conflict_label(kind), f"{int(summary['by_type'].get(kind, 0)):,}", help=rd.CONFLICT_TEXT[kind])
         if conflicts.empty:
             st.info("No contradictions in the cases visible to this role.")
         else:
             kinds = ["all"] + sorted(conflicts["conflict_type"].dropna().unique())
-            kind = st.radio("Type", kinds, horizontal=True, format_func=lambda k: k.replace("_", " "), key="conflict_kind")
+            kind = st.radio("Type", kinds, horizontal=True, format_func=lambda k: "All" if k == "all" else rd.conflict_label(k), key="conflict_kind")
             only_open = st.toggle("Only cases nobody has decided yet", value=True, key="conflict_open")
             shown = conflicts if kind == "all" else conflicts[conflicts["conflict_type"] == kind]
             if only_open:
@@ -88,8 +121,8 @@ with t_conflict:
                 cols = [c for c in ("case_id", "conflict_type", "hardship_level", "action_name", "approver_level", "decision") if c in shown.columns]
                 table = shown[cols].head(500).reset_index(drop=True)
                 event = st.dataframe(
-                    table, hide_index=True, use_container_width=True, on_select="rerun", selection_mode="single-row",
-                    key=f"conflict_table_{kind}_{only_open}",
+                    _readable(table), hide_index=True, use_container_width=True, on_select="rerun", selection_mode="single-row",
+                    key=f"conflict_table_{kind}_{only_open}", column_config=COLUMN_LABELS,
                 )
                 sel = event.selection.rows
                 if not sel or sel[0] >= len(table):
@@ -122,7 +155,7 @@ with t_conflict:
                     if pd.notna(row.get("decision")):
                         st.info(f"Already decided: **{row['decision']}** by {row['decided_by']}.")
                     else:
-                        st.page_link("pages/3_Case_Queue.py", label="Open the Case Queue to decide this case", icon="📋")
+                        ui.nav_link("pages/3_Case_Queue.py", "Open the case queue to decide this case", ":material/checklist:")
 
 # ---------------------------------------------------------------------------
 with t_hardship:
@@ -140,13 +173,13 @@ with t_hardship:
             c[1].metric("Possible", f"{int(levels.get('possible', 0)):,}")
             c[2].metric("Offered a programme (A4)", f"{int((visible['action'] == 'A4').sum()):,}" if "action" in visible else "n/a")
             c[3].metric("Sent to a specialist", f"{int((visible['route_to'] == 'hardship_specialist').sum()):,}" if "route_to" in visible else "n/a")
-            level = st.radio("Level", ["all", "clear", "possible"], horizontal=True, key="hardship_level_filter")
+            level = st.radio("Level", ["all", "clear", "possible"], horizontal=True, key="hardship_level_filter", format_func=str.capitalize)
             shown = visible if level == "all" else visible[visible["hardship_level"] == level]
             cols = [c for c in (
                 "case_id", "hardship_level", "hardship_reason", "action_name", "approver_level", "route_to",
                 "signal_conflict", "decision",
             ) if c in shown.columns]
-            st.dataframe(shown[cols].head(500), hide_index=True, use_container_width=True)
+            st.dataframe(_readable(shown[cols].head(500)), hide_index=True, use_container_width=True, column_config=COLUMN_LABELS)
             st.caption("Hardship (possible or clear) means an eligible programme is offered first, or a specialist reviews the case.")
 
 # ---------------------------------------------------------------------------

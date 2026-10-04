@@ -176,3 +176,9 @@ def test_scoped_hardship_loading_matches_scope_rows(db):
                        ("agent", {}), ("auditor", None)]:
         loaded = set(rd.load_hardship_cases(db, role=role, user=user)["case_id"])
         assert loaded == set(scope_rows(everything, role, user)["case_id"]), (role, user)
+
+
+def test_every_contradiction_type_has_a_short_name_for_tables():
+    assert set(rd.CONFLICT_SHORT) == set(rd.CONFLICT_TEXT)
+    assert rd.conflict_label("income_drop_not_disclosed") == "Income dropped, not disclosed"
+    assert rd.conflict_label("some_new_type") == "Some new type" and rd.conflict_label(None) == ""

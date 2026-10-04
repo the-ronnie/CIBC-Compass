@@ -28,6 +28,17 @@ CONFLICT_TEXT = {
     ),
 }
 
+CONFLICT_SHORT = {
+    "text_hardship_income_stable": "Said hardship, income steady",
+    "income_drop_not_disclosed": "Income dropped, not disclosed",
+}
+
+
+def conflict_label(kind) -> str:
+    """Short name of a contradiction type for tables and filters."""
+    return CONFLICT_SHORT.get(kind, str(kind).replace("_", " ").capitalize()) if kind else ""
+
+
 EVIDENCE_KINDS = {
     "call": "Call transcript",
     "note": "Agent note",

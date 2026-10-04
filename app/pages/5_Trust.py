@@ -19,7 +19,8 @@ if str(REPO_ROOT) not in sys.path:
 
 import pandas as pd
 import streamlit as st
-from common import get_connection, load_roles, not_ready_notice, require_page_access, role_switcher
+import ui
+from common import current_user, get_connection, load_roles, not_ready_notice, require_page_access, role_switcher
 
 from app import trust_data as td
 
@@ -27,8 +28,18 @@ role = role_switcher()
 require_page_access(role, "Trust")
 is_auditor = bool(load_roles()["roles"][role].get("sees_protected_attributes"))
 
-st.title("🛡️ Trust")
-st.caption("How the system behaves, how it was checked, and what it costs. Aggregates only: no customer rows.")
+ui.page_header(
+    "Trust",
+    ui.who_label(role, load_roles()["roles"], current_user()),
+    purpose="How the system behaves, how it was checked, and what it costs. Aggregates only: no customer rows.",
+    how_to=[
+        "Human review and Guardrails: how often people change the system's mind, and the counts that must stay at zero.",
+        "Models and Fairness: model cards, evaluation against the incumbent, and the fairness check (auditor only).",
+        "Features: the feature catalogue, the agent-notes classifier and drift since training.",
+        "Benchmark, Data and identity, AI usage: the question benchmark, the data contract and gate runs, data quality, "
+        "the identity match report, and every AI call with its cost.",
+    ],
+)
 
 con = get_connection()
 

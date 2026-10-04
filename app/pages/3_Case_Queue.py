@@ -24,6 +24,7 @@ if str(REPO_ROOT) not in sys.path:
 
 import pandas as pd
 import streamlit as st
+import ui
 from common import (
     current_user,
     get_connection,
@@ -55,7 +56,19 @@ user = current_user()
 roles = load_roles()["roles"]
 can_decide = roles[role].get("can_approve_up_to") is not None
 
-st.title("📋 Case queue")
+ui.page_header(
+    "CaseQueue",
+    ui.who_label(role, roles, user),
+    how_to=[
+        "Choose the standard queue, or the hardship and conflict queue (cases that need a programme, a specialist or a "
+        "certified agent).",
+        "Select a case in the table: you see the recommended action, channel and time slot, the reasons, and what policy "
+        "blocked.",
+        "Approve it, modify it (another action, channel, slot or programme) or override it. A reason is always required, "
+        "and the form tells you if the case needs a higher approval level.",
+        "Open the customer in Customer 360 from the case for the full picture.",
+    ],
+)
 
 flash = st.session_state.pop("flash", None)
 if flash:
@@ -125,9 +138,20 @@ event = st.dataframe(
     selection_mode="single-row",
     key=f"queue_table_{queue}_{show_decided}",
     column_config={
-        "value_cad": st.column_config.NumberColumn("Value (CAD)", format="$%.2f"),
-        "total_overdue": st.column_config.NumberColumn("Overdue (CAD)", format="$%.2f"),
+        "case_id": "Case",
         "action_name": "Recommended action",
+        "channel": "Channel",
+        "time_slot": st.column_config.TextColumn("Call slot", help="Customer's local time band, for calls"),
+        "value_cad": st.column_config.NumberColumn("Value (CAD)", format="$%.2f",
+                                                   help="Expected value of the action: cure uplift × overdue − channel cost"),
+        "current_bucket": st.column_config.TextColumn("Days past due"),
+        "total_overdue": st.column_config.NumberColumn("Overdue (CAD)", format="$%.2f"),
+        "hardship_level": st.column_config.TextColumn("Hardship", help="none, possible or clear (hardship radar)"),
+        "signal_conflict": st.column_config.CheckboxColumn("Conflict", help="What the customer said disagrees with their money"),
+        "approver_level": st.column_config.TextColumn("Approval needed"),
+        "route_to": st.column_config.TextColumn("Routed to"),
+        "decision": "Decision",
+        "decided_by": "Decided by",
     },
 )
 selected = event.selection.rows
