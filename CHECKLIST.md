@@ -74,9 +74,9 @@ git checkout main && git merge --ff-only l2/planner && git push origin main
 | Layer 4 — Models and Decisioning | 11 / 11 | A |
 | App and platform | 9 / 9 | V |
 | Governance deliverables | 4 / 6 | R, V, A |
-| Story (demo, video, deck) | 0 / 3 | V, R |
+| Story (demo, video, deck) | 1 / 3 | V, R |
 | Submission | 0 / 4 | R |
-| **Total** | **68 / 80** | |
+| **Total** | **69 / 80** | |
 
 ## Checkpoints
 
@@ -474,7 +474,7 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 
 ## Story — demo, video, deck
 
-- [ ] **STORY-01** · R · Sun 12:00 — `docs/demo_script.md` (5-minute persona script) · *needs: L1-13*
+- [x] **STORY-01** · R · Sun 12:00 — `docs/demo_script.md` (5-minute persona script) · *needs: L1-13* — done (R, Sun 14:25): six acts with on-screen steps and voice-over (~650 words, 110–140 words a minute), timings 0:35 / 1:25 / 2:20 / 3:00 / 4:15 / 5:00; the three Ask questions run live and recorded with their answers; a source for every number said; secondary clip `CS-2026-658252` (4 of 3 contacts → letter) re-checked after the notes re-score. **V: ready for STORY-02**
 - [ ] **STORY-02** · V · Sun 17:30 — Video ≤ 5:00 recorded, uploaded unlisted, link tested in a private window · *needs: freeze, STORY-01, GOV-06*
 - [ ] **STORY-03** · V + R · Sun 18:00 — Deck ≤ 10 slides exported to `docs/deck.pdf` · *needs: L4-08, L2-12 run 3, L1-12 (numbers)*
 

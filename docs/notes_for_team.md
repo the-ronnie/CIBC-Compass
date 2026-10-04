@@ -334,6 +334,18 @@ before the final benchmark run (19:00).**
 
 ## For Deepraj (Layer 2)
 
+- [ ] (R, Sun 14:25) **Two things found while verifying the demo's Ask questions (analyst role, this laptop's store).** Not edited;
+  your call, but judges ask unseen questions live, so worth a look before the freeze:
+  1. **Category values are not always normalised.** `What is the 30-day cure rate for personal loans in the 91-120 bucket?`
+     → planner filter `primary_product = 'personal loan'` → no rows ("No records matched"). The same words without the
+     bucket gave `'personal_loan'` and 35.68%. Suggest mapping filter values to the column's distinct values (case,
+     spaces vs underscores) in the compiler, or failing over to the closest real value with a caveat.
+  2. **Cure rate by bucket uses `current_bucket`**, so it is 0% for every bucket except `current` (a cured case has left
+     its bucket): `30-day cure rate by product for cases in the 91-120 bucket` → 0% for every product. If the release has
+     a bucket at case entry, the metric could filter on that, or the answer could add a caveat.
+  The demo uses `What is the 30-day cure rate for personal loans?` (35.68%), the hardship-before-payment policy question
+  (POL-COLL-004 §4.2) and the newcomers refusal, all verified (`docs/demo_script.md`, "Ask questions, verified").
+
 - [ ] (V, Sun 12:55) **FYI, optional: the app has a new look and a grouped sidebar; your Ask page already gets both** (they come from `role_switcher()`, which it calls; no change to your file). The one difference left is the page heading: the other pages use a shared header (section label, title, purpose, who is signed in, 'How to use this page'). If you want Ask to match, replace its `st.title(...)` and `st.caption(...)` lines with:
 
       import ui

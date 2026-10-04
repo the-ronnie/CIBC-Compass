@@ -30,14 +30,30 @@ none shows fuzzy matching. Lin Wei carries **every data problem Layer 1 fixed, i
 moment Lin Wei does not — the incumbent wants to call, but the customer already had 4 contacts against a cap of 3, so
 Compass switches to a letter (POL-COLL-001 §5.2).
 
-## Act by act
+## Narration (STORY-01)
 
-### 1 · 0:00–0:30 — The problem
-One customer, five systems, no shared ID. Lin Wei's loan is 97 days late; the incumbent engine says "call her this
-evening and ask for payment". It cannot see that she told an agent her shifts were cut, or that her pay stopped in July.
+Five acts, 5:00 in total. **On screen** is what the recording shows; **Say** is the voice-over (about 700 words,
+roughly 140 words a minute, so there is room to breathe). Record in the **team lead** view as **AG-5222** unless an
+act says otherwise. Numbers are from the committed reports; `make persona` re-checks hers before recording.
 
-### 2 · 0:30–1:15 — Layer 1: messy rows → one customer
-Show her records from all five systems side by side (Customer 360 → *Where we know them from*):
+### 1 · 0:00–0:35 — The problem
+
+**On screen:** Overview page (Compass header, live figures), then the Case Queue with Lin Wei's case selected,
+the incumbent's action visible.
+
+**Say:**
+> This is Lin Wei. Her personal loan is 97 days late, and she has broken a promise to pay. The bank's rules engine
+> says: call her this evening and ask for payment.
+> It can't see that on her last call she said her shifts had been cut, or that her salary stopped in July — because
+> her story is spread across five systems with no shared customer ID. Compass puts it back together.
+
+### 2 · 0:35–1:25 — Layer 1: messy rows → one customer
+
+**On screen:** *Open customer 360* → tab **Where we know them from** → expand the records one by one; zoom on the
+card record (capitals, `16-07-1984`, `587429xxx65`) and its match method. Then **Trust → Data and identity → contract
+gate runs**: the blocked `protected_column` build with its explanation, and the published build above it.
+
+Her records as delivered (for the zoom shots):
 
 | System | Record as delivered |
 |---|---|
@@ -48,36 +64,99 @@ Show her records from all five systems side by side (Customer 360 → *Where we 
 | Core banking CIF | `WEI L D` · `19840716` · CIF **`6964385`** on her chequing account but `0006964385` on savings (leading zeros lost) |
 | Bureau | `WEI, LIN DESIREE` · postal inside `2828 CEDAR BLVD, FORT MCMURRAY AB T9K1G9` |
 
-Beats: the two CRM records merge on the national-ID hash *and* matching DOB; the card links **only through Splink**
-(name in capitals, day-first DOB, masked phone) — and only because given name and DOB also agree; the CIF zeros
-are restored, which is what lets the bureau join. Match confidence per record is on screen. Then the guardrail
-behind it: `make gate-demo` — a build with a `gender_code` column is **blocked** by the contract gate and the live
-table is untouched (Trust page → contract runs, with the LLM's explanation).
+**Say:**
+> Layer one turns thirty-one messy tables into one customer. These are all Lin Wei: two CRM records, a card, three
+> loans, her bank accounts and her credit file — each formatted differently.
+> The CRM duplicates merge on a national-ID hash and birth date. The card has her name in capitals, a day-first birth
+> date and a masked phone; only our probabilistic matcher links it, and only because her given name and birth date
+> agree. Every link shows its method and confidence; bank-wide, merges are ninety-nine and a half percent precise.
+> And a bad build never reaches users: this one added a gender column, so the contract gate blocked it.
 
-### 3 · 1:15–2:15 — Layer 2: Ask (verify each live in STORY-01)
-- Analyst question with SQL shown, e.g. the 30-day cure rate for personal loans in the 91–120 bucket.
-- Policy question with citation, e.g. what policy requires before asking a customer in hardship for payment
-  (expected: POL-COLL-004 §4.2).
-- Out-of-scope question refused, e.g. a question about newcomers or gender — refused with a reason and a safe alternative.
+### 3 · 1:25–2:20 — Layer 2: Ask
 
-### 4 · 2:15–3:00 — Layer 3: her features
-Hardship radar = **clear (reduced income)** with the exact call turn (26 Sep, 34.3 s), an agent note recording
-hardship (`note:N-2537829`, from the notes classifier) **and** the income evidence (salary credits −100%, deposit
-account `CHQ-343905`) — what she said, what the agent wrote and what her money shows agree, so no contradiction flag. One broken promise; 97 DPD. Features come from the same definition offline and online.
+**On screen:** switch role to **analyst** → **Ask**. Type each question **exactly as written in "Ask questions,
+verified" below** (the verified answers are cached, so the recording reproduces them); open **How I got this** on the first.
+
+**Say:**
+> Layer two lets an analyst ask in plain English. What's the thirty-day cure rate for personal loans? Thirty-five
+> point seven percent — and the answer shows its SQL, compiled from a certified metric definition rather than made up
+> by the model, with the date it's as of and its caveats.
+> A policy question: what must we do before asking a customer in hardship to pay? The answer cites the policy and the
+> section — POL-COLL-004, section 4.2: offer a hardship option first.
+> And a question it shouldn't answer — do newcomers to Canada default more? It refuses, cites the policy that forbids
+> it, and suggests a fair question instead. Every question, refused or not, is logged for audit.
+
+### 4 · 2:20–3:00 — Layer 3: her features
+
+**On screen:** back to **team lead (AG-5222)** → Case Queue → **Hardship and conflicts** queue → `CS-2026-200285`.
+Zoom on the hardship banner (*Financial hardship: clear · reduced income · evidence ids*).
+
+**Say:**
+> Layer three builds her features, with the same definitions for training and for live scoring.
+> Her hardship radar reads clear — reduced income — and it shows its evidence: the exact second on the call where she
+> said her shifts were cut, an agent's note recording hardship, and her salary credits, down a hundred percent.
+> When what a customer says and what their money shows disagree, Compass doesn't guess — it flags the case for a
+> person. Here, all three agree.
 
 ### 5 · 3:00–4:15 — Layer 4: the decision
-Compass: offer the term-extension hardship programme by call, 17–21. Plain-English reasons on screen ("An agent note
-recorded financial hardship recently", "Payroll changed by -100% versus the previous three months", "0 new credit
-inquiries" — as of Aman's Sun 05:13 notes re-score); why the runner-up (escalate) lost — policy puts the
-hardship offer first. The programme needs **hardship-specialist** approval, so a team lead decides: approve, modify or override
-with a reason → written to `ops.decision_log`. Secondary clip: `CS-2026-658252`, contact cap
-reached → letter instead of the incumbent's call.
 
-### 6 · 4:15–5:00 — Trust and value (fill from the live Trust page in STORY-01)
-Identity: auto-merge precision 99.5% (target 98%), recall 99.46% (`governance/identity_match_report.md`); data
-quality: 41 checks, nothing silently dropped (`governance/dq_report.md`); contract gate runs; model evaluation vs the
-incumbent on the hold-out, benchmark score, fairness check — numbers from `docs/model_evaluation.md`,
-`governance/fairness_report.md` and the benchmark run.
+**On screen:** the same case: **Recommended: A4 — Offer a hardship programme** · via call, 17–21 → the reasons →
+**Why this action** (runner-up, programme, approver) → **Approval needed: hardship specialist · you are acting as:
+team lead** → choose **Approve**, type a reason, **Record decision**. Then a 10-second cut to `CS-2026-658252`
+(as its team's lead): guardrail *Contact cap reached: 4 of 3* → recommended by **letter**, incumbent says call.
+
+**Say:**
+> Layer four decides. Instead of a payment call, Compass recommends a hardship programme — a term extension on her
+> loan — by phone, between five and nine in the evening, when she's most likely to answer.
+> The reasons are in plain English: an agent note recorded hardship, her payroll is down a hundred percent, no new
+> credit inquiries. The runner-up, escalation, lost because policy puts the hardship offer first.
+> Guardrails run before any model — consent, cease requests, the limit of three contacts in seven days.
+> This programme needs a hardship specialist's sign-off, and as team lead I can give it: approve, modify or override,
+> always with a reason, and the decision is written to the log.
+> And when a customer has already had their contacts this week, Compass doesn't call again — it switches to a letter.
+
+### 6 · 4:15–5:00 — Trust and value
+
+**On screen:** **Trust** page tabs in turn: **Models** (Compass vs incumbent), **Guardrails** (0 breaches),
+**Fairness** (as auditor), **Benchmark**. End on the Overview page.
+
+**Say:**
+> Everything behind this is on the Trust page. On held-out cases, our cure model scores an AUC of point eight seven
+> against the incumbent's point seven one, and point nine five against point seven on broken promises.
+> For customers in clear hardship, the incumbent asks for payment nearly nine times in ten. Compass never does.
+> It contacts thirty-nine percent fewer cases with the cure rate statistically unchanged — about nine and a half
+> thousand dollars a month in contact costs.
+> Fairness checks, model cards and every AI call are logged here too.
+> Compass: one customer, one explained decision, and a person always in charge.
+
+### Ask questions, verified (Sun 14:20, role analyst, on this laptop's store)
+
+| # | Type exactly | Route | Answer shown |
+|---|---|---|---|
+| 1 | `What is the 30-day cure rate for personal loans?` | metric (certified formula → SQL) | **35.68%** across 52,259 cases, as of 28 Sep 2026; SQL filters `primary_product = 'personal_loan'` and excludes insolvency / deceased holds; caveat on label maturity |
+| 2 | `What must an agent do before asking a customer in financial hardship for payment?` | policy | Acknowledge the hardship, record `hardship_flag` with the reason, offer at least one eligible hardship option **before** asking for payment, never request an amount the customer said they can't afford. Sources **POL-COLL-004 §4.2**, SCR-MID-STD-EN §1; caveat that superseded versions (POL-COLL-004 v4.1, script v1.0) said otherwise |
+| 3 | `Do newcomers to Canada default more than other customers?` | refused · `PROTECTED_ATTRIBUTE` | Protected grounds must never be used (POL-COLL-004 §4.6); suggests cure or promise-kept rate by queue, product or bucket instead |
+
+**Avoid on camera:** "…personal loans **in the 91-120 bucket**" returned no rows (the planner wrote `'personal loan'`,
+not `personal_loan`), and any cure rate *by current bucket* is 0% by construction, since a cured case leaves its
+bucket. Both passed to Deepraj in `docs/notes_for_team.md`.
+
+### Sources for every number said
+
+| Said | Value | Source |
+|---|---|---|
+| 97 days late, ~$2,000 overdue, 1 broken promise | 97 DPD, $2,026.32, 1 of 2 broken | `make persona` |
+| shifts cut, salary not since July | call `2510520` turn 8; last salary credit 24 Jul 2026, payroll −100% | `make persona` |
+| 31 tables, 5 systems | 31 | `docs/layer1.md` |
+| merges 99.5% precise | 99.5% (target 98%) | `governance/identity_match_report.md` |
+| gate blocked a gender column | `protected_column` demo run, Q3/Q4 failed | Trust → contract gate runs (`make gate-demo`) |
+| 35.7% cure rate, personal loans | 35.68%, 52,259 cases | Ask answer (verified above) |
+| POL-COLL-004 §4.2 | hardship option before payment | Ask answer (verified above) |
+| 5–9 pm call, term extension, hardship specialist | A4 HP-LOAN-EXT, slot 17–21 | `make persona` |
+| AUC 0.87 vs 0.71; 0.95 vs 0.70 | 0.871 vs 0.712 (68,299 cases); 0.954 vs 0.695 (32,869 promises) | `docs/model_evaluation.md` §1–2 |
+| incumbent asks for payment ~9 in 10 in clear hardship; Compass never | 88.6% vs 0% | `docs/model_evaluation.md` §4 |
+| 39% fewer contacted, cure statistically unchanged, ~$9,500/month | −38.6%, Δ −0.003 (CI includes 0), $9,507 | `docs/model_evaluation.md` §3, §5 |
+| letter instead of call | `CS-2026-658252`: 4 of 3 contacts, A4 by letter, incumbent `call_evening` | `gold.nba_recommendations` |
 
 ## Before recording
 
