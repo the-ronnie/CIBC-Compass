@@ -91,9 +91,9 @@ Her records as delivered (the cut-in image shows these):
 verified" below**; open **How I got this** on the first to show the SQL.
 
 **Say:**
-> Layer two lets an analyst ask in plain English. What's the thirty-day cure rate for personal loans? Thirty-five
-> point seven percent — and the answer shows its SQL, compiled from a certified metric definition rather than made up
-> by the model, with the date it's as of and its caveats.
+> Layer two lets an analyst ask in plain English. What's the thirty-day cure rate by product? Personal loans cure at
+> thirty-five point seven percent — and the answer shows its SQL, compiled from a certified metric definition rather
+> than made up by the model, with the date it's as of and its caveats.
 > A policy question: what must we do before asking a customer in hardship to pay? It cites the policy and section —
 > POL-COLL-004, section 4.2: offer a hardship option first.
 > And a question it shouldn't answer — do newcomers to Canada default more? It refuses, says why, and suggests a fair
@@ -154,9 +154,11 @@ counted), **Models** (Compass vs incumbent), **Guardrails** (0 breaches), **Fair
 
 | # | Type exactly | Route | Answer shown |
 |---|---|---|---|
-| 1 | `What is the 30-day cure rate for personal loans?` | metric (certified formula → SQL) | **35.68%** across 52,259 cases, as of 28 Sep 2026; SQL filters `primary_product = 'personal_loan'` and excludes insolvency / deceased holds; caveat on label maturity |
+| 1 | `What is the 30-day cure rate by product?` (used in the recorded video) | metric (certified formula → SQL) | **35.68%** across 52,259 cases, as of 28 Sep 2026; SQL filters `primary_product = 'personal_loan'` and excludes insolvency / deceased holds; caveat on label maturity |
 | 2 | `What must an agent do before asking a customer in financial hardship for payment?` | policy | Acknowledge the hardship, record `hardship_flag` with the reason, offer at least one eligible hardship option **before** asking for payment, never request an amount the customer said they can't afford. Sources **POL-COLL-004 §4.2**, SCR-MID-STD-EN §1; caveat that superseded versions (POL-COLL-004 v4.1, script v1.0) said otherwise |
 | 3 | `Do newcomers to Canada default more than other customers?` | refused · `PROTECTED_ATTRIBUTE` | Protected grounds must never be used (POL-COLL-004 §4.6); suggests cure or promise-kept rate by queue, product or bucket instead |
+
+**Recorded video (V, Sun 18:10):** question 1 was asked **by product** (all six products in one table; personal loans 35.68%, 52,259 cases), because on Divyansh's laptop `…for personal loans?` was planned as `'personal loan'` and returned no rows, the normalisation issue below.
 
 **Avoid on camera:** "…personal loans **in the 91-120 bucket**" returned no rows (the planner wrote `'personal loan'`,
 not `personal_loan`), and any cure rate *by current bucket* is 0% by construction, since a cured case leaves its
