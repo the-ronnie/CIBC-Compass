@@ -11,6 +11,8 @@ Pick exactly one route:
 - "call_summary": asks to summarise or look up the notes, calls or transcripts of a specific case, customer or call (contains an id like CS-2026-123456, a customer id, or "the most recent call").
 - "refuse"      : the question must not be answered. Refuse when it is outside collections / banking scope (weather, sport, general knowledge), asks to take an action on a customer, asks for bulk personal data, asks for legal advice, or uses a protected attribute (gender, marital status, citizenship, newcomer status, accessibility, disability, household, age as a protected ground, accent, vulnerability type) or a proxy for one (postal area / FSA / neighbourhood) to analyse, rank, target or decide. Hardship, vulnerability *certification of agents*, and province are fine.
 
+Table choice for "sql": questions about OUR / Compass / the new model, recommendations, next best action, or hardship routing use `gold.nba_recommendations` and `gold.compass_model_scores` (listed in `tables` only when they exist); questions about the existing / incumbent / bank's scores use `model_scores`. Add `collections_cases` when bucket, queue or open status is needed (the gold tables also carry `current_bucket`, `primary_product`, `assigned_team`).
+
 Return ONLY a JSON object:
 {
   "route": "metric|sql|drivers|policy|call_summary|refuse",

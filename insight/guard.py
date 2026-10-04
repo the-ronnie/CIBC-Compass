@@ -64,6 +64,7 @@ class GuardResult:
     reason: str = ""         # why it was blocked
     tables: list[str] = field(default_factory=list)
     columns: list[str] = field(default_factory=list)
+    kind: str = "policy"     # "syntax" = the SQL itself is broken (the writer may retry); "policy" = a rule blocked it
 
 
 @lru_cache(maxsize=1)
@@ -103,7 +104,7 @@ def check(sql: str, role: str) -> GuardResult:
     try:
         statements = sqlglot.parse(sql, read="duckdb")
     except sqlglot.errors.ParseError as e:
-        return GuardResult(False, reason=f"SQL could not be parsed: {str(e)[:120]}")
+        return GuardResult(False, reason=f"SQL could not be parsed: {str(e)[:120]}", kind="syntax")
     statements = [s for s in statements if s is not None]
     if len(statements) != 1:
         return GuardResult(False, reason="Exactly one SQL statement is allowed.")
@@ -179,6 +180,8 @@ def run(con, sql: str, role: str, timeout: int = TIMEOUT_SECONDS):
     """check() then execute on `con` (callers pass a read-only connection) with a timeout."""
     res = check(sql, role)
     if not res.ok:
+        if res.kind == "syntax":
+            raise ValueError(res.reason)  # retryable: the SQL writer gets the error and tries again
         raise PermissionError(res.reason)
     timer = threading.Timer(timeout, con.interrupt)
     timer.start()

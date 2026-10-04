@@ -87,3 +87,13 @@ def test_bucket_labels_are_not_negative_numbers():
     df = pd.DataFrame({"current_bucket": ["1-30", "31-60"], "open_cases": [33639, 25389]})
     assert numbers_match_rows("The 1-30 bucket has 33,639 open cases and 31-60 has 25,389.", df)
     assert not numbers_match_rows("The 1-30 bucket has 40,000 open cases.", df)
+
+
+def test_our_model_wording_selects_compass_tables(monkeypatch):
+    from insight import router
+
+    monkeypatch.setattr(router, "table_blurbs", lambda: {"model_scores": "x", "gold.nba_recommendations": "y", "gold.compass_model_scores": "z", "collections_cases": "c"})
+    t = router._prefer_compass_tables("What is the average predicted cure probability by bucket in our model scores?", ["model_scores", "collections_cases"])
+    assert "gold.compass_model_scores" in t and "model_scores" not in t
+    t2 = router._prefer_compass_tables("What are the incumbent model scores by bucket?", ["model_scores"])
+    assert t2 == ["model_scores"]

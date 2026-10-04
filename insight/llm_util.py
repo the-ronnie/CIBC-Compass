@@ -20,7 +20,11 @@ CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "llm_cache"
 
 # Free-tier quotas are per model and tiny (20 requests/day on some), so on a quota/availability error
 # the call moves to the next model in the chain. Override with LLM_FALLBACK_MODELS=a,b,c in .env.
-_DEFAULT_CHAIN = ["gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-flash-latest", "gemma-4-31b-it"]
+# gemma-4-31b-it was measured at ~6 minutes per call and no better answers, so it is not in the default chain.
+# Free-tier daily quotas are per model; newer flash models still had quota when the older ones ran out.
+_DEFAULT_CHAIN = ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.1-flash-lite",
+                  "gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-flash-latest"]
+_DEAD: set[str] = set()   # models whose DAILY quota is exhausted in this process: skipped instantly, not retried
 
 
 def _chain(tier: str) -> list[str | None]:
@@ -29,7 +33,7 @@ def _chain(tier: str) -> list[str | None]:
     if gateway.LLM_PROVIDER != "gemini":
         return [None]
     chain = [primary] + (extra or _DEFAULT_CHAIN)
-    return list(dict.fromkeys(chain))
+    return [m for m in dict.fromkeys(chain) if m not in _DEAD] or list(dict.fromkeys(chain))
 
 
 def _cache_get(key: str) -> str | None:
@@ -71,6 +75,8 @@ def _call(purpose: str, prompt: str, version: int, inputs: dict, tier: str, syst
             raise
         except gateway.LLMError as e:
             last = e
+            if e.status == 429 and "DAILY_QUOTA" in str(e) and model:
+                _DEAD.add(model)  # out of daily quota: do not try it again in this process
             if e.status not in (429, 404, 500, 502, 503, 504, 400):
                 raise
         except Exception as e:  # network errors etc.

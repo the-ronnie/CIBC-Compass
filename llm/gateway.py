@@ -254,7 +254,8 @@ def _call_gemini(model: str, system: str, user_content: str, max_tokens: int) ->
             continue
         break
     if resp.status_code != 200:
-        raise LLMError(f"{model}: HTTP {resp.status_code} {_redact(resp.text)[:300]}", resp.status_code)
+        tag = "[DAILY_QUOTA] " if resp.status_code == 429 and "PerDay" in resp.text else ""
+        raise LLMError(f"{model}: HTTP {resp.status_code} {tag}{_redact(resp.text)[:300]}", resp.status_code)
     data = resp.json()
 
     candidates = data.get("candidates") or []

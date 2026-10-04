@@ -68,6 +68,21 @@ def _metric_mentioned(question: str) -> bool:
     return False
 
 
+_OURS = re.compile(r"\b(our|compass|the new)\b.{0,40}\b(model|scores?|recommend\w*|nba|next best action|hardship routing)\b"
+                   r"|\b(recommended actions?|next best actions?|nba)\b", re.I)
+_INCUMBENT = re.compile(r"\b(incumbent|existing|bank'?s|legacy|old)\s+(model|scores?)\b", re.I)
+
+
+def _prefer_compass_tables(question: str, tables: list[str]) -> list[str]:
+    """'Our model / recommendations' means the Layer 4 gold tables, whatever the LLM router picked."""
+    blurbs = table_blurbs()
+    gold = [t for t in ("gold.nba_recommendations", "gold.compass_model_scores") if t in blurbs]
+    if not gold or not _OURS.search(question) or _INCUMBENT.search(question):
+        return tables
+    kept = [t for t in tables if t != "model_scores"]
+    return list(dict.fromkeys(gold + kept))
+
+
 def route(question: str, role: str) -> Route:
     if CASE_ID.search(question):
         return Route("call_summary", "the question names a case id", via="rules")
@@ -90,10 +105,13 @@ def route(question: str, role: str) -> Route:
             raise ValueError(f"bad route {r!r}")
         if r == "sql" and _metric_mentioned(question):
             r = "metric"  # certified formulas beat free-form SQL; the planner falls back to SQL if it cannot plan
+        tables = [t for t in out.get("tables", []) if t in table_blurbs()]
+        if r == "sql":
+            tables = _prefer_compass_tables(question, tables)
         return Route(
             r,
             out.get("reason", ""),
-            [t for t in out.get("tables", []) if t in table_blurbs()],
+            tables,
             bool(out.get("needs_docs")),
             out.get("refusal_reason", ""),
             out.get("safe_alternative", ""),

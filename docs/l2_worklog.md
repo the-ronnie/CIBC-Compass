@@ -64,3 +64,24 @@ Tried other free models for the free-form SQL route (BQ-006, BQ-010, leave-one-o
 ## Sun 4 Oct — cross-lane review finding
 
 Divyansh's review: DuckDB lock errors read "File is already open" on Windows, so my lock wait (audit log, compass attach) did not trigger there. Fixed with a shared `is_lock_error` that accepts both messages; `tests/test_lock_errors.py` covers Linux and Windows wording.
+
+## Sun 6 Oct 06:00 — Layer 4 tables loaded, Ask verified over them
+
+- Loaded Aman's export from the `data-exports` branch with `python -m decisioning.import_exports exports/layer4` (14 tables, 45 MB, no rebuild). `gold.nba_recommendations` has 96,000 rows and `gold.compass_model_scores` 82,312.
+- Ask answers questions over both tables (`compass.gold.*`, read-only attach). Checked by hand against the data: actions per product, value by action, hardship levels, cure probability by bucket for open cases.
+- Findings and general fixes:
+  - `needs_human_review` is true for all 96,000 recommendations by design, so it is not a risk signal; the SQL writer is told.
+  - Our action codes (A0-A7) and the incumbent's `incumbent_nba` names are different vocabularies. A first answer claimed disagreement on 100% of cases by comparing them for equality. The writer now returns a cross-tab instead (verified).
+  - "Our model scores" sometimes resolved to the incumbent `model_scores` table; wording like "our model / recommendations / Compass" now always selects the Compass gold tables.
+  - The schema digest shows each low-cardinality column's real values (`[values: A0, A1, ...]`), cached on disk by file mtime.
+  - SQL syntax errors are now retried by the writer instead of being reported as policy refusals.
+- Three verified Layer 4 queries added to `insight/query_bank/`.
+
+## Sun 06:45 — LLM quota is the real constraint for the 19:00 run
+
+Probed every Gemini model on the team key. `gemini-flash-lite-latest` (500/day), `gemini-3-flash-preview` and `gemini-flash-latest` (20/day each) are **exhausted until about 04 Oct 06:00 UTC the next day** (the API says retry in ~23 h), so they will not recover before the deadline. Still answering: `gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3.7-flash`, `gemini-3.1-flash-lite`. Changes:
+
+- Default chain now `gemini-3.5-flash, 3.6, 3.7, 3.1-flash-lite, then the exhausted ones`; a model that reports a daily-quota 429 is skipped for the rest of the process (`[DAILY_QUOTA]` tag from the gateway, tested). Gemma removed from the chain (about 6 min per call).
+- Local `.env` points frontier at `gemini-3.5-flash` and light at `gemini-3.1-flash-lite`. Every teammate sharing this project key is spending the same free quota.
+- **Stop exploratory benchmark runs.** Remaining quota is for run 3 (14:00) and the final run (19:00). Cached answers cost nothing; the SQL writer is deliberately not cached, so each free-form SQL question costs a few calls.
+- Without any LLM the system still answers certified-metric, policy, call-summary and refusal questions (own dev score 0.78).

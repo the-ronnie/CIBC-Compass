@@ -8,6 +8,7 @@ model never even sees them as options.
 from __future__ import annotations
 
 import json
+import os
 import time
 from functools import lru_cache
 
@@ -71,6 +72,70 @@ def _compass_columns() -> dict[str, list[tuple[str, str]]]:
     return {}
 
 
+ENUM_TABLES = ["collections_cases", "promises_to_pay", "agents", "contact_history", "hardship_programs", "ops_events",
+               "gold.nba_recommendations", "gold.compass_model_scores"]
+_ENUM_CACHE = REPO_ROOT / "data" / "enum_values.json"
+
+
+def _scan_enums(table: str) -> dict[str, list[str]]:
+    """Distinct values of every text column with <= 15 of them (so the SQL writer sees real codes, not guesses)."""
+    from insight import store
+
+    if table.startswith("gold."):
+        if not COMPASS_PATH.exists():
+            return {}
+        con = duckdb.connect(str(COMPASS_PATH), read_only=True)
+    else:
+        if not store.STORE_PATH.exists():
+            return {}
+        con = duckdb.connect(str(store.STORE_PATH), read_only=True)
+    try:
+        cols = [r[0] for r in con.execute(f"DESCRIBE {table}").fetchall() if r[1] == "VARCHAR"]
+        if not cols:
+            return {}
+        counts = con.execute(f"SELECT {', '.join(f'approx_count_distinct({c})' for c in cols)} FROM {table}").fetchone()
+        small = [c for c, n in zip(cols, counts) if 0 < n <= 15 and not c.endswith(("_id", "_json", "_ids")) and "text" not in c]
+        out = {}
+        for c in small:
+            vals = [r[0] for r in con.execute(f"SELECT DISTINCT {c} FROM {table} WHERE {c} IS NOT NULL ORDER BY 1 LIMIT 16").fetchall()]
+            if 0 < len(vals) <= 15:
+                out[c] = [str(v)[:40] for v in vals]
+        return out
+    finally:
+        con.close()
+
+
+@lru_cache(maxsize=None)
+def enum_values(table: str) -> dict[str, list[str]]:
+    """Cached on disk keyed by the source file's mtime so a rebuilt store / re-import refreshes it."""
+    from insight import store
+
+    src = COMPASS_PATH if table.startswith("gold.") else store.STORE_PATH
+    key = f"{table}@{int(src.stat().st_mtime) if src.exists() else 0}"
+    try:
+        disk = json.loads(_ENUM_CACHE.read_text()) if _ENUM_CACHE.exists() else {}
+    except Exception:
+        disk = {}
+    if key in disk:
+        return disk[key]
+    try:
+        vals = _scan_enums(table)
+    except Exception:
+        return {}
+    disk = {k: v for k, v in disk.items() if not k.startswith(table + "@")} | {key: vals}
+    try:
+        _ENUM_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        _ENUM_CACHE.write_text(json.dumps(disk))
+    except Exception:
+        pass
+    return vals
+
+
+def _with_values(table: str, col: str, desc: str) -> str:
+    vals = enum_values(table).get(col) if table in ENUM_TABLES else None
+    return f"{desc} [values: {', '.join(vals)}]" if vals else desc
+
+
 def table_blurbs() -> dict[str, str]:
     base = {t: v["description"] for t, v in _schema().items()}
     base.update({t: GOLD_BLURBS[t] for t in _compass_columns()})
@@ -80,7 +145,7 @@ def table_blurbs() -> dict[str, str]:
 def table_digest(table: str, max_cols: int = 150) -> str:
     if table in GOLD_BLURBS:
         cols = _compass_columns().get(table, [])
-        body = "\n".join(f"  {n} {t.lower()}" for n, t in cols[:max_cols])
+        body = "\n".join(f"  {n} {t.lower()}{_with_values(table, n, '')}" for n, t in cols[:max_cols])
         return f"TABLE compass.{table} ({GOLD_BLURBS[table]})\n{body}" if cols else ""
     spec = _schema().get(table)
     if not spec:
@@ -90,7 +155,7 @@ def table_digest(table: str, max_cols: int = 150) -> str:
     for c in spec["columns"]:
         if c["name"] in prot or c["name"] in {"batch_id", "extract_ts", "record_hash", "src_system", "cdc_operation"}:
             continue
-        desc = (c.get("description") or "").replace("\n", " ")[:90]
+        desc = _with_values(table, c["name"], (c.get("description") or "").replace("\n", " ")[:90])
         note = COLUMN_NOTES.get((table, c["name"]))
         if note:
             desc = f"{desc} [{note}]"
