@@ -3,7 +3,7 @@
 **Team Richie Rich** · Rohan Agarwal · Deepraj Choudhary · Aman Uniyal · Divyansh Pipersaniya
 **Use case:** hardship-aware next best action for collections agents at Maple Bank.
 
-> **Demo video:** _link added before submission_ · **Deck:** [`docs/deck.pdf`](docs/deck.pdf) (added before submission)
+> **Demo video:** _link added before submission_ · **Deck:** [`docs/deck.pdf`](docs/deck.pdf) (10 slides, LaTeX source in `docs/deck/`, `make deck`)
 > **Architecture:** [`docs/architecture.png`](docs/architecture.png) / [`.pdf`](docs/architecture.pdf)
 
 A Maple Bank customer's story is spread over 31 tables and five systems with no shared customer ID, so agents miss
@@ -179,7 +179,7 @@ reason and a safe alternative. Every question is logged to `ops.audit_log`.
 - **59 features in 9 groups**, 7 structured and 2 from text:
   - **Calls:** hardship level and reason, promise to pay, dispute, complaint, cease request, sentiment, each with
     the evidence turn. On the 500 labelled calls, hardship macro-F1 is 0.982.
-  - **Agent notes:** a TF-IDF classifier trained on the 500 labelled notes, with macro-F1 0.984 and hardship
+  - **Agent notes:** a TF-IDF classifier trained on the 500 labelled notes, with macro-F1 0.979 and hardship
     recall 0.966 (nested cross-validation).
 - **Hardship radar** (none / possible / clear, with evidence ids) and a **contradiction detector**: when what the
   customer said and what their income shows disagree, the case goes to a person.
@@ -285,7 +285,7 @@ code passed the same tests (`make check`) and, for the golden record, the same c
 | Data quality report | [`governance/dq_report.md`](governance/dq_report.md) |
 | Benchmark answers | [`benchmark/answers/`](benchmark/answers/) (produced by `make benchmark`, no hand edits) |
 | Demo video (≤ 5 min) | _link added before submission_ |
-| Pitch deck (≤ 10 slides) | [`docs/deck.pdf`](docs/deck.pdf) (added before submission) |
+| Pitch deck (≤ 10 slides) | [`docs/deck.pdf`](docs/deck.pdf), built from `docs/deck/deck.tex` with `make deck` |
 
 Also: identity match report, model evaluation, fairness report and model cards (links in [§3](#3-what-each-layer-does-and-how-well)).
 

@@ -1,7 +1,7 @@
 # Windows: make PYTHON=python <target>
 PYTHON ?= python3
 
-.PHONY: setup ingest profile curate match match-report persona splink dq dq-report gate-demo gold features train score app benchmark test check all l2store evaluate
+.PHONY: setup ingest profile curate match match-report persona splink dq dq-report gate-demo gold features train score app benchmark test check all l2store evaluate deck
 
 setup:
 	$(PYTHON) -m pip install -r requirements.txt
@@ -67,6 +67,10 @@ evaluate:
 	$(PYTHON) -m decisioning.evaluate
 	$(PYTHON) -m decisioning.fairness
 	$(PYTHON) -m decisioning.model_card
+
+# Pitch deck (STORY-03): LaTeX source in docs/deck/, PDF to docs/deck.pdf. Needs pdflatex + latexmk.
+deck:
+	cd docs/deck && latexmk -pdf -interaction=nonstopmode -outdir=build deck.tex && cp build/deck.pdf ../deck.pdf
 
 app:
 	$(PYTHON) -m streamlit run app/Home.py

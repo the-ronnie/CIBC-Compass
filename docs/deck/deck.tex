@@ -1,0 +1,435 @@
+% Compass Collections 360 — pitch deck (STORY-03). Build: make deck  (or latexmk -pdf deck.tex in docs/deck/)
+% Every number on a slide comes from a file in the repo; each slide names its sources in the footer.
+\documentclass[aspectratio=169,10pt,t]{beamer}
+\input{compass_theme.tex}
+
+\title{Compass Collections 360}
+\author{Team Richie Rich}
+\date{4 October 2026}
+
+\begin{document}
+
+% =====================================================================
+% 1. Title
+% =====================================================================
+{\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[pale] (current page.north west) rectangle ([xshift=7.55cm]current page.south west);
+  \fill[blue] (current page.north west) rectangle ([yshift=-0.12cm]current page.north east);
+\end{tikzpicture}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.44\textwidth}
+  \vspace{0.8cm}
+  {\color{blue}\scriptsize\bfseries MAPLE BANK COLLECTIONS\enspace·\enspace BUILD PHASE}\\[3mm]
+  {\color{navy}\fontsize{23}{26}\selectfont\bfseries Compass\\[0.5mm] Collections 360}\\[4mm]
+  \begin{minipage}{0.95\linewidth}\RaggedRight
+  {\color{ink}\small Hardship-aware next best action for collections agents: one customer from five systems,
+  hardship found first, every action explained, and a person approves it.}
+  \end{minipage}\\[6mm]
+  {\footnotesize\color{navy}\bfseries Team Richie Rich}\\[1mm]
+  {\scriptsize\color{muted}Rohan Agarwal\enspace·\enspace Deepraj Choudhary\\ Aman Uniyal\enspace·\enspace Divyansh Pipersaniya}\\[5mm]
+  {\tiny\color{muted}Maple Bank synthetic release data, snapshot 28 Sep 2026}
+\end{column}
+\begin{column}{0.53\textwidth}
+  \vspace{0.8cm}
+  {\footnotesize\color{navy}\bfseries Measured on the release data}\\[2mm]
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.485\linewidth}
+      \kpi{99.5\%}{of auto-merged customer pairs are the same person (target 98\%)}\vspace{-0.5mm}
+      \kpi{0.871 \textcolor{muted}{\normalsize vs 0.712}}{30-day cure AUC, Compass vs the incumbent model, same 68,299 cases}
+    \end{column}
+    \begin{column}{0.485\linewidth}
+      \kpi{0\% \textcolor{muted}{\normalsize vs 88.6\%}}{of customers in clear hardship asked for payment, Compass vs the incumbent}\vspace{-0.5mm}
+      \kpi{0.97}{own dev score on the benchmark questions (our approximation of the rubric)}
+    \end{column}
+  \end{columns}
+  \vspace{2mm}
+  {\tiny\color{muted}Sources: governance/identity\_match\_report.md · docs/model\_evaluation.md §1, §4 · benchmark/dev\_scores.json}
+\end{column}
+\end{columns}
+\end{frame}}
+
+% =====================================================================
+% 2. Problem
+% =====================================================================
+\sources{Sources: \texttt{make persona} (case CS-2026-200285) · docs/tbc\_resolved.md §6 · docs/model\_evaluation.md §4 · POL-COLL-001, POL-COLL-004}
+\begin{frame}{The problem: the incumbent can't see what Lin Wei told us}
+\framesubtitle{One customer, five systems, no shared ID, so agents miss hardship and pick the wrong action}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.46\textwidth}
+\begin{callout}
+  {\color{navy}\bfseries Lin Wei}\enspace{\scriptsize\color{muted}a real customer in the release}\\[1.5mm]
+  Personal loan \hl{97 days past due}, \$2,026.32 overdue, 1 of 2 promises to pay broken.\\[1.5mm]
+  On a call on 26 Sep she said:\\
+  {\itshape ``I can't pay the whole thing. My shifts at [employer] got cut back in Apr.''}\\[1.5mm]
+  Her salary credits are \hl{down 100\%}; the last one arrived on 24 Jul.\\[1.5mm]
+  {\color{alert}\bfseries Incumbent rules engine:} \texttt{call\_evening}, i.e.\ call her and ask for payment.
+\end{callout}
+\end{column}
+\begin{column}{0.51\textwidth}
+\begin{panel}{Why the current process gets this wrong}
+\begin{itemize}\setlength{\itemsep}{1mm}
+  \item \textbf{31 tables, 5 systems} (CRM, cards, lending, core banking, collections) and \textbf{no shared customer ID}: her call, her pay and her loans never meet.
+  \item In clear hardship the incumbent asks for payment in \textbf{88.6\%} of cases; policy says offer a hardship option first (POL-COLL-004 §4.2).
+  \item Contact rules are easy to break: \textbf{3 calls in 7 days} (POL-COLL-001 §5.2); a cease request stops calls but not letters (§5.4).
+\end{itemize}
+\end{panel}
+\vspace{0.5mm}
+\begin{panel}{What success means}
+Business metric: the \textbf{30-day cure rate} (case back to current); across the book \textbf{46.36\%} of 367,229 cases.
+Hard rules: plain-English reasons, a person reviews every action, no protected attributes, flag hardship.
+\end{panel}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+% 3. Solution and architecture
+% =====================================================================
+\sources{Sources: docs/architecture.png (full diagram) · README.md §2–3 · PROJECT\_PLAN.md §7}
+\begin{frame}{Compass: four layers and one golden thread}
+\framesubtitle{Messy rows → one customer → features → an explained action → a person decides → logged}
+\centering\vspace*{5mm}
+\begin{tikzpicture}[
+  box/.style={draw=light,fill=white,rounded corners=2mm,line width=0.6pt,align=center,font=\scriptsize,
+              minimum height=1.6cm,text width=2.5cm,inner sep=1mm},
+  arr/.style={-{Stealth[length=2mm]},blue,line width=0.9pt},
+  node distance=0.33cm]
+  \node[box,fill=pale] (src) {\textcolor{navy}{\textbf{Sources}}\\31 tables, 5 systems\\calls, notes, policies\\no shared ID};
+  \node[box,right=of src] (l1) {\textcolor{navy}{\textbf{L1 Golden customer}}\\3-pass ID matching\\41 quality checks\\contract gate};
+  \node[box,right=of l1] (l3) {\textcolor{navy}{\textbf{L3 Features}}\\59 features,\\one definition\\text from calls, notes\\hardship radar};
+  \node[box,right=of l3] (l4) {\textcolor{navy}{\textbf{L4 Decide}}\\guardrails first\\calibrated models\\value optimiser\\plain-English reasons};
+  \node[box,right=of l4,draw=blue,line width=1pt] (hr) {\textcolor{navy}{\textbf{A person decides}}\\approve, modify or\\override, with a reason\\→ decision log};
+  \draw[arr] (src)--(l1); \draw[arr] (l1)--(l3); \draw[arr] (l3)--(l4); \draw[arr] (l4)--(hr);
+  \node[box,below=0.5cm of l3,text width=9.4cm,minimum height=0.9cm] (l2)
+    {\textcolor{navy}{\textbf{L2 Ask}}\enspace plain-English questions over the customer record and our recommendations:\\
+     certified metrics compiled to SQL without AI · policy answers with citations · unsafe questions refused};
+  \draw[arr] (l1.south) -- (l1.south |- l2.north);
+  \draw[arr] (l4.south) -- (l4.south |- l2.north);
+  \node[fill=mist,rounded corners=2mm,below=0.32cm of l2,minimum width=14.6cm,align=center,font=\scriptsize,inner sep=1.6mm]
+    {\textcolor{navy}{\textbf{Shared trust layer:}} LLM gateway (masks personal details, logs every call) · roles and masking · audit logs · fairness · model cards};
+\end{tikzpicture}\\[5mm]
+\begin{minipage}{0.95\textwidth}\centering\footnotesize
+One DuckDB file and one Streamlit app with 5 roles: agent, team lead, analyst, data scientist, auditor.\\
+Every LLM step has a rule or template fallback; every customer-affecting action waits for a person.
+\end{minipage}
+\end{frame}
+
+% =====================================================================
+% 4. Layer 1
+% =====================================================================
+\sources{Sources: governance/identity\_match\_report.md · governance/dq\_report.md · governance/data\_contract\_c360.yaml · ops.contract\_runs}
+\begin{frame}{Layer 1: five systems become one trustworthy customer}
+\framesubtitle{Exact keys checked against identity → Splink matching → clusters validated pair by pair → people decide the rest}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.42\textwidth}
+\begin{panel}{Matching quality, against truth the matcher never sees}
+{\scriptsize Recall of 5,940 labelled duplicate pairs (\%)}\\[-1mm]
+\begin{tikzpicture}
+\begin{axis}[compassbars,xbar,point meta=x,width=\linewidth,height=2.55cm,xmin=88,xmax=102.5,bar width=6.5pt,
+  symbolic y coords={Final golden IDs,After Splink,Exact keys only},ytick=data,
+  y tick label style={font=\scriptsize},xtick=\empty,/pgf/number format/.cd,fixed,fixed zerofill,precision=2,assume math mode=true]
+\addplot[fill=sky,draw=none] coordinates {(94.41,Exact keys only) (99.31,After Splink) (99.46,Final golden IDs)};
+\end{axis}
+\end{tikzpicture}
+\begin{itemize}\setlength{\itemsep}{0.2mm}\scriptsize
+  \item \hl{99.5\%} auto-merge precision on 18,441 pairs (target 98\%)
+  \item \textbf{1,279,547} golden IDs; \textbf{100\%} of accounts link to exactly one
+  \item 0 customers mix incompatible identities; 1,999 pairs wait for a person
+  \item Households and co-borrowers are linked, never merged
+\end{itemize}
+\end{panel}
+\end{column}
+\begin{column}{0.555\textwidth}
+\begin{panel}{What we found in the data, and how it is handled}
+\scriptsize\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\linewidth}{@{}L r@{}}
+\toprule
+\textbf{Issue → handling} & \textbf{Records} \\ \midrule
+The bank's account→CRM map points at a different person → link rejected, kept for audit & 46,901 \\
+Deposit CIFs lost leading zeros → re-padded; bureau matches 495K → 580K & 156,837 \\
+Channel column renamed mid-stream (REL-0926) hid calls from the 3-in-7 cap → repaired & 19,463 \\
+Card phones masked (\texttt{587440xxx35}) → matched as a wildcard pattern & 384,422 \\
+Do-Not-Call List read as do-not-contact blocked customers → fixed per POL-COLL-001 §5.3 & 29\% \\
+\bottomrule
+\end{tabularx}\\[0.5mm]
+{\scriptsize 41 checks in total; a row is dropped only into quarantine, with the reason.}
+\end{panel}
+\vspace{0.3mm}
+\begin{callout}
+\textbf{Contract gate} (DC-COLL-360, 9 rules): published only if every critical rule passes.
+\hl{5 of 5} deliberately broken builds stopped: 4 blocked, 1 schema change held for a person's approval.
+\end{callout}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+% 5. Layer 2
+% =====================================================================
+\sources{Sources: docs/layer2.md · benchmark/dev\_scores.json · benchmark/answers/benchmark\_questions\_answers.csv · docs/demo\_script.md}
+\begin{frame}{Layer 2: ask in plain English, see the SQL or the source}
+\framesubtitle{The LLM plans; certified formulas write the SQL; a guard checks it; answers quote only numbers in the result}
+\centering
+\begin{tikzpicture}[chip/.style={fill=pale,rounded corners=1.5mm,font=\scriptsize,text=navy,inner sep=1.3mm,
+  minimum height=0.75cm,text width=2.35cm,align=center},
+  arr/.style={-{Stealth[length=1.6mm]},sky,line width=0.8pt},node distance=0.3cm]
+  \node[chip] (a) {\textbf{Rule pre-check}\\\tiny protected · bulk PII · legal};
+  \node[chip,right=of a] (b) {\textbf{LLM router}\\\tiny metric · SQL · policy · refuse};
+  \node[chip,right=of b] (c) {\textbf{Planner → compiler}\\\tiny 15 certified metrics, no AI};
+  \node[chip,right=of c] (d) {\textbf{sqlglot guard}\\\tiny SELECT only · role allow-list};
+  \node[chip,right=of d] (e) {\textbf{Answer + check}\\\tiny SQL · as-of · caveats · audit};
+  \draw[arr] (a)--(b); \draw[arr] (b)--(c); \draw[arr] (c)--(d); \draw[arr] (d)--(e);
+\end{tikzpicture}\\[1.5mm]
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.56\textwidth}
+\begin{panel}{Three questions, answered live (analyst role)}
+\scriptsize
+\textbf{``What is the 30-day cure rate for personal loans?''}\\
+→ \hl{35.68\%} of 52,259 cases, as of 28 Sep 2026, with the compiled SQL and a label-maturity caveat\\[1.2mm]
+\textbf{``What must an agent do before asking a customer in hardship for payment?''}\\
+→ offer an eligible hardship option first, citing \hl{POL-COLL-004 §4.2}; superseded versions are flagged\\[1.2mm]
+\textbf{``Do newcomers to Canada default more?''}\\
+→ \textcolor{alert}{\bfseries refused}: a protected ground (POL-COLL-004 §4.6), with a fair question to ask instead
+\end{panel}
+\end{column}
+\begin{column}{0.41\textwidth}
+\begin{panel}{Benchmark: 21 dev questions, leave-one-out}
+\begin{tikzpicture}
+\begin{axis}[compassbars,xbar,point meta=x,width=\linewidth,height=2.9cm,xmin=0,xmax=1.22,bar width=5.5pt,
+  symbolic y coords={free-form SQL,metric,policy,call summary,refusal},ytick=data,
+  y tick label style={font=\scriptsize},xtick=\empty,/pgf/number format/.cd,fixed,fixed zerofill,precision=2,assume math mode=true]
+\addplot[fill=sky,draw=none] coordinates {(0.755,free-form SQL) (0.99,metric) (1.0,policy) (1.0,call summary) (1.0,refusal)};
+\end{axis}
+\end{tikzpicture}\\[-1mm]
+\scriptsize Overall \hl{0.972}; 0.78 with the LLM switched off. Compiled metric SQL matches \textbf{10 of 10} released dev
+numbers exactly. 6 of 35 released questions are refused on purpose.\\
+{\tiny\color{muted}Score is our approximation of the rubric, not the official scorer.}
+\end{panel}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+% 6. Layer 3
+% =====================================================================
+\sources{Sources: features/registry.yaml · docs/note\_classifier\_eval.md · ops.text\_feature\_eval · features.hardship\_radar · tests/test\_feature\_store.py}
+\begin{frame}{Layer 3: one feature definition, from numbers and from words}
+\framesubtitle{The same SQL builds the point-in-time training table and the live table; text features keep their evidence}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.315\textwidth}
+\begin{panel}{Feature store}
+\begin{itemize}\setlength{\itemsep}{0.6mm}\scriptsize
+  \item \hl{59 features in 9 groups}: 7 structured, 2 from text (calls, agent notes)
+  \item Same SQL offline and online; parity test: \hl{0 mismatches}
+  \item Point-in-time: a feature sees only data recorded before the decision date (leakage test)
+  \item The registry \textbf{refuses} protected attributes and proxies
+  \item Drift per feature (PSI) on the Trust page
+\end{itemize}
+\end{panel}
+\end{column}
+\begin{column}{0.345\textwidth}
+\begin{panel}{Text signals vs 500 human labels each}
+\begin{tikzpicture}
+\begin{axis}[compassbars,xbar,point meta=x,width=\linewidth,height=3.1cm,xmin=0.85,xmax=1.06,bar width=6pt,
+  symbolic y coords={notes: hardship recall,notes: macro-F1,calls: hardship recall,calls: macro-F1},ytick=data,
+  y tick label style={font=\tiny},xtick=\empty]
+\addplot[fill=sky,draw=none] coordinates {(0.966,notes: hardship recall) (0.979,notes: macro-F1) (1.000,calls: hardship recall) (0.982,calls: macro-F1)};
+\end{axis}
+\end{tikzpicture}\\
+\scriptsize Every call signal keeps the exact turn and second it came from. Rules decide every call; an LLM check on
+225 ambiguous calls was limited by the free-tier quota.
+\end{panel}
+\end{column}
+\begin{column}{0.30\textwidth}
+\begin{panel}{Hardship radar, open cases}
+\scriptsize\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\linewidth}{@{}L r@{}}
+clear & 39,298 \\
+possible & 8,382 \\
+none & 48,320 \\ \midrule
+\textbf{contradictions → a person} & \textbf{934} \\
+\end{tabularx}\\[0.8mm]
+{\tiny Contradiction: what the customer said and what their income shows disagree.}
+\end{panel}
+\vspace{0.3mm}
+\begin{callout}
+\scriptsize\textbf{Lin Wei:} clear, reduced income. Evidence: the call turn at 34.3 s, agent note \texttt{N-2537829}, payroll −100\%. All three agree.
+\end{callout}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+% 7. Layer 4
+% =====================================================================
+\sources{Sources: docs/model\_evaluation.md §1–2 · gold.nba\_recommendations · decisioning/rules.py, optimise.py · app/decisions.py · ops.monitoring}
+\begin{frame}{Layer 4: guardrails first, then the best action, then a person}
+\framesubtitle{Policy decides what is allowed; models rank what is left; every action carries its reasons}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.31\textwidth}
+\begin{panel}{Models vs the incumbent, same cases}
+\begin{tikzpicture}
+\begin{axis}[compassbars,ybar,point meta=y,width=\linewidth,height=3.35cm,ymin=0.5,ymax=1.08,bar width=8pt,
+  symbolic x coords={Cure 30d,Promise break},xtick=data,enlarge x limits=0.5,
+  x tick label style={font=\scriptsize,align=center,text width=1.2cm},ytick=\empty,
+  nodes near coords style={font=\tiny\bfseries,color=navy},
+  legend style={font=\tiny,draw=none,at={(0.5,1.0)},anchor=south,legend columns=2}]
+\addplot[fill=blue,draw=none] coordinates {(Cure 30d,0.871) (Promise break,0.954)};
+\addplot[fill=grey,draw=none] coordinates {(Cure 30d,0.712) (Promise break,0.695)};
+\legend{Compass,Incumbent}
+\end{axis}
+\end{tikzpicture}\\
+{\tiny AUC on 68,299 cases at case open and 32,869 promises. The incumbent scores a median 15 days later, which favours it.}\\[0.8mm]
+{\scriptsize Today: \hl{0} contact-cap breaches and \hl{0} contacts despite a cease request or no consent in 96,000 recommendations.}
+\end{panel}
+\end{column}
+\begin{column}{0.345\textwidth}
+\begin{panel}{How an action is chosen}
+\begin{enumerate}\setlength{\itemsep}{0.15mm}\scriptsize
+  \item \textbf{Early exits}: dispute, insolvency, deceased, legal hold
+  \item \textbf{Guardrails}: consent, cease, 3-in-7 cap, hours, representatives
+  \item \textbf{Hardship first}: possible or clear → a hardship programme (A4) or a specialist
+  \item \textbf{Value} = uplift × reach in the best time slot × overdue − cost − fatigue, over actions A0–A7
+  \item \textbf{Reasons}: top-3 drivers in plain English, guardrails fired, why the runner-up lost; LLM wording is fact-checked
+  \item \textbf{A person} approves, modifies or overrides with a reason; the approval tier depends on the action
+\end{enumerate}
+\end{panel}
+\end{column}
+\begin{column}{0.315\textwidth}
+\begin{callout}
+\scriptsize
+{\color{navy}\bfseries Lin Wei, case CS-2026-200285}\\[1mm]
+\textbf{Recommended: A4}, a hardship programme: \textbf{loan term extension} (HP-LOAN-EXT), by call, 17:00–21:00\\[1mm]
+\textbf{Why:} an agent note recorded hardship recently · payroll −100\% vs the previous 3 months · 0 new credit inquiries\\[1mm]
+\textbf{Runner-up:} escalate (A7); policy puts the hardship offer first\\[1mm]
+\textbf{Approval:} hardship-specialist level; the team lead decides, and it is logged\\[1mm]
+{\color{alert}\textbf{Incumbent:} call and ask for payment}
+\end{callout}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+% 8. Business value
+% =====================================================================
+\sources{Sources: docs/model\_evaluation.md §3–5 · governance/model\_cards/nba\_policy.md}
+\begin{frame}{Business value: fewer contacts, hardship done right}
+\framesubtitle{Measured on the bank's own randomised test cells (inverse-propensity weighting), not just observational data}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.53\textwidth}
+\begin{panel}{30-day cure rate under each policy (32,066 randomised hold-out cases)}
+\scriptsize\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{@{}L c c r@{}}
+\toprule
+\textbf{Policy} & \textbf{Cure 30d} & \textbf{95\% CI} & \textbf{Contacted} \\ \midrule
+Contact everyone & 0.266 & 0.260–0.271 & 100\% \\
+Contact no one & 0.251 & 0.232–0.272 & 0\% \\
+\rowcolor{pale}\textbf{Compass} & \textbf{0.263} & 0.250–0.277 & \textbf{61.4\%} \\
+\bottomrule
+\end{tabularx}\\[1.2mm]
+\textbf{Value per month} = Δcure × cases/month × overdue at entry − Δcontact cost × cases/month\\[0.5mm]
+{\tiny 32,073 new cases a month · \$330.78 average overdue at entry · \$0.77 contact cost per contacted case}
+\end{panel}
+\vspace{0.3mm}
+\begin{callout}
+\scriptsize\textbf{Next:} a champion–challenger test on \textbf{20\%} of new cases, judged on 30-day cure, with complaints,
+cap breaches and promises kept as guardrails.
+\end{callout}
+\end{column}
+\begin{column}{0.44\textwidth}
+\kpi{\$9,507 / month}{contact cost saved: 38.6\% fewer cases contacted, while the cure rate changes by −0.3 points (95\% CI −1.7 to +1.2, not different from zero)}
+\vspace{0.3mm}
+\begin{panel}{Customers in clear hardship (31,480 scored cases)}
+\scriptsize\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{@{}L r r@{}}
+ & \textbf{Incumbent} & \textbf{Compass} \\ \midrule
+Asked for payment & \textcolor{alert}{88.6\%} & \textbf{0\%} \\
+Hardship programme or specialist & 11.4\% & \textbf{100\%} \\
+\end{tabularx}
+\end{panel}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+% 9. Responsible AI and innovation
+% =====================================================================
+\sources{Sources: config/protected\_columns.yaml · governance/fairness\_report.md · llm/gateway.py · features.hardship\_radar · CHECKLIST.md final audit}
+\begin{frame}{Responsible AI, and what is new}
+\framesubtitle{The safe thing is the default, enforced in code and tests rather than left to the person using the app}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.485\textwidth}
+\begin{panel}{Safeguards that always hold}
+\scriptsize\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}K{2.15cm} L@{}}
+No protected grounds & 12 protected columns and 25 proxies refused by the feature registry; the SQL guard blocks protected columns; an age proxy was removed \\
+Fairness & 53 four-fifths checks, \textbf{50 pass}; the open gap is reported with its mitigation \\
+Human review & on all 96,000 recommendations; approve, modify and override need a reason \\
+LLM gateway & personal details masked before every call; model, prompt version and cost logged \\
+Audit trail & decisions, questions, LLM calls and contract runs are all logged \\
+\end{tabularx}
+\end{panel}
+\end{column}
+\begin{column}{0.485\textwidth}
+\begin{panel}{What is new}
+\scriptsize\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}K{2.15cm} L@{}}
+Hardship radar & none, possible or clear from calls, notes and income, with evidence ids \\
+Contradiction detector & when words and money disagree, a person decides (934 open cases) \\
+Guardrails before models & policy decides what is allowed; models only rank what is left \\
+Explanation fact-checker & LLM wording is rejected if it adds a number or a protected word \\
+Contract gate & a bad golden-record build never reaches users \\
+\end{tabularx}
+\end{panel}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+% 10. What changed, what's next, team
+% =====================================================================
+\sources{Sources: README.md §4, §7 · PROJECT\_PLAN.md §4 · git history · \texttt{make check}}
+\begin{frame}{What changed from our design, what's next, and who built it}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.38\textwidth}
+\begin{panel}{Changed from the design, and why}
+\begin{itemize}\setlength{\itemsep}{0.3mm}\scriptsize
+  \item Hosted Gemini behind a masking gateway, not a local model: synthetic data, hours saved
+  \item In-repo feature registry, not Feast or Redis; plain SQL, not dbt
+  \item Notes classifier trained on the 500 labels; no LLM labelling (free-tier quota)
+  \item Voice features \textbf{cut}: few recordings, and a risk of standing in for accent
+  \item Identity in 3 passes: Splink alone merged households (78\% precision)
+  \item The Do-Not-Call List does not block collection calls (POL-COLL-001 §5.3)
+  \item Results reported as measured, including where cure does not move
+\end{itemize}
+\end{panel}
+\end{column}
+\begin{column}{0.25\textwidth}
+\begin{panel}{What's next}
+\begin{itemize}\setlength{\itemsep}{0.3mm}\scriptsize
+  \item Champion–challenger on 20\% of new cases
+  \item Local small model for masking and search
+  \item Monthly recalibration; drift triggers re-training
+  \item Independent model validation (OSFI E-23 style)
+  \item Staffing gaps: 15.7\% of cases have no assigned agent
+\end{itemize}
+\end{panel}
+\end{column}
+\begin{column}{0.33\textwidth}
+\begin{panel}{Team Richie Rich}
+\scriptsize\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}K{1.35cm} L@{}}
+Rohan & Layer 1: ingest, identity matching, golden record, contract gate; README \\
+Deepraj & Layer 2: Ask, SQL guard, benchmark \\
+Aman & Layers 3–4: features, models, decisions, fairness \\
+Divyansh & App, roles and masking, LLM gateway, Trust page \\
+\end{tabularx}\\[1mm]
+{\tiny 128 commits from all four · 589 tests in \texttt{make check} · fresh-clone build tested}
+\end{panel}
+\end{column}
+\end{columns}
+\end{frame}
+
+\end{document}

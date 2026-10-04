@@ -39,3 +39,6 @@ tmp_*/
 
 # --- Layer 3-4 export restored from the data-exports branch (decisioning/publish_exports.py) ---
 exports/
+
+# LaTeX build output for the deck (the PDF itself is docs/deck.pdf)
+docs/deck/build/
