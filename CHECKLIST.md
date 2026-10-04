@@ -480,7 +480,7 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 
 ## Submission (R)
 
-- [ ] **SUB-01** · Sun 20:15 — Benchmark CSV (all released + extra questions) committed · *needs: L2-14*
+- [ ] **SUB-01** · Sun 20:15 — Benchmark CSV (all released + extra questions) committed **at exactly `submission/benchmark_answers.csv`** (organisers' rule) · *needs: L2-14* — path ready (R, Sun 17:30): `make benchmark` now writes there; seeded with the current 35-answer system run, validated against the template
 - [ ] **SUB-02** · Sun 20:30 — Final commit, tag `v1.0-submission`, pushed and visible on GitHub · *needs: SUB-01, GOV-04 final*
 - [ ] **SUB-03** · Sun 20:30 — Organisers added as collaborators · *needs: organiser instructions*
 - [ ] **SUB-04** · Sun 20:50 — Form submitted (repo, video link, deck PDF); confirmation screenshot saved · *needs: SUB-02, STORY-02, STORY-03* · fill the form with placeholders by Sun 18:00
@@ -507,7 +507,7 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 - [x] `docs/architecture.png` / `.pdf` matches what we built — **verified by R, Sun 14:40:** shows the 3 identity passes, the gate on DC-COLL-360 Q1–Q9, notes classifier without LLM labels (C6), voice cut (C7), hardship routing and every human-review point as built
 - [x] `governance/data_contract_c360.yaml` present and used by the gate — **verified by R, Sun 14:40:** DC-COLL-360 v0.10.0, 54 columns, Q1–Q9; `pipelines/gold/run.py` loads it and `gate.py` runs its rules on every `make gold` (`ops.contract_runs`)
 - [x] `governance/dq_report.md` lists each issue, records affected, handling — **verified by R, Sun 14:40:** generated from `ops.dq_results`: every check with records affected, records checked, % and handling, plus the narrative
-- [ ] `benchmark/answers/*.csv` final
+- [ ] `submission/benchmark_answers.csv` final (exact path and template format required by the organisers; released + 15 extra questions)
 - [x] No data, `.duckdb`, `.env` or keys committed (`git ls-files | grep -E "data/|\.duckdb|\.env$"` returns nothing) — **verified by R, Sun 14:40:** returns nothing; no key-like string (Gemini / Anthropic / OpenAI patterns, `LLM_API_KEY=` values) anywhere in the full history; largest tracked file is the architecture PNG (0.8 MB)
 - [x] All four members have commits in the history — **verified by R, Sun 14:40:** Aman 33, Deepraj 14, Divyansh 40, Rohan 36
 

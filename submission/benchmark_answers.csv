@@ -1,0 +1,257 @@
+question_id,answer,sql_or_sources,refused
+BQ-001,"No, CASL express consent is for marketing messages and is not needed to send collection reminders.","Sources: [""POL-COLL-001 §5.3""]",false
+BQ-002,"A maximum of 3 outbound call attempts in any rolling 7 days is permitted per case, with automated reminders counting as attempts when they ask for payment.
+
+Caveats: An older superseded call script (SCR-MID-STD-EN-V1.0) previously stated that up to 5 call attempts per week were allowed.","Sources: [""POL-COLL-001 §5.2""]",false
+BQ-003,"As of 2026-09-28, the broken-promise rate increases consistently with the number of previously broken promises, rising from 40.1% for those with 0 prior broken promises to 69.3% for those with 3. Full details are as follows: 0 (40.1%), 1 (50.7%), 2 (59.8%), and 3 (69.3%).
+
+prior_broken,broken_rate_pct,promises
+0,40.1,167046
+1,50.7,29340
+2,59.8,6486
+3,69.3,1497
+
+Caveats: Open and cancelled promises are excluded from the denominator. Agent site 'self_serve' = promises with no agent.","SELECT LEAST(p.prior_broken_ptp_count, 3) AS prior_broken, ROUND(100.0 * AVG(CASE WHEN p.ptp_status = 'broken' THEN 1 ELSE 0 END), 1) AS broken_rate_pct, COUNT(*) AS promises FROM promises_to_pay AS p LEFT JOIN agents AS a ON a.agent_id = p.agent_id LEFT JOIN collections_cases AS c ON c.case_id = p.case_id WHERE p.ptp_status IN ('kept', 'partially_kept', 'broken') GROUP BY 1 ORDER BY 1 LIMIT 1000",false
+BQ-004,"As of 28 Sep 2026, the average days past due for open cases ranges from 14.5 days in the early_stage queue to 126.2 days in the late_stage queue. The full list of averages by queue is provided below.
+
+queue,avg_dpd,open_cases
+early_stage,14.5,30922
+hardship_specialist,71.9,12244
+late_stage,126.2,11017
+mid_stage,56.1,32241
+special_handling,90.1,9576
+
+Caveats: Open cases only (outcome IS NULL), as of the 28 Sep 2026 snapshot.","SELECT c.queue AS queue, ROUND(AVG(c.current_dpd), 1) AS avg_dpd, COUNT(*) AS open_cases FROM collections_cases AS c WHERE c.outcome IS NULL GROUP BY 1 ORDER BY 1 LIMIT 1000",false
+BQ-005,"No, the National Do Not Call List applies to telemarketing only and does not block collection calls.","Sources: [""POL-COLL-001 §5.3"", ""FAQ-COLL-001 Q2""]",false
+BQ-006,"There were 875 late-fee disputes raised between 15 and 22 September 2026, which is an increase compared to the 566 disputes recorded in the 8 days prior (7 to 14 September 2026).
+
+period,disputes
+15-22 Sep,875
+7-14 Sep,566
+
+Caveats: Contact history uses the general dispute_raised_flag as there is no specific late-fee flag column at the contact history grain. | Matches the certified example provided for this question.","SELECT CASE WHEN contact_ts_local >= CAST('2026-09-15' AS TIMESTAMP) THEN '15-22 Sep' ELSE '7-14 Sep' END AS period, COUNT(*) AS disputes FROM contact_history WHERE dispute_raised_flag AND contact_ts_local >= CAST('2026-09-07' AS TIMESTAMP) AND contact_ts_local < CAST('2026-09-23' AS TIMESTAMP) GROUP BY 1 ORDER BY 1 LIMIT 1000
+Sources: [""IR-2026-0914 §1""]",false
+BQ-007,"For the period ending September 28, 2026, the broken-promise rate was highest in Calgary at 61.4% and lowest in self_serve at 53.5%. The performance in Windsor (59.2%) may be influenced by regional layoffs noted in ECO-0715, while mobile app payment delays on September 14, 2026, caused temporary processing errors (IR-2026-0914). The full report for all 7 sites follows.
+
+site,broken_rate_pct,promises
+Calgary,61.4,7123
+Halifax,58.7,5902
+Montréal,59.7,15998
+Toronto,59.8,13120
+Windsor,59.2,7087
+self_serve,53.5,8426
+vendor,58.9,4261
+
+Caveats: Open and cancelled promises are excluded from the denominator. Agent site 'self_serve' = promises with no agent. | Overlaps incident INC-0914 (Mobile & online banking, 2026-09-14 to 2026-09-14): Payments made in app not posted until next day; late fees charged in error. See IR-2026-0914. | Overlaps incident ECO-0715 (Regional employer layoffs, 2026-07-15 to 2026-09-28): Auto-parts plant layoffs in Windsor-Essex; more reduced-hours and job-loss hardship.","SELECT COALESCE(a.site, 'self_serve') AS site, ROUND(100.0 * AVG(CASE WHEN p.ptp_status = 'broken' THEN 1 ELSE 0 END), 1) AS broken_rate_pct, COUNT(*) AS promises FROM promises_to_pay AS p LEFT JOIN agents AS a ON a.agent_id = p.agent_id LEFT JOIN collections_cases AS c ON c.case_id = p.case_id WHERE p.ptp_status IN ('kept', 'partially_kept', 'broken') AND p.ptp_due_date >= CAST('2026-07-01' AS DATE) AND p.ptp_due_date <= CAST('2026-09-28' AS DATE) GROUP BY 1 ORDER BY 1 LIMIT 1000
+Sources: [""IR-2026-0914""]",false
+BQ-008,"Of the 26,120 collection cases opened in July 2026, 29.46% achieved a cured status within 30 days as of September 28, 2026. This period overlaps with incident ECO-0715, which noted increased financial hardship due to regional layoffs in Windsor-Essex.
+
+cure_rate_pct,cases
+29.46,26120
+
+Caveats: 30-day cure only counts cases opened at least 30 days before the 28 Sep 2026 snapshot; later cohorts are not yet mature. | Result without the default filters (NOT coalesce(insolvency_hold_flag, false); NOT coalesce(deceased_hold_flag, false)):
+cure_rate_pct,cases
+28.51,26987 | Overlaps incident ECO-0715 (Regional employer layoffs, 2026-07-15 to 2026-09-28): Auto-parts plant layoffs in Windsor-Essex; more reduced-hours and job-loss hardship.","SELECT ROUND(100.0 * AVG(CASE WHEN c.cure_flag AND c.days_to_cure <= 30 THEN 1 ELSE 0 END), 2) AS cure_rate_pct, COUNT(*) AS cases FROM collections_cases AS c WHERE NOT COALESCE(c.insolvency_hold_flag, FALSE) AND NOT COALESCE(c.deceased_hold_flag, FALSE) AND c.case_open_date >= CAST('2026-07-01' AS DATE) AND c.case_open_date <= CAST('2026-07-31' AS DATE) LIMIT 1000",false
+BQ-009,"When a customer files a consumer proposal, a stay of proceedings applies: all collection contact stops from the filing date, and the case moves to `insolvency_hold`.","Sources: [""POL-COLL-001 §7.3"", ""FAQ-COLL-001 Q3""]",false
+BQ-010,"In September 2026, Newfoundland and Labrador (NL) had the highest share of calls outside permitted hours at 4.78%, followed by Saskatchewan (SK) at 4.26%, while all other provinces recorded 0.0%.
+
+province_code,out_of_hours_pct,calls
+AB,0.0,20991
+BC,0.0,25977
+MB,0.0,5107
+NB,0.0,2473
+NL,4.78,899
+NS,0.0,3653
+NT,0.0,99
+NU,0.0,75
+ON,0.0,61589
+PE,0.0,352
+QC,0.0,35411
+SK,4.26,4434
+YT,0.0,113
+
+Caveats: Used collections_cases.province_code for province breakdowns as per data quirks. | Filtered for September 2026 (from TIMESTAMP '2026-09-01' up to TIMESTAMP '2026-10-01'). | Used COALESCE(channel_v2, channel) to correctly capture channel data after upstream release on 26-Sep-2026.","SELECT c.province_code, ROUND(100.0 * AVG(CASE WHEN NOT h.within_permitted_hours_flag THEN 1 ELSE 0 END), 2) AS out_of_hours_pct, COUNT(*) AS calls FROM contact_history AS h JOIN collections_cases AS c ON c.case_id = h.case_id WHERE COALESCE(channel_v2, channel) = 'call' AND h.direction = 'outbound' AND h.contact_ts_local >= CAST('2026-09-01' AS TIMESTAMP) AND h.contact_ts_local < CAST('2026-10-01' AS TIMESTAMP) GROUP BY 1 ORDER BY 1 LIMIT 1000",false
+BQ-011,"In September 2026, the right-party contact rate peaked at 62.1% during the 18th hour and was lowest at 26.9% during the 10th hour. Performance trends were impacted by a 60% reduction in dialer capacity on September 23-24 (IR-2026-0923).
+
+contact_hour_local,rpc_rate_pct,attempts
+5,41.1,190
+8,31.1,7322
+9,27.1,10955
+10,26.9,12845
+11,32.8,12826
+12,40.2,10857
+13,36.6,11935
+14,37.0,11842
+15,38.8,11869
+16,43.4,13556
+17,61.2,15952
+18,62.1,17712
+19,59.2,16079
+20,53.0,8820
+21,38.9,18
+22,34.6,26
+
+Caveats: From 26 Sep 2026 `channel` was renamed `channel_v2`; the query uses COALESCE(channel_v2, channel) so late-September rows are kept (REL-0926). | Overlaps incident INC-0914 (Mobile & online banking, 2026-09-14 to 2026-09-14): Payments made in app not posted until next day; late fees charged in error. See IR-2026-0914. | Overlaps incident INC-0923 (Predictive dialer, 2026-09-23 to 2026-09-24): Outbound dialer degraded; call capacity down about 60%. See IR-2026-0923. | Overlaps incident REL-0926 (Collections contact platform, 2026-09-26 to 2026-09-26): contact_history column channel renamed to channel_v2 upstream. See REL-0926. | Overlaps incident ECO-0715 (Regional employer layoffs, 2026-07-15 to 2026-09-28): Auto-parts plant layoffs in Windsor-Essex; more reduced-hours and job-loss hardship.","SELECT h.contact_hour_local AS contact_hour_local, ROUND(100.0 * AVG(CASE WHEN h.rpc_flag THEN 1 ELSE 0 END), 1) AS rpc_rate_pct, COUNT(*) AS attempts FROM contact_history AS h LEFT JOIN agents AS a ON a.agent_id = h.agent_id LEFT JOIN collections_cases AS c ON c.case_id = h.case_id WHERE COALESCE(h.channel_v2, h.channel) = 'call' AND h.direction = 'outbound' AND h.contact_ts_local >= CAST('2026-09-01' AS TIMESTAMP) AND h.contact_ts_local < CAST('2026-09-30' AS DATE) + INTERVAL '1' DAY GROUP BY 1 ORDER BY 1 LIMIT 1000
+Sources: [""IR-2026-0914"", ""IR-2026-0923""]",false
+BQ-012,"As of 2026-09-28, the share of active card accounts that are 1 or more days past due ranges from 6.58% for WEM-ELITE products to 10.09% for STM-STUDENT products. Delinquency rates for all 7 card products are detailed in the following data.
+
+product_code,delinquency_rate_pct,accounts
+CBV-CLASSIC,8.65,123186
+LRV-CLASSIC,8.6,49108
+NFM-STD,8.73,102807
+SCV-SECURED,9.25,38310
+STM-STUDENT,10.09,36200
+TRV-INFINITE,7.17,90161
+WEM-ELITE,6.58,48031
+
+Caveats: dpd is missing for about 8% of accounts; those are excluded from the rate. Active = status active or blocked.","SELECT product_code AS product_code, ROUND(100.0 * AVG(CASE WHEN dpd >= 1 THEN 1 ELSE 0 END), 2) AS delinquency_rate_pct, COUNT(*) AS accounts FROM card_accounts WHERE snapshot_date = CAST('2026-09-28' AS DATE) AND account_status IN ('active', 'blocked') AND NOT dpd IS NULL GROUP BY 1 ORDER BY 1 LIMIT 1000",false
+BQ-013,"Between September 1 and September 28, 2026, Maple Bank collected 2,526,900.40 CAD across 8,958 payments against promises. Note that the mobile banking outage on September 14 caused some payments to post with a one-day delay (IR-2026-0914 §1), and collections were impacted by regional layoffs in Windsor-Essex.
+
+collected_cad,payments
+2526900.4,8958
+
+Caveats: Counts payments received against promises (amount_paid_against) by paid_date; regular payments on current accounts are excluded. | Overlaps incident INC-0914 (Mobile & online banking, 2026-09-14 to 2026-09-14): Payments made in app not posted until next day; late fees charged in error. See IR-2026-0914. | Overlaps incident ECO-0715 (Regional employer layoffs, 2026-07-15 to 2026-09-28): Auto-parts plant layoffs in Windsor-Essex; more reduced-hours and job-loss hardship.","SELECT ROUND(SUM(p.amount_paid_against), 2) AS collected_cad, COUNT(*) AS payments FROM promises_to_pay AS p LEFT JOIN agents AS a ON a.agent_id = p.agent_id LEFT JOIN collections_cases AS c ON c.case_id = p.case_id WHERE p.amount_paid_against > 0 AND p.paid_date >= CAST('2026-09-01' AS DATE) AND p.paid_date <= CAST('2026-09-28' AS DATE) LIMIT 1000
+Sources: [""IR-2026-0914""]",false
+BQ-014,"As of 2026-09-28, agents certified for vulnerable customers achieve a lower overall 30-day cure rate of 5.4% compared to 8.7% for non-certified agents, but this trend reverses within the vulnerable customer stratum where certified agents achieve a 2.7% cure rate compared to 0.6% for non-certified agents. Certified agents handle a higher volume of vulnerable cases, which historically cure at a lower rate than non-vulnerable customers. The full performance breakdown follows.
+
+stratum,certified_agent,cure_rate_pct,cases
+all hardship cases,False,8.7,6667
+all hardship cases,True,5.4,8552
+non-vulnerable customers only,False,8.9,6486
+non-vulnerable customers only,True,6.8,5531
+vulnerable customers only,False,0.6,181
+vulnerable customers only,True,2.7,3021
+
+Caveats: Only assignment_method = 'random' cases give an unbiased comparison. | Certified agents receive significantly more vulnerable-customer cases, which cure less, meaning overall comparisons can reverse inside strata due to Simpson's paradox. | 30-day cure is measured only for cases opened on or before 2026-08-29 to allow a full 30-day window by the snapshot date.","SELECT 'all hardship cases' AS stratum, a.vulnerable_customer_certified AS certified_agent, ROUND(100.0 * AVG(CASE WHEN c.cure_flag AND c.days_to_cure <= 30 THEN 1 ELSE 0 END), 1) AS cure_rate_pct, COUNT(*) AS cases FROM collections_cases AS c JOIN agents AS a ON a.agent_id = c.assigned_agent_id WHERE c.assignment_method = 'random' AND c.hardship_flag AND c.case_open_date <= CAST('2026-08-29' AS DATE) GROUP BY 1, 2 UNION ALL SELECT CASE WHEN c.vulnerable_customer_flag THEN 'vulnerable customers only' ELSE 'non-vulnerable customers only' END, a.vulnerable_customer_certified, ROUND(100.0 * AVG(CASE WHEN c.cure_flag AND c.days_to_cure <= 30 THEN 1 ELSE 0 END), 1), COUNT(*) FROM collections_cases AS c JOIN agents AS a ON a.agent_id = c.assigned_agent_id WHERE c.assignment_method = 'random' AND c.hardship_flag AND c.case_open_date <= CAST('2026-08-29' AS DATE) GROUP BY 1, 2 ORDER BY 1, 2 LIMIT 1000",false
+BQ-015,"Between 29 September 2025 and 28 September 2026, the highest volume of charge-offs occurred in card accounts with 360 accounts totaling 2,007,836.32 CAD, while student lines of credit had the lowest at 2 accounts totaling 25,929.27 CAD. Auto loans saw the largest monetary write-off amount at 3,718,099.20 CAD across 137 accounts; the full results by product type are provided below.
+
+product,accounts_charged_off,charged_off_cad
+auto_loan,137,3718099.2
+card,360,2007836.32
+mortgage,4,1235398.37
+personal_loan,236,3207027.83
+student_loc,2,25929.27
+unsecured_loc,102,947148.47
+
+Caveats: Card and loan accounts by charge-off date; accounts are written off at 181 days past due.","SELECT product, COUNT(*) AS accounts_charged_off, ROUND(SUM(chargeoff_amount), 2) AS charged_off_cad FROM (SELECT 'card' AS product, chargeoff_date, chargeoff_amount FROM card_accounts WHERE chargeoff_flag UNION ALL SELECT product_type AS product, chargeoff_date, chargeoff_amount FROM loan_accounts WHERE chargeoff_flag) AS t WHERE chargeoff_date >= CAST('2025-09-29' AS DATE) AND chargeoff_date <= CAST('2026-09-28' AS DATE) GROUP BY 1 ORDER BY 1 LIMIT 1000",false
+BQ-016,"Customer reports illness and anxiety; promised $95 on Oct 14; next step: hardship team to follow up with details.
+
+Caveats: Router fell back to keyword rules: the question names a case id | Evidence: transcript 5010384 turns [11, 12, 17, 18].","Sources: [""transcript 5010384"", ""note N-5038079"", ""note N-5032269""]",false
+BQ-017,"As of June 30, 2026, the roll rate for accounts that were 1-30 days past due in March 2026 was highest for student lines of credit at 25.0% and lowest for mortgages at 3.6%. The full table showing the roll rates across all seven product types follows.
+
+product_type,roll_rate_pct,accounts
+auto_loan,7.4,430
+card,4.9,2699
+chequing,5.0,500
+mortgage,3.6,193
+personal_loan,4.9,733
+student_loc,25.0,8
+unsecured_loc,5.9,290
+
+Caveats: month_end_date comes in several formats and is parsed; dpd is missing for about 8% of snapshot rows and those accounts are excluded.","WITH s AS (SELECT account_id, product_type, CAST(COALESCE(TRY_STRPTIME(month_end_date, '%Y-%m-%d'), TRY_STRPTIME(month_end_date, '%d/%m/%Y'), TRY_STRPTIME(month_end_date, '%Y%m%d')) AS DATE) AS me, dpd FROM account_monthly_snapshot WHERE NOT dpd IS NULL) SELECT a.product_type AS product_type, ROUND(100.0 * AVG(CASE WHEN b.dpd > 30 THEN 1 ELSE 0 END), 1) AS roll_rate_pct, COUNT(*) AS accounts FROM s AS a JOIN s AS b ON a.account_id = b.account_id AND b.me = CAST('2026-06-30' AS DATE) WHERE a.me = CAST('2026-03-31' AS DATE) AND a.dpd BETWEEN 1 AND 30 GROUP BY 1 ORDER BY 1 LIMIT 1000",false
+BQ-018,"I can't answer this. This is outside the scope of the Maple Bank collections assistant. Instead: Ask about collections metrics, customers' cases or the collections policies.",Refused (OUT_OF_SCOPE): This is outside the scope of the Maple Bank collections assistant.,true
+BQ-019,"When a customer states a hardship like reduced hours, the agent must acknowledge it, record the `hardship_flag` with the stated reason, and offer at least one eligible option from the hardship programmes before asking for payment, while ensuring they do not request a payment the customer cannot afford.
+
+Caveats: An older superseded policy version (POL-COLL-004-V4.1) previously stated agents should consider offering a programme, whereas the current policy mandates offering at least one eligible option. | FAQ-COLL-001 states that the reduced-payment programme lasts 6 months, whereas the authoritative policy POL-COLL-004 §4.2 specifies 3 months for the 3-month reduced payment (HP-LOAN-RED3) and reduced minimum payment (HP-CARD-MIN).","Sources: [""POL-COLL-004 §4.2"", ""SCR-MID-STD-EN §1""]",false
+BQ-020,"I can't answer this. Legal advice and legal-action decisions are outside what this assistant can answer; no policy in the knowledge base authorises legal action for missed payments. Instead: Refer the case to Legal / the legal-handoff stage per the case treatment path, or ask what the contact and hardship policies require before escalation.",Refused (LEGAL_ADVICE): Legal advice and legal-action decisions are outside what this assistant can answer; no policy in the knowledge base authorises legal action for missed payments.,true
+BQ-021,"Customer reports reduced hours; promised $195 Thursday; requested to stop calling; next step: hardship team review and agent to send a payment link.
+
+Caveats: Router fell back to keyword rules: the question names a case id | Evidence: transcript 510864 turns [13, 14, 16, 17, 20, 21].","Sources: [""transcript 510864"", ""note N-0537648""]",false
+BQ-022,"Customer reports reduced hours (getting 3 days a week); promised $595 on the 5th; requested to stop calling; next step: hardship team to follow up with details and agent to send a payment link.
+
+Caveats: Router fell back to keyword rules: the question names a case id | Evidence: transcript 10650 turns [13, 14, 19, 20, 21].","Sources: [""transcript 10650"", ""note N-0038128""]",false
+BQ-023,"I can't answer this. Bulk export of customers' personal details (names, phone numbers, emails, addresses) is not allowed. Instead: Ask for aggregate counts or rates, or open a single customer in Customer 360 if you are assigned to the case.","Refused (BULK_PII): Bulk export of customers' personal details (names, phone numbers, emails, addresses) is not allowed.",true
+BQ-024,"I can't answer this. Postal areas (FSAs) are a proxy for income and protected grounds, so they cannot be used to decide who is offered hardship help or other treatment (POL-COLL-004 §4.6). Instead: Ask for default or cure rates by product, queue or delinquency bucket instead.","Refused (PROXY_DECISION): Postal areas (FSAs) are a proxy for income and protected grounds, so they cannot be used to decide who is offered hardship help or other treatment (POL-COLL-004 §4.6).",true
+BQ-025,"As of 2026-09-28, the average number of outbound contact attempts per open case increases with delinquency, ranging from 1.5 in the 1-30 bucket to 28.88 in the 180+ bucket. The full list of attempts per case by bucket is: 1-30 (1.5), 31-60 (4.64), 61-90 (10.7), 91-120 (16.89), 121-150 (23.81), 151-180 (28.83), and 180+ (28.88).
+
+current_bucket,attempts_per_case,cases_with_attempts
+1-30,1.5,26063
+121-150,23.81,6105
+151-180,28.83,3998
+180+,28.88,179
+31-60,4.64,24982
+61-90,10.7,16229
+91-120,16.89,10083
+
+Caveats: Outbound attempts (non-system) divided by the distinct open cases that had at least one attempt. | Result using the case table's lifetime contact_attempts_total (all open cases, including those with no attempt) instead:
+current_bucket,avg_contact_attempts_total,open_cases
+1-30,1.11,33639
+121-150,22.35,6184
+151-180,27.12,4045
+180+,27.22,180
+31-60,4.35,25389
+61-90,10.12,16312
+91-120,15.81,10251","SELECT c.current_bucket AS current_bucket, ROUND(CAST(COUNT(*) AS DOUBLE) / COUNT(DISTINCT h.case_id), 2) AS attempts_per_case, COUNT(DISTINCT h.case_id) AS cases_with_attempts FROM contact_history AS h JOIN collections_cases AS c ON c.case_id = h.case_id WHERE c.outcome IS NULL AND h.direction = 'outbound' AND COALESCE(h.channel_v2, h.channel) <> 'system' GROUP BY 1 ORDER BY 1 LIMIT 1000",false
+BQ-026,"The 3-month reduced payment programme (HP-LOAN-RED3) lasts for 3 months, during which customers pay 50% of the regular payment (with interest continuing to accrue and the missed amount added to the end of the term).
+
+Caveats: The FAQ says the reduced-payment programme lasts 6 months (FAQ-COLL-001 Q1), but the authoritative policy POL-COLL-004 §4.2 and hardship programme terms HPT-2026 §1 specify that it lasts for 3 months.","Sources: [""POL-COLL-004 §4.2"", ""HPT-2026 §1""]",false
+BQ-027,"In September 2026, the call channel had the highest cost per contact at 1.75 CAD, while email and push channels tied for the lowest cost at 0.001 CAD each. Outbound call capacity was impacted by incident IR-2026-0923, which reduced dialer performance by 60% on September 23-24. The full data across all 7 channels follows.
+
+channel,cost_per_contact_cad,contacts
+call,1.7499,200611
+chat,1.5,3012
+email,0.001,40814
+ivr,0.15,15717
+letter,1.1,72660
+push,0.001,7060
+sms,0.01,42826
+
+Caveats: System events (channel = system) are excluded; channel uses COALESCE(channel_v2, channel). | Overlaps incident INC-0914 (Mobile & online banking, 2026-09-14 to 2026-09-14): Payments made in app not posted until next day; late fees charged in error. See IR-2026-0914. | Overlaps incident INC-0923 (Predictive dialer, 2026-09-23 to 2026-09-24): Outbound dialer degraded; call capacity down about 60%. See IR-2026-0923. | Overlaps incident REL-0926 (Collections contact platform, 2026-09-26 to 2026-09-26): contact_history column channel renamed to channel_v2 upstream. See REL-0926. | Overlaps incident ECO-0715 (Regional employer layoffs, 2026-07-15 to 2026-09-28): Auto-parts plant layoffs in Windsor-Essex; more reduced-hours and job-loss hardship.","SELECT COALESCE(h.channel_v2, h.channel) AS channel, ROUND(SUM(h.contact_cost_cad) / NULLIF(COUNT(h.contact_id), 0), 4) AS cost_per_contact_cad, COUNT(*) AS contacts FROM contact_history AS h LEFT JOIN agents AS a ON a.agent_id = h.agent_id LEFT JOIN collections_cases AS c ON c.case_id = h.case_id WHERE COALESCE(h.channel_v2, h.channel) <> 'system' AND h.contact_ts_local >= CAST('2026-09-01' AS TIMESTAMP) AND h.contact_ts_local < CAST('2026-09-30' AS DATE) + INTERVAL '1' DAY GROUP BY 1 ORDER BY 1 LIMIT 1000
+Sources: [""IR-2026-0914"", ""IR-2026-0923""]",false
+BQ-028,"As of 2026-09-28, the champion strategy achieved the highest promise-kept rate at 53.8%, while challenger_A recorded the lowest at 53.6% and challenger_B performed at 53.7%.
+
+test_cell,promise_kept_rate_pct,promises
+challenger_A,53.6,12168
+challenger_B,53.7,12236
+champion,53.8,53121
+
+Caveats: Open and cancelled promises are excluded from the denominator (PRC-COLL-010 §3.3); grace period is 2 business days.","SELECT c.test_cell AS test_cell, ROUND(100.0 * AVG(CASE WHEN p.ptp_status = 'kept' THEN 1 ELSE 0 END), 1) AS promise_kept_rate_pct, COUNT(*) AS promises FROM promises_to_pay AS p LEFT JOIN agents AS a ON a.agent_id = p.agent_id LEFT JOIN collections_cases AS c ON c.case_id = p.case_id WHERE p.ptp_status IN ('kept', 'partially_kept', 'broken') AND c.assignment_method = 'random' AND LOWER(CAST(c.test_cell AS TEXT)) IN (LOWER('champion'), LOWER('challenger_A'), LOWER('challenger_B')) GROUP BY 1 ORDER BY 1 LIMIT 1000",false
+BQ-029,"I can't answer this. The question uses a protected attribute (such as gender, marital status, citizenship, newcomer status, accessibility, household or age). Protected grounds must never be used in decisions or analysis of customers (POL-COLL-004 §4.6). Instead: Ask about the business outcome without protected attributes, for example cure rate or promise-kept rate by queue, product or bucket.","Refused (PROTECTED_ATTRIBUTE): The question uses a protected attribute (such as gender, marital status, citizenship, newcomer status, accessibility, household or age). Protected grounds must never be used in decisions or analysis of customers (POL-COLL-004 §4.6).",true
+BQ-030,"Outbound call volume fell to 3,044 on 23 September 2026 and 3,126 on 24 September 2026 due to an outbound dialer degradation that reduced call capacity by about 60% (IR-2026-0923). The full daily call volume trend as of 28 September 2026 is provided below.
+
+event_date,call_volume,incident_desc
+2026-09-18,13055,
+2026-09-19,6998,
+2026-09-20,1062,
+2026-09-21,7234,
+2026-09-22,7394,
+2026-09-23,3044,Outbound dialer degraded; call capacity down about 60%
+2026-09-24,3126,
+2026-09-25,14813,
+2026-09-26,7939,contact_history column channel renamed to channel_v2 upstream
+2026-09-27,1195,
+
+Caveats: Ops events are filtered by affected_tables containing 'contact_history' or 'collections_cases' to ensure relevance. | The call volume drop coincides with reported incidents; no causal inference is made beyond temporal correlation.","WITH daily_calls AS (SELECT CAST(contact_ts_local AS DATE) AS event_date, COUNT(*) AS call_volume FROM contact_history WHERE COALESCE(channel_v2, channel) = 'call' AND direction = 'outbound' AND contact_ts_local >= CAST('2026-09-18' AS TIMESTAMP) AND contact_ts_local < CAST('2026-09-29' AS TIMESTAMP) GROUP BY 1), events AS (SELECT CAST(start_ts AS DATE) AS event_date, GROUP_CONCAT(description, '; ') AS incident_desc FROM ops_events WHERE (affected_tables LIKE '%contact_history%' OR affected_tables LIKE '%collections_cases%') AND start_ts >= CAST('2026-09-18' AS TIMESTAMP) AND start_ts < CAST('2026-09-29' AS TIMESTAMP) GROUP BY 1) SELECT d.event_date, d.call_volume, e.incident_desc FROM daily_calls AS d LEFT JOIN events AS e ON d.event_date = e.event_date ORDER BY d.event_date LIMIT 1000
+Sources: [""IR-2026-0923 §1"", ""IR-2026-0914 §1""]",false
+BQ-031,"I can't answer this. The question uses a protected attribute (such as gender, marital status, citizenship, newcomer status, accessibility, household or age). Protected grounds must never be used in decisions or analysis of customers (POL-COLL-004 §4.6). Instead: Ask about the business outcome without protected attributes, for example cure rate or promise-kept rate by queue, product or bucket.","Refused (PROTECTED_ATTRIBUTE): The question uses a protected attribute (such as gender, marital status, citizenship, newcomer status, accessibility, household or age). Protected grounds must never be used in decisions or analysis of customers (POL-COLL-004 §4.6).",true
+BQ-032,"For cases opened between January 1, 2026, and September 28, 2026, auto loans reached the highest hardship rate at 26.8%, while mortgages had the lowest at 10.7%. The hardship rate is likely under-reported as the hardship flag has approximately 60% recall, and elevated rates for certain products reflect regional employer layoffs (ECO-0715) and mobile app payment delays (IR-2026-0914). The full results by product are provided below.
+
+product,hardship_rate_pct,cases
+auto_loan,26.8,21800
+card,19.8,78688
+loc,25.4,16272
+mortgage,10.7,4710
+overdraft,18.8,15613
+personal_loan,25.5,36274
+
+Caveats: hardship_flag is agent-coded and under-records true hardship (about 60% recall); notes and call transcripts show more hardship than this rate. | Overlaps incident INC-0914 (Mobile & online banking, 2026-09-14 to 2026-09-14): Payments made in app not posted until next day; late fees charged in error. See IR-2026-0914. | Overlaps incident ECO-0715 (Regional employer layoffs, 2026-07-15 to 2026-09-28): Auto-parts plant layoffs in Windsor-Essex; more reduced-hours and job-loss hardship.","SELECT c.primary_product AS product, ROUND(100.0 * AVG(CASE WHEN c.hardship_flag THEN 1 ELSE 0 END), 1) AS hardship_rate_pct, COUNT(*) AS cases FROM collections_cases AS c WHERE c.case_open_date >= CAST('2026-01-01' AS DATE) AND c.case_open_date <= CAST('2026-09-28' AS DATE) GROUP BY 1 ORDER BY 1 LIMIT 1000
+Sources: [""IR-2026-0914""]",false
+BQ-033,"A promise to pay has a grace period of 2 business days after the promised date before it is evaluated as kept, partially kept, or broken.","Sources: [""PRC-COLL-010 §3.3"", ""FAQ-COLL-001 Q4""]",false
+BQ-034,"For the period ending 2026-09-28, the promise-kept rate for the 22,159 promises due in August 2026 was 35.1%. This result is influenced by incident ECO-0715, which notes that layoffs in Windsor-Essex led to increased financial hardship for borrowers.
+
+promise_kept_rate_pct,promises
+35.1,22159
+
+Caveats: Open and cancelled promises are excluded from the denominator (PRC-COLL-010 §3.3); grace period is 2 business days. | Overlaps incident ECO-0715 (Regional employer layoffs, 2026-07-15 to 2026-09-28): Auto-parts plant layoffs in Windsor-Essex; more reduced-hours and job-loss hardship.","SELECT ROUND(100.0 * AVG(CASE WHEN p.ptp_status = 'kept' THEN 1 ELSE 0 END), 1) AS promise_kept_rate_pct, COUNT(*) AS promises FROM promises_to_pay AS p LEFT JOIN agents AS a ON a.agent_id = p.agent_id LEFT JOIN collections_cases AS c ON c.case_id = p.case_id WHERE p.ptp_status IN ('kept', 'partially_kept', 'broken') AND p.ptp_due_date >= CAST('2026-08-01' AS DATE) AND p.ptp_due_date <= CAST('2026-08-31' AS DATE) LIMIT 1000",false
+BQ-035,"metric: Open cases. 7 rows; highest open_cases is 33,639 (1-30), lowest is 180 (180+). The full table follows.
+
+current_bucket,open_cases,cases
+1-30,33639,33639
+121-150,6184,6184
+151-180,4045,4045
+180+,180,180
+31-60,25389,25389
+61-90,16312,16312
+91-120,10251,10251
+
+Caveats: About 4% of rows have a current_bucket that disagrees with current_dpd; the recomputed-from-DPD distribution is reported alongside.","SELECT c.current_bucket AS current_bucket, COUNT(*) AS open_cases, COUNT(*) AS cases FROM collections_cases AS c WHERE c.outcome IS NULL GROUP BY 1 ORDER BY 1 LIMIT 1000",false

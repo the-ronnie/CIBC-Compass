@@ -85,7 +85,7 @@ about 13 GB of disk for the local databases.
 | Train | `decisioning.train`, `decisioning.uplift`, `decisioning.aux_models` | models in `artifacts/` | minutes |
 | Score | `decisioning.score`, `decisioning.monitoring` | `gold.nba_recommendations`, `gold.compass_model_scores` | ~1 min |
 | Ask store | `insight.store` | `data/insight.duckdb` (typed tables for Layer 2) | a few minutes, once |
-| Benchmark | `benchmark.run_benchmark` | `benchmark/answers/benchmark_questions_answers.csv` | depends on LLM quota |
+| Benchmark | `benchmark.run_benchmark --out submission/benchmark_answers.csv` | `submission/benchmark_answers.csv` | depends on LLM quota |
 | App | `streamlit run app/Home.py` | — | — |
 
 Regenerate the reports: `make match-report`, `make dq-report`, `make evaluate` (model evaluation, fairness report,
@@ -281,9 +281,9 @@ code passed the same tests (`make check`) and, for the golden record, the same c
 |---|---|
 | Code, README | this repo |
 | Architecture diagram | [`docs/architecture.png`](docs/architecture.png), [`.pdf`](docs/architecture.pdf) |
-| Data contract (golden C360) | [`governance/data_contract_c360.yaml`](governance/data_contract_c360.yaml) |
+| Data contract (golden C360, built from DC-COLL-001) | [`governance/data_contract_c360.yaml`](governance/data_contract_c360.yaml) |
 | Data quality report | [`governance/dq_report.md`](governance/dq_report.md) |
-| Benchmark answers | [`benchmark/answers/`](benchmark/answers/) (produced by `make benchmark`, no hand edits) |
+| Benchmark answers | [`submission/benchmark_answers.csv`](submission/benchmark_answers.csv): all released questions plus the 15 extra ones, in the `labels/benchmark_answers_template.csv` format, written by `make benchmark` (no hand edits) |
 | Demo video (≤ 5 min) | _link added before submission_ |
 | Pitch deck (≤ 10 slides) | [`docs/deck.pdf`](docs/deck.pdf), built from `docs/deck/deck.tex` with `make deck` |
 

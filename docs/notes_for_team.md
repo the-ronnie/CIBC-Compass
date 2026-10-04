@@ -343,6 +343,13 @@ before the final benchmark run (19:00).**
 
 ## For Deepraj (Layer 2)
 
+- [ ] (R, Sun 17:30) **Organisers' rule: the benchmark answers must be at exactly `submission/benchmark_answers.csv`**, in the
+  `labels/benchmark_answers_template.csv` format, covering all released questions **plus the 15 extra ones posted at 19:00**.
+  I changed only the Makefile: `make benchmark` now passes `--out submission/benchmark_answers.csv` to your runner (no code change).
+  `submission/benchmark_answers.csv` is seeded with your current 35-answer run (byte-identical copy, passes `validate`). For L2-14:
+  put the 15 extra questions together with the released ones in one CSV and run `make benchmark QUESTIONS=<that csv>`; it
+  overwrites the file in place. Please keep `benchmark/answers/` for your dev runs as before.
+
 - [ ] (R, Sun 14:50) **From the fresh-clone test (GOV-06, no API key), two small things, your call:**
   1. Without a key, 2 metric questions fail with `Internal error: all models failed for planner: LLM_API_KEY is not set`
      instead of using the deterministic planner (the fallback seems to cover quota errors but not a missing key).

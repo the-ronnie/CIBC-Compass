@@ -75,8 +75,10 @@ deck:
 app:
 	$(PYTHON) -m streamlit run app/Home.py
 
+# Submission file required by the organisers: exactly submission/benchmark_answers.csv (template format).
+# Final run: make benchmark QUESTIONS=<released + extra questions csv>
 benchmark:
-	$(PYTHON) -m benchmark.run_benchmark
+	$(PYTHON) -m benchmark.run_benchmark --out submission/benchmark_answers.csv
 
 l2store:
 	$(PYTHON) -m insight.store
