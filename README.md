@@ -38,9 +38,9 @@ best action with plain-English reasons and a hardship flag → a person approves
 - About 15 GB of free disk (dataset ~9.4 GB unzipped, the local database a few GB more) and 8 GB+ of RAM.
   Every DuckDB step is capped at 4 GB of memory and spills to `data/duckdb_tmp`.
 - A Gemini API key (free tier works). Without one, Layers 1, 3 and 4 and the app build and run unchanged (tested on a
-  fresh clone): the LLM steps fall back to rules or templates. **Ask needs the key for most questions:** without it,
-  policy questions and refusals still work, but free-form SQL questions are refused, so on the released questions
-  only 11 of 35 are answered.
+  fresh clone): the LLM steps fall back to rules or templates. **Ask needs the key for free-form questions:** without
+  it, certified-metric questions (rule-based planner), policy questions, case summaries and refusals still work,
+  so 27 of the 35 released questions (38 of all 50) are answered, but free-form SQL questions are refused.
 - **Clone outside a synced folder** (OneDrive, Dropbox, iCloud). The first `make ingest` reads 25,000 small
   transcript files: about 4 minutes on a local disk, over an hour inside OneDrive on Windows.
 
@@ -123,8 +123,9 @@ app/           Streamlit app: Overview, Ask, Customer 360, Case Queue, Reviews, 
 llm/           gateway.py (every LLM call: PII masked first, logged to ops.llm_calls, budget cap) + versioned prompts
 config/        settings, roles, protected columns + proxies, human-approved field mapping, nickname groups
 governance/    data contract, DQ report, identity match report, fairness report, model cards
-benchmark/     runner, own dev scorer, answers/
+benchmark/     runner, own dev scorer, questions/ (released + 15 extra), dev_runs/ (leave-one-out dev run)
 docs/          architecture, layer write-ups, model evaluation, demo script, AI tools log
+submission/    benchmark_answers.csv, the file the organisers read (written by `make benchmark`)
 tests/         ~590 tests (`make check`)
 data/          GITIGNORED: dataset and the local DuckDB files
 ```
@@ -265,7 +266,7 @@ The organisers allow changes as long as we say what changed and why. These were 
 | Who | Tool | Used for | What stayed with the person |
 |---|---|---|---|
 | Rohan (Layer 1, governance) | **Claude Code** (Anthropic), in the terminal | Writing and debugging the Layer 1 pipelines (ingest, profiling, curation, the three identity passes, golden record, contract gate) and their tests; profiling the data to find the issues in the DQ report; drafting the data contract, the DQ and identity report narratives, `docs/layer1.md`, the demo script and this README; keeping the checklist and team notes up to date | Every design decision (what counts as a match, how to read the contact policy, what the gate blocks), the field-mapping approval, choosing the demo persona, and review of every change before it was pushed. Numbers in the docs come from the pipeline's own outputs, not from the assistant |
-| Deepraj (Layer 2) | _to be confirmed by Deepraj_ | | |
+| Deepraj (Layer 2) | **Claude Code** (Anthropic), in the terminal; the free-tier **Gemini API** (through the gateway) to run and test Ask | Writing, debugging and testing the Layer 2 modules (semantic layer and metric compiler, SQL guard, pre-check, router and planner, policy retrieval, case search, drivers), the benchmark runner and dev scorer, the Ask page logic, `docs/layer2.md`; Gemini answered the live test questions and ran the benchmark | The scope and decisions (what Ask refuses, which definitions are disclosed in caveats, what ships); answers were checked against the data and the released dev gold, and the code passes `make check`. Numbers in the docs come from the repo's own runs, not from the assistant |
 | Aman (Layers 3–4) | _to be confirmed by Aman_ | | |
 | Divyansh (app, platform) | **Claude Code** (Anthropic), in the terminal | Writing and testing the Streamlit app (pages, roles and masking, Customer 360, case queue and decision rules, review queues, Trust page, the Overview and theme), the LLM gateway, the notes classifier, the architecture diagram; reviewing the code against the real data; keeping the checklist and team notes current | The review rules and who may decide what, the access and masking rules, the UI design choices, and review of every change before it was pushed |
 

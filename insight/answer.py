@@ -287,7 +287,8 @@ def _route_metric(ans: Answer, con, role: str, hint: str | None, plan: dict | No
         if not plan.get("metric"):
             return None
         # a plan that admits it cannot cover the question is not an answer: let the SQL writer handle it
-        if re.search(r"not available|unavailable|cannot|can't|not supported|not a dimension", str(plan.get("understood_as", "")), re.I):
+        if re.search(r"dimension .{0,40}(?:not available|unavailable)|cannot (?:be )?(?:cover|compile|answer)|can't (?:cover|answer)|not supported|not a dimension|"
+                      r"not available in", str(plan.get("understood_as", "")), re.I) and not plan.get("understood_as", "").startswith("Interpreted by the rule-based"):
             ans.caveats.append("Certified metric could not cover the requested split; a custom query was written instead.")
             return None
         comp = compile_plan(plan)

@@ -16,9 +16,10 @@
 ```bash
 make l2store                      # one time: typed query store from the released files (needs the dataset)
 make app                          # Ask page
-make benchmark                    # all released questions -> benchmark/answers/benchmark_questions_answers.csv
+make benchmark                    # the 35 released + 15 extra questions -> submission/benchmark_answers.csv
 make benchmark QUESTIONS=<file>   # any questions file with question_id, question_text
-python -m benchmark.score_dev benchmark/answers/benchmark_questions_answers.csv   # own approximation of the dev score
+python -m benchmark.run_benchmark --leave-one-out --out benchmark/dev_runs/leave_one_out.csv
+python -m benchmark.score_dev benchmark/dev_runs/leave_one_out.csv --report benchmark/dev_scores.json   # own approximation of the dev score
 ```
 
 **Changes from the design** (for the README table). C3: PII masking is rule-based before any LLM call (the gateway), no local model. C9: one Streamlit app calling Python modules directly. Added: a deterministic fallback planner/router so the system degrades (not fails) when the LLM quota runs out; the query store caches CSVs as typed DuckDB tables because reading the CSVs directly took ~15 s per query.

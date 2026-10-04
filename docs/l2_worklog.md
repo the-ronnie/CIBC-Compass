@@ -18,10 +18,10 @@ Running notes on what was done, why, and what is next. Newest entries at the bot
 
 ## Next
 
-- Run `benchmark/own_questions.csv` (45 varied questions) to find crashes and bad refusals; fix generally, never per question.
+- Run `benchmark/questions/own_questions.csv` (45 varied questions) to find crashes and bad refusals; fix generally, never per question.
 - L2-12 runs 2 and 3 once Layer 4 gold tables are available here; L2-14 final run after the 19:00 release.
 
-## Sun 4 Oct — hardening with 45 own questions (`benchmark/own_questions.csv`)
+## Sun 4 Oct — hardening with 45 own questions (`benchmark/questions/own_questions.csv`)
 
 Ran varied questions across all 15 metrics, long-tail SQL, policy (EN/FR), call summary, drivers and 8 refusal types. All 8 refusals fired correctly; policy answers cite the right sections. Problems found and fixed in general ways (no per-question code):
 

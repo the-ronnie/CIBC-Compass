@@ -1,10 +1,12 @@
 """Benchmark runner — L2-01 / L2-14. One command, the SAME code path as the Ask page (`insight.answer.ask`).
 
-    make benchmark QUESTIONS=<questions.csv>              # -> benchmark/answers/<name>.csv
-    python -m benchmark.run_benchmark [questions.csv] [--out benchmark/answers/run1.csv]
-                                      [--only BQ-003,BQ-004] [--leave-one-out] [--workers 4]
+    make benchmark                                   # all 50 questions -> submission/benchmark_answers.csv
+    make benchmark QUESTIONS=<questions.csv>         # any file with question_id, question_text
+    python -m benchmark.run_benchmark [questions.csv] [--out submission/benchmark_answers.csv]
+                                      [--only BQ-003,BQ-004] [--leave-one-out] [--workers 3]
 
-Input: a CSV with at least `question_id, question_text` (default: the released `benchmark_questions.csv`).
+Input: a CSV with at least `question_id, question_text`. Default: `benchmark/questions/all_questions.csv`, the 35
+released questions plus the 15 extra ones, so a plain `make benchmark` always rewrites the complete submission file.
 Output: `question_id, answer, sql_or_sources, refused` in the organisers' template format, one row per
 question, in input order. No hand edits — the file is written only by this script, and every question is
 also recorded in `ops.audit_log` like any Ask question.
@@ -27,9 +29,11 @@ from pathlib import Path
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_QUESTIONS = (
+RELEASED_QUESTIONS = (
     REPO_ROOT / "data" / "maple_data" / "maple_collections_release" / "data" / "benchmark_questions.csv"
 )
+ALL_QUESTIONS = REPO_ROOT / "benchmark" / "questions" / "all_questions.csv"   # released + the 15 extra questions
+DEFAULT_QUESTIONS = ALL_QUESTIONS if ALL_QUESTIONS.exists() else RELEASED_QUESTIONS
 ANSWERS_DIR = REPO_ROOT / "benchmark" / "answers"
 COLUMNS = ["question_id", "answer", "sql_or_sources", "refused"]
 BENCH_ROLE = "analyst"   # portfolio scope, no direct PII: the role a data analyst asking these questions would have
@@ -85,6 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--only", default=None, help="comma-separated question ids")
     ap.add_argument("--leave-one-out", action="store_true")
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--meta", action="store_true", help="also write <out>.meta.json (route and seconds per question)")
     args = ap.parse_args(argv)
 
     qpath = Path(args.questions)
@@ -114,7 +119,8 @@ def main(argv: list[str] | None = None) -> int:
     import json as _json
 
     meta = {r["question_id"]: {"route": r["_route"], "seconds": r["_secs"], "refused": r["refused"]} for r in results}
-    out.with_suffix(".meta.json").write_text(_json.dumps({"leave_one_out": args.leave_one_out, "questions": meta}, indent=1))
+    if args.leave_one_out or args.meta:  # dev scoring needs the routes; the submission folder must hold only the CSV
+        out.with_suffix(".meta.json").write_text(_json.dumps({"leave_one_out": args.leave_one_out, "questions": meta}, indent=1))
     for r in results:
         print(f"{r['question_id']:8s} {r['_route']:12s} refused={r['refused']:5s} {r['_secs']:5.1f}s")
     problems = validate(out, questions)

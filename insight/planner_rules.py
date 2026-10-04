@@ -82,7 +82,7 @@ def plan_metric_rules(question: str) -> dict | None:
         return None
     spec = load_metrics()["metrics"][mid]
     ql = question.lower()
-    plan: dict = {"metric": mid, "understood_as": "Interpreted by the rule-based planner (LLM planner unavailable)."}
+    plan: dict = {"metric": mid, "understood_as": "Interpreted by the rule-based planner because the LLM planner was not reachable."}
 
     by = re.findall(r"\bby\s+(?:the\s+|customer\s+|agent\s+)?([a-z ]+?)(?=\s+(?:for|in|during|last|today|among|between|from|and)\b|[?.,]|$)", ql)
     dims = []

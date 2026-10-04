@@ -1,6 +1,6 @@
 """Score a benchmark answers CSV against the released dev gold answers — L2-01.
 
-    python -m benchmark.score_dev benchmark/answers/run1.csv
+    python -m benchmark.score_dev benchmark/dev_runs/leave_one_out.csv --report benchmark/dev_scores.json
 
 The organisers score automatically: numbers within each question's `tolerance`, document
 answers by key facts and cited document, refusals by `refused`. The exact weights are not

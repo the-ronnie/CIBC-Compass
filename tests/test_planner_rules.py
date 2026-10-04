@@ -34,3 +34,15 @@ def test_champion_vs_challengers_uses_randomised_cases():
 
 def test_unplaceable_question_returns_none():
     assert plan_metric_rules("What colour is the logo?") is None
+
+
+def test_rule_planner_note_does_not_trigger_the_cannot_cover_fallthrough():
+    """Regression: the note 'LLM planner unavailable' once matched the 'plan cannot cover the question' check,
+    sending every metric question to the SQL writer (and refusing it) when the LLM was down."""
+    import re
+
+    p = plan_metric_rules("What is the average days past due of open cases by queue?")
+    note = p["understood_as"]
+    pattern = (r"dimension .{0,40}(?:not available|unavailable)|cannot (?:be )?(?:cover|compile|answer)|can't (?:cover|answer)|"
+               r"not supported|not a dimension|not available in")
+    assert not re.search(pattern, note, re.I)

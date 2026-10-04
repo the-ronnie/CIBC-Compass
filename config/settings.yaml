@@ -16,4 +16,4 @@ contact_rules:
   max_contacts_per_week: 7        # 7-day cap guardrail (L4-01)
 
 benchmark:
-  answers_dir: benchmark/answers
+  answers_file: submission/benchmark_answers.csv
