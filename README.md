@@ -254,8 +254,19 @@ The organisers allow changes as long as we say what changed and why. These were 
 | Call features (Layer 3) | Gemini Flash-Lite | Resolves ambiguous hardship statements the rules can't (24 calls processed within quota) | Scored against the 500 labelled calls; rules cover every call |
 | Explanations (Layer 4) | Gemini Flash-Lite | Rewords the template reasons into two sentences | Fact-checker rejects any number or protected word not in the stored facts; template fallback |
 
-**While building:** see [`docs/ai_tools_log.md`](docs/ai_tools_log.md).
-<!-- TODO (GOV-04 final): each member adds the coding assistants they used and for what. -->
+**While building** (coding assistants; details per use in [`docs/ai_tools_log.md`](docs/ai_tools_log.md)):
+
+| Who | Tool | Used for | What stayed with the person |
+|---|---|---|---|
+| Rohan (Layer 1, governance) | **Claude Code** (Anthropic), in the terminal | Writing and debugging the Layer 1 pipelines (ingest, profiling, curation, the three identity passes, golden record, contract gate) and their tests; profiling the data to find the issues in the DQ report; drafting the data contract, the DQ and identity report narratives, `docs/layer1.md`, the demo script and this README; keeping the checklist and team notes up to date | Every design decision (what counts as a match, how to read the contact policy, what the gate blocks), the field-mapping approval, choosing the demo persona, and review of every change before it was pushed. Numbers in the docs come from the pipeline's own outputs, not from the assistant |
+| Deepraj (Layer 2) | _to be confirmed by Deepraj_ | | |
+| Aman (Layers 3–4) | _to be confirmed by Aman_ | | |
+| Divyansh (app, platform) | _to be confirmed by Divyansh_ | | |
+
+**Our rules for AI help:** the release is synthetic and the organisers allow it to be sent to any API, so the coding
+assistant could read query output while debugging; the system's own LLM calls still mask personal details first, as
+production would require. AI-drafted mappings, numbers and text were checked against the data before use, and AI-written
+code passed the same tests (`make check`) and, for the golden record, the same contract gate as hand-written code.
 
 ---
 

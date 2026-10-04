@@ -235,8 +235,9 @@ before the final benchmark run (19:00).**
   - **Divyansh (GOV-06):** ready for the fresh-clone test. It includes your tip (clone outside OneDrive), the Windows
     commands without `make`, and the walk-through as AG-5222. **Makefile change:** `make all` now runs `l2store` before
     `benchmark`, because the Ask store (`data/insight.duckdb`) did not exist on a fresh clone and `benchmark` would fail.
-  - **Everyone, §5 "AI tools we used":** the system's own LLM uses are listed. **Add the AI coding assistants you used while
-    building, and for what**, to `docs/ai_tools_log.md` (one line each) by 18:00; the README's final version summarises them.
+  - **Everyone, §5 "AI tools we used":** the system's own LLM uses and Rohan's coding assistant (Claude Code) are written.
+    **Deepraj, Aman, Divyansh: fill your row in the README's "While building" table** (tool, what you used it for, what
+    stayed with you; write "none" if none) and add one line per use to `docs/ai_tools_log.md`, by 18:00.
   - **Aman / Deepraj:** check the numbers in §3 (Layer 3-4 table, Layer 2 dev score) still match after any re-run.
 
 ## For Aman (Layers 3 and 4)
