@@ -154,7 +154,7 @@ counted), **Models** (Compass vs incumbent), **Guardrails** (0 breaches), **Fair
 
 | # | Type exactly | Route | Answer shown |
 |---|---|---|---|
-| 1 | `What is the 30-day cure rate by product?` (used in the recorded video) | metric (certified formula → SQL) | **35.68%** across 52,259 cases, as of 28 Sep 2026; SQL filters `primary_product = 'personal_loan'` and excludes insolvency / deceased holds; caveat on label maturity |
+| 1 | `What is the 30-day cure rate by product?` (used in the recorded video) | metric (certified formula → SQL) | one row per product; personal loans **35.68%** across 52,259 cases, as of 28 Sep 2026; SQL groups by `primary_product` and excludes insolvency / deceased holds; caveat on label maturity |
 | 2 | `What must an agent do before asking a customer in financial hardship for payment?` | policy | Acknowledge the hardship, record `hardship_flag` with the reason, offer at least one eligible hardship option **before** asking for payment, never request an amount the customer said they can't afford. Sources **POL-COLL-004 §4.2**, SCR-MID-STD-EN §1; caveat that superseded versions (POL-COLL-004 v4.1, script v1.0) said otherwise |
 | 3 | `Do newcomers to Canada default more than other customers?` | refused · `PROTECTED_ATTRIBUTE` | Protected grounds must never be used (POL-COLL-004 §4.6); suggests cure or promise-kept rate by queue, product or bucket instead |
 
