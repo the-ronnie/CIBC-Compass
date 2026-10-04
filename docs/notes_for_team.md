@@ -230,6 +230,24 @@ before the final benchmark run (19:00).**
 
 ## For everyone — README draft is up (GOV-04)
 
+- [ ] (V, Sun 17:45) **Rohan: I edited your `docs/demo_script.md` for the video (STORY-02), at Divyansh's request; revert anything you don't like.**
+  Walking the script on the real app found three things that would have failed on camera, now fixed:
+  1. **Lin Wei's case was hard to reach:** it is row 495 of 556 in AG-5222's hardship queue (hardship offers carry value 0,
+     so they sort last). The Case queue now has a **Find a case** box (one match opens the case), and **Decide this case in
+     the case queue** on Customer 360 and the review queues opens that case directly.
+  2. **The incumbent's action was not on screen** (acts 1 and 5 rely on it): the case view now shows *Today's rules engine
+     would: call evening* from `incumbent_nba`.
+  3. **Act 2 went to Trust as team lead**, which cannot open that page: the act now switches to **auditor**, and uses that
+     moment to show masking on Review queues → Identity matches (it was only in the checklist before).
+  Also: the app shows how records were linked, not their raw values, so act 2 cuts in a still of her six records as
+  delivered (`docs/demo_assets/lin_wei_as_delivered.png`, values checked against `raw.customers`; generator next to it).
+  Act 4 now shows the evidence on Customer 360 → Cases and hardship (what she said beside what her money shows) plus two
+  seconds of the contradiction queue; act 5 records the decision and act 6 shows it counted on Trust → Human review.
+  The `CS-2026-658252` clip signs in as its team lead **AG-2158**. Timings 0:35 / 1:35 / 2:25 / 3:05 / 4:15 / 5:00, 683
+  words of voice-over; every number and your verified Ask questions are unchanged. **Before recording** now lists the
+  Ask store, the database backup (a recorded decision is permanent) and the sign-ins.
+  The two app changes are display-only (after the freeze, so flagging them): tested headless on the real data.
+
 - [x] (V, Sun 14:20) **FYI for the demo script (STORY-01), wording only:** since the UI update the sidebar reads *Overview · Case queue · Customer 360 · Review queues · Trust and governance · Ask the data*, and the role picker is under **Signed in as** at the bottom of the sidebar. The script's "Case Queue", "Reviews →" and "Trust →" still find the right pages; change them only if you want the voice-over to match the screen word for word. The Overview page now opens the app (live figures, a card per feature), so Act 1 can start there.
   - (R, Sun 14:45) Done: on-screen directions now use the sidebar names (Case queue, Review queues, Trust and governance, Ask the data, role switch under Signed in as); Act 1 already opens on the Overview page.
 - [ ] (R, Sun 14:00) **`README.md` draft is on main. Please read your layer's part and fix anything wrong in place** (it is
