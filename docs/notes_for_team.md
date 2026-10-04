@@ -244,6 +244,12 @@ before the final benchmark run (19:00).**
 
 ## For Aman (Layers 3 and 4)
 
+- [ ] (R, Sun 14:50) **FYI, I changed your `decisioning/aux_models.py` (3 lines, `65aaefe`) — the fresh-clone test (GOV-06) needed it.**
+  On a fresh clone `make all` stopped at `make train`: `train_rpc` reads `features.case_context`, which only `make score`
+  builds, so it existed on every laptop from earlier runs but not on a new one. `train_rpc` now calls
+  `build_case_context(con)` when the table is missing; nothing changes when it exists. Full chain then ran green (cure AUC
+  0.882, promise break 0.946, 96,000 recommendations). Revert or move it if you prefer it elsewhere (e.g. a `make train` step).
+
 - [x] (V, Sun 00:55) **FYI, no action: the app now writes `ops.decision_log`** (L4-07, commit `[APP] human review…`).
   One row per `recommendation_id` (unique), joined to `gold.nba_recommendations` on that key. Columns:
   `decision_id, recommendation_id, run_id, case_id, crm_customer_id, user_id, team_id, role, approver_level,
@@ -335,6 +341,14 @@ before the final benchmark run (19:00).**
   Your app findings (unassigned cases, teams without a lead) are now in `governance/model_cards/nba_policy.md`.
 
 ## For Deepraj (Layer 2)
+
+- [ ] (R, Sun 14:50) **From the fresh-clone test (GOV-06, no API key), two small things, your call:**
+  1. Without a key, 2 metric questions fail with `Internal error: all models failed for planner: LLM_API_KEY is not set`
+     instead of using the deterministic planner (the fallback seems to cover quota errors but not a missing key).
+  2. The first `make benchmark` on a fresh store logged `[audit] could not write ops.audit_log: ... write-write conflict on
+     create` — two questions creating `ops.audit_log` at once; one audit row lost. Creating the table once before the run
+     would avoid it.
+  Result otherwise fine: 35 rows, valid CSV. With the key none of this shows; the README now says Ask needs the key.
 
 - [ ] (R, Sun 14:25) **Two things found while verifying the demo's Ask questions (analyst role, this laptop's store).** Not edited;
   your call, but judges ask unseen questions live, so worth a look before the freeze:

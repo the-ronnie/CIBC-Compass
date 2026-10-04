@@ -37,8 +37,10 @@ best action with plain-English reasons and a hardship flag → a person approves
 - Python 3.10, `make` (Windows without `make`: run the `python -m ...` commands listed below).
 - About 15 GB of free disk (dataset ~9.4 GB unzipped, the local database a few GB more) and 8 GB+ of RAM.
   Every DuckDB step is capped at 4 GB of memory and spills to `data/duckdb_tmp`.
-- A Gemini API key (free tier works). Without one the system still runs: the LLM steps fall back to rules or
-  templates, and free-form SQL questions are refused (see [§3](#3-what-each-layer-does-and-how-well)).
+- A Gemini API key (free tier works). Without one, Layers 1, 3 and 4 and the app build and run unchanged (tested on a
+  fresh clone): the LLM steps fall back to rules or templates. **Ask needs the key for most questions:** without it,
+  policy questions and refusals still work, but free-form SQL questions are refused, so on the released questions
+  only 11 of 35 are answered.
 - **Clone outside a synced folder** (OneDrive, Dropbox, iCloud). The first `make ingest` reads 25,000 small
   transcript files: about 4 minutes on a local disk, over an hour inside OneDrive on Windows.
 
@@ -64,6 +66,9 @@ make all                   # ingest → profile → curate → match → dq → 
 make app                   # Streamlit app at http://localhost:8501
 make check                 # tests (no dataset or API key needed)
 ```
+
+A full `make all` from a fresh clone took **about 20 minutes** on a Linux laptop (tested 4 Oct, GOV-06) and needs
+about 13 GB of disk for the local databases.
 
 **Windows:** `make PYTHON=python <target>`. Without `make`: `python -m pip install -r requirements.txt`, copy
 `.env.example` to `.env`, then run the modules directly in this order:
