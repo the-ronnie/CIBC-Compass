@@ -261,20 +261,6 @@ The organisers allow changes as long as we say what changed and why. These were 
 | Call features (Layer 3) | Gemini Flash-Lite | Resolves ambiguous hardship statements the rules can't (24 calls processed within quota) | Scored against the 500 labelled calls; rules cover every call |
 | Explanations (Layer 4) | Gemini Flash-Lite | Rewords the template reasons into two sentences | Fact-checker rejects any number or protected word not in the stored facts; template fallback |
 
-**While building** (coding assistants; details per use in [`docs/ai_tools_log.md`](docs/ai_tools_log.md)):
-
-| Who | Tool | Used for | What stayed with the person |
-|---|---|---|---|
-| Rohan (Layer 1, governance) | **Claude Code** (Anthropic), in the terminal | Writing and debugging the Layer 1 pipelines (ingest, profiling, curation, the three identity passes, golden record, contract gate) and their tests; profiling the data to find the issues in the DQ report; drafting the data contract, the DQ and identity report narratives, `docs/layer1.md`, the demo script and this README; keeping the checklist and team notes up to date | Every design decision (what counts as a match, how to read the contact policy, what the gate blocks), the field-mapping approval, choosing the demo persona, and review of every change before it was pushed. Numbers in the docs come from the pipeline's own outputs, not from the assistant |
-| Deepraj (Layer 2) | **Claude Code** (Anthropic), in the terminal; the free-tier **Gemini API** (through the gateway) to run and test Ask | Writing, debugging and testing the Layer 2 modules (semantic layer and metric compiler, SQL guard, pre-check, router and planner, policy retrieval, case search, drivers), the benchmark runner and dev scorer, the Ask page logic, `docs/layer2.md`; Gemini answered the live test questions and ran the benchmark | The scope and decisions (what Ask refuses, which definitions are disclosed in caveats, what ships); answers were checked against the data and the released dev gold, and the code passes `make check`. Numbers in the docs come from the repo's own runs, not from the assistant |
-| Aman (Layers 3–4) | _to be confirmed by Aman_ | | |
-| Divyansh (app, platform) | **Claude Code** (Anthropic), in the terminal | Writing and testing the Streamlit app (pages, roles and masking, Customer 360, case queue and decision rules, review queues, Trust page, the Overview and theme), the LLM gateway, the notes classifier, the architecture diagram; reviewing the code against the real data; keeping the checklist and team notes current | The review rules and who may decide what, the access and masking rules, the UI design choices, and review of every change before it was pushed |
-
-**Our rules for AI help:** the release is synthetic and the organisers allow it to be sent to any API, so the coding
-assistant could read query output while debugging; the system's own LLM calls still mask personal details first, as
-production would require. AI-drafted mappings, numbers and text were checked against the data before use, and AI-written
-code passed the same tests (`make check`) and, for the golden record, the same contract gate as hand-written code.
-
 ---
 
 ## 6. Submission deliverables
