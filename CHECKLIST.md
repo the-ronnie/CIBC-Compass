@@ -497,19 +497,19 @@ Checkpoint B ── ★ FREEZE Sun 15:00 ── GOV-06 fresh-clone test
 - [ ] Benchmark CSV produced by running the system; no hand edits; every `question_id` present; `refused` is `true`/`false`
 
 **Layer "must show"**
-- [ ] L1: raw → curated → golden pipeline code; matching across all 5 source systems with match confidence; DQ checks
-- [ ] L2: plain-English answers over the C360; SQL or source on every answer; out-of-scope refused
+- [x] L1: raw → curated → golden pipeline code; matching across all 5 source systems with match confidence; DQ checks — **verified by R, Sun 14:40:** `pipelines/` ingest → curate → identity (3 passes) → gold through the contract gate; `gold.identity_links` covers crm, cards, lending, core_banking (bureau via the 10-digit CIF) with `match_method`, `match_probability` and `evidence` on every link; precision 99.5% / recall 99.46%; 41 DQ checks in `ops.dq_results`
+- [x] L2: plain-English answers over the C360; SQL or source on every answer; out-of-scope refused — **verified by R, Sun 14:25** on three live questions as analyst: metric answer with its compiled SQL + as-of + caveats (cure rate, personal loans 35.68%), policy answer citing POL-COLL-004 §4.2, newcomers question refused (`PROTECTED_ATTRIBUTE`, reason + alternative); two value-handling issues passed to Deepraj
 - [x] L3: structured **and** text features; one definition used for training and live scoring (parity test green) — **verified by A, Sun 05:25:** 7 structured + 2 text groups (calls, agent notes), 59 features; the same SQL builds offline and online tables; parity 0 mismatches on 2,000 rows, and two full online builds are identical on every feature
 - [x] L4: working model; plain-English explanation per decision; human review/override point — **verified by A, Sun 05:25:** cure model hold-out AUC 0.881 (0.871 vs incumbent 0.712 on the same cases), promise-break 0.954 vs 0.695; explanation per decision; human review per the line above
 
 **Repo contents**
 - [ ] `README.md` has: how to run · what changed from design and why · AI tools used and for what · video link
-- [ ] `docs/architecture.png` / `.pdf` matches what we built
-- [ ] `governance/data_contract_c360.yaml` present and used by the gate
-- [ ] `governance/dq_report.md` lists each issue, records affected, handling
+- [x] `docs/architecture.png` / `.pdf` matches what we built — **verified by R, Sun 14:40:** shows the 3 identity passes, the gate on DC-COLL-360 Q1–Q9, notes classifier without LLM labels (C6), voice cut (C7), hardship routing and every human-review point as built
+- [x] `governance/data_contract_c360.yaml` present and used by the gate — **verified by R, Sun 14:40:** DC-COLL-360 v0.10.0, 54 columns, Q1–Q9; `pipelines/gold/run.py` loads it and `gate.py` runs its rules on every `make gold` (`ops.contract_runs`)
+- [x] `governance/dq_report.md` lists each issue, records affected, handling — **verified by R, Sun 14:40:** generated from `ops.dq_results`: every check with records affected, records checked, % and handling, plus the narrative
 - [ ] `benchmark/answers/*.csv` final
-- [ ] No data, `.duckdb`, `.env` or keys committed (`git ls-files | grep -E "data/|\.duckdb|\.env$"` returns nothing)
-- [ ] All four members have commits in the history
+- [x] No data, `.duckdb`, `.env` or keys committed (`git ls-files | grep -E "data/|\.duckdb|\.env$"` returns nothing) — **verified by R, Sun 14:40:** returns nothing; no key-like string (Gemini / Anthropic / OpenAI patterns, `LLM_API_KEY=` values) anywhere in the full history; largest tracked file is the architecture PNG (0.8 MB)
+- [x] All four members have commits in the history — **verified by R, Sun 14:40:** Aman 33, Deepraj 14, Divyansh 40, Rohan 36
 
 **Story**
 - [ ] Video ≤ 5:00, shows the system on real dataset data, link opens logged-out
