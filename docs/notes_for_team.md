@@ -241,6 +241,7 @@ before the final benchmark run (19:00).**
     **Deepraj, Aman, Divyansh: fill your row in the README's "While building" table** (tool, what you used it for, what
     stayed with you; write "none" if none) and add one line per use to `docs/ai_tools_log.md`, by 18:00.
   - **Aman / Deepraj:** check the numbers in §3 (Layer 3-4 table, Layer 2 dev score) still match after any re-run.
+  - (V, Sun 17:15) Done: my row in the README's "While building" table and six lines in `docs/ai_tools_log.md`.
 
 ## For Aman (Layers 3 and 4)
 
