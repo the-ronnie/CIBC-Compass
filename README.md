@@ -279,7 +279,6 @@ The organisers allow changes as long as we say what changed and why. These were 
 | Data contract (golden C360, built from DC-COLL-001) | [`governance/data_contract_c360.yaml`](governance/data_contract_c360.yaml) |
 | Data quality report | [`governance/dq_report.md`](governance/dq_report.md) |
 | Benchmark answers | [`submission/benchmark_answers.csv`](submission/benchmark_answers.csv): all released questions plus the 15 extra ones, in the `labels/benchmark_answers_template.csv` format, written by `make benchmark` (no hand edits) |
-| Demo video (≤ 5 min) | _link added before submission_ |
 | Pitch deck (≤ 10 slides) | [`docs/deck.pdf`](docs/deck.pdf), built from `docs/deck/deck.tex` with `make deck` |
 
 Also: identity match report, model evaluation, fairness report and model cards (links in [§3](#3-what-each-layer-does-and-how-well)).
